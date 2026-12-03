@@ -5,7 +5,7 @@
 >
 > IPA: `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`, SHA-256 `a0a1876d81bbb6967f7cce3244151ed965e19e27488fcb065c2d2aab3c94f820`. Run: <https://github.com/uBrone/StormVR-iOS/actions/runs/47180020325> (commit `e5b2a5a`). Detalhes em §11.
 
-Legenda de evidência: **[EXEC]** executado de fato, com o resultado mostrado; **[ESCRITO]** código/arquivo criado mas não executado; **[PENDENTE]** depende de execução no CI ou no iPhone.
+Legenda de evidência: **[USUÁRIO]** confirmado pelo usuário no aparelho; **[EXEC]** executado de fato, com o resultado mostrado; **[ESCRITO]** código/arquivo criado mas não executado; **[PENDENTE]** depende de execução no CI ou no iPhone.
 
 ---
 
@@ -17,10 +17,10 @@ Legenda de evidência: **[EXEC]** executado de fato, com o resultado mostrado; *
 | Dependências configuradas | **Feito** [EXEC] | OpenSSL 3.5.10, Opus 1.5.2 e moonlight-common-c (fork Apollo) compilados para iphoneos e iphonesimulator, só arm64, plataforma Mach-O 2/7, 0 avisos no moonlight-common-c; MediaPipe resolvido no commit `1b9800ed…` (§11) |
 | Pipeline de CI executando com sucesso | **Sim** [EXEC] | Run 47180020325: os 2 jobs com `success` (checks 7 s; build macOS 3 min 45 s) |
 | IPA arm64 real gerado | **Sim** [EXEC] | `StormVR-e5b2a5a0cc62-unsigned.ipa` (24.799.405 B): executável Mach-O arm64, plataforma iOS (2), `DTPlatformName=iphoneos`, SDK iphoneos 26.2; `verify_ipa.py` OK no CI **e** de novo localmente no arquivo baixado |
-| IPA assinado e instalado no iPhone | **Não** [PENDENTE] | Depende do Sideloadly no seu PC (§10) |
-| Confirmação do usuário de que o app abre | **Não** [PENDENTE] | Depende da instalação |
+| IPA assinado e instalado no iPhone | **Sim** [USUÁRIO] | Instalado pelo usuário com o Sideloadly (Apple ID gratuito), confirmado em 2026-12-03. No PC dele não foi preciso instalar o iTunes/iCloud à parte |
+| Confirmação do usuário de que o app abre | **Sim** [USUÁRIO] | "instalei, o app abriu" (2026-12-03). Os valores da tela Diagnóstico no aparelho ainda não foram informados |
 
-**A Fase 2 ainda não está concluída:** faltam a instalação e a sua confirmação de que o app abre (§10). Não avancei para a Fase 3.
+**Todos os critérios da Fase 2 foram atendidos com evidência.** O CI está verde, o IPA arm64 foi verificado e o usuário confirmou a instalação e a abertura no iPhone. Ainda falta registrar os valores da tela Diagnóstico no aparelho, para comprovar no dispositivo as bibliotecas nativas e o MediaPipe. Não avancei para a Fase 3.
 
 ---
 
