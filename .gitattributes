@@ -1,0 +1,5 @@
+# Nenhuma conversão de fim de linha: os arquivos originais do StormVR precisam
+# permanecer byte a byte idênticos ao upstream (verificado pelo manifesto em
+# Source/ios/Tests/Preservation/originals.sha256). Os arquivos novos do porte iOS
+# já são escritos com LF.
+* -text

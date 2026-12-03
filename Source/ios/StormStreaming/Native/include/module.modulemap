@@ -1,0 +1,4 @@
+module StormNative {
+    header "StormNative.h"
+    export *
+}

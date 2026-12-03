@@ -1,0 +1,270 @@
+# =============================================================================
+# StormVR iOS — definição do projeto Xcode (XcodeGen 2.46.0).
+# O .xcodeproj é GERADO (não versionado): `xcodegen generate --spec project.yml`.
+# Motivo: o projeto é desenvolvido a partir do Windows; um YAML legível e revisável
+# evita conflitos no project.pbxproj e mantém o projeto reprodutível no CI.
+#
+# Antes de gerar, rode:
+#   ThirdParty/build_native.sh      (OpenSSL, Opus, moonlight-common-c para iOS arm64)
+#   ThirdParty/fetch_resources.sh   (modelo do MediaPipe e licenças, com SHA-256)
+# =============================================================================
+name: StormVR
+
+options:
+  bundleIdPrefix: io.github.stormvr
+  deploymentTarget:
+    iOS: "15.0"            # mínimo exigido pelo MediaPipe Tasks (Package.swift: .iOS(.v15))
+  developmentLanguage: pt-BR
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1"          # iPhone
+    ENABLE_BITCODE: NO
+    # Bibliotecas nativas compiladas só para arm64 (aparelho e simulador Apple Silicon).
+    ARCHS: arm64
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+    CLANG_CXX_LANGUAGE_STANDARD: c++17
+    GCC_C_LANGUAGE_STANDARD: gnu11
+    # Metadados do build (substituídos pelo CI; localmente ficam "local").
+    STORMVR_GIT_COMMIT: local
+    STORMVR_BUILD_DATE: local
+    STORMVR_BUILD_KIND: local
+    STORMVR_SOURCE_URL: https://github.com/oluke0f-art/StormVR
+    STORMVR_BUNDLE_ID: io.github.stormvr.ios
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Caminhos compartilhados
+    STORMVR_NATIVE_DIR: $(SRCROOT)/ThirdParty/build/$(PLATFORM_NAME)
+    STORMVR_MLC_SRC: $(SRCROOT)/../android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/src
+    STORMVR_PROTOCOL_DIR: $(SRCROOT)/../pc_driver/common
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      SWIFT_COMPILATION_MODE: wholemodule
+
+packages:
+  # MediaPipe Tasks Vision pelo Swift Package Manager oficial (google-ai-edge/mediapipe).
+  # Referência por commit exato (tag v1.2.3): o pacote usa unsafeFlags (-all_load), que o
+  # SPM só aceita por revisão/branch/caminho. Os binários são verificados pelos checksums
+  # declarados no Package.swift oficial.
+  MediaPipe:
+    url: https://github.com/google-ai-edge/mediapipe
+    revision: 1b9800ed7baddd397b888eaaaf0c841fe0358241
+
+# Configuração comum de quem LIGA as bibliotecas nativas (app e testes).
+settingGroups:
+  nativeLinking:
+    LIBRARY_SEARCH_PATHS: $(inherited) $(STORMVR_NATIVE_DIR)/lib
+    OTHER_LDFLAGS: $(inherited) -lmoonlight-common-c -lopus -lssl -lcrypto
+    SWIFT_INCLUDE_PATHS: $(inherited) $(SRCROOT)/StormStreaming/Native/include
+
+targets:
+  # ---------------------------------------------------------------- aplicativo
+  StormVR:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Assets.xcassets
+      - path: Resources/Models
+        buildPhase: resources
+      - path: Resources/Licenses/generated
+        buildPhase: resources
+    dependencies:
+      - target: StormCore
+        embed: false
+      - target: StormTracking
+        embed: false
+      - target: StormStreaming
+        embed: false
+      - target: StormRender
+        embed: false
+      - target: StormInput
+        embed: false
+      - target: StormSaber
+        embed: false
+      - target: StormNative
+        embed: false
+      - package: MediaPipe
+        product: MediaPipeTasksVision
+    settings:
+      groups: [nativeLinking]
+      base:
+        PRODUCT_NAME: StormVR
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: StormVR
+        CFBundleName: StormVR
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: pt-BR
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIUserInterfaceStyle: Dark
+        # Retrato para as telas comuns; paisagem para as telas VR (Fases 4+).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # --- Permissões (mesmas finalidades do AndroidManifest original) ---
+        NSCameraUsageDescription: "A câmera traseira é usada para o rastreamento 6DoF (ARKit), para o rastreamento das mãos e para o modo passthrough da sala VR."
+        NSMotionUsageDescription: "Os sensores de movimento e o barômetro são usados para rastrear a cabeça (3DoF) e estimar a altura do usuário."
+        NSLocalNetworkUsageDescription: "O StormVR envia a posição da cabeça, das mãos e dos controles para o SteamVR no seu PC e recebe o vídeo do Moonlight/Apollo pela rede local."
+        NSBluetoothAlwaysUsageDescription: "O Bluetooth conecta os controles StormVR (ESP32) e gamepads."
+        # --- Metadados do build (lidos por StormCore.AppInfo) ---
+        StormVRGitCommit: $(STORMVR_GIT_COMMIT)
+        StormVRBuildDate: $(STORMVR_BUILD_DATE)
+        StormVRBuildKind: $(STORMVR_BUILD_KIND)
+        StormVRSourceURL: $(STORMVR_SOURCE_URL)
+        StormVRUpstreamVersion: "0.4.0"
+
+  # ---------------------------------------------------------------- módulos
+  StormCore:
+    type: framework.static
+    platform: iOS
+    sources: [StormCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).core
+        GENERATE_INFOPLIST_FILE: YES
+
+  StormTracking:
+    type: framework.static
+    platform: iOS
+    sources: [StormTracking]
+    dependencies:
+      - target: StormCore
+        link: false
+      - package: MediaPipe
+        product: MediaPipeTasksVision
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).tracking
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Ponte C/C++ (moonlight-common-c, Opus, OpenSSL e protocol.h originais).
+  StormNative:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: StormStreaming/Native
+        excludes: ["include/module.modulemap"]
+    settings:
+      base:
+        PRODUCT_NAME: StormNative
+        HEADER_SEARCH_PATHS: >-
+          $(SRCROOT)/StormStreaming/Native/include
+          $(STORMVR_NATIVE_DIR)/include
+          $(STORMVR_MLC_SRC)
+          $(STORMVR_PROTOCOL_DIR)
+
+  StormStreaming:
+    type: framework.static
+    platform: iOS
+    sources: [StormStreaming/Sources]
+    dependencies:
+      - target: StormCore
+        link: false
+      - target: StormNative
+        link: false
+    settings:
+      groups: [nativeLinking]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).streaming
+        GENERATE_INFOPLIST_FILE: YES
+        OTHER_LDFLAGS: ""
+
+  StormRender:
+    type: framework.static
+    platform: iOS
+    sources: [StormRender]
+    dependencies: [{ target: StormCore, link: false }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).render, GENERATE_INFOPLIST_FILE: YES }
+
+  StormInput:
+    type: framework.static
+    platform: iOS
+    sources: [StormInput]
+    dependencies: [{ target: StormCore, link: false }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).input, GENERATE_INFOPLIST_FILE: YES }
+
+  StormSaber:
+    type: framework.static
+    platform: iOS
+    sources: [StormSaber]
+    dependencies: [{ target: StormCore, link: false }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).saber, GENERATE_INFOPLIST_FILE: YES }
+
+  # ---------------------------------------------------------------- testes
+  # Bundle de testes independente (sem app hospedeiro): liga os módulos, as bibliotecas
+  # nativas e o MediaPipe diretamente. Roda no simulador iOS (arm64) no CI; o IPA do
+  # aparelho é um build separado (iphoneos) e não é substituído por este.
+  StormVRTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/Unit
+      - path: Resources/Models
+        buildPhase: resources
+    dependencies:
+      - target: StormCore
+        embed: false
+      - target: StormTracking
+        embed: false
+      - target: StormStreaming
+        embed: false
+      - target: StormRender
+        embed: false
+      - target: StormInput
+        embed: false
+      - target: StormSaber
+        embed: false
+      - target: StormNative
+        embed: false
+      - package: MediaPipe
+        product: MediaPipeTasksVision
+    settings:
+      groups: [nativeLinking]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  StormVR:
+    build:
+      targets:
+        StormVR: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  StormVRTests:
+    build:
+      targets:
+        StormVRTests: [test]
+    test:
+      config: Debug
+      targets:
+        - StormVRTests

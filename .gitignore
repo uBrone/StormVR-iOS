@@ -1,0 +1,53 @@
+# ---------------------------------------------------------------------------
+# StormVR (fork com o porte iOS)
+# Os arquivos originais (Source/android, Source/pc_driver, Source/linux_droiddeck,
+# Source/esp32_firmware, LICENSE, README.md) NÃO são alterados. Este arquivo só
+# impede que saídas de compilação e caches entrem no repositório.
+# ---------------------------------------------------------------------------
+
+# --- Android: saídas de compilação/IDE (o repositório upstream as versionou por engano) ---
+Source/android/**/build/
+Source/android/**/.cxx/
+Source/android/.gradle/
+Source/android/.idea/
+Source/android/local.properties
+
+# --- iOS: arquivos gerados ---
+Source/ios/StormVR.xcodeproj/
+Source/ios/App/Info.plist
+Source/ios/Generated/
+Source/ios/build/
+Source/ios/ThirdParty/downloads/
+Source/ios/ThirdParty/build/
+Source/ios/Packages/*/.build/
+Source/ios/Packages/*/.swiftpm/
+Source/ios/Packages/StormStreaming/XCFrameworks/
+Source/ios/Resources/Models/*.task
+Source/ios/Resources/Licenses/generated/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# --- Artefatos ---
+*.ipa
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# --- Originais que ficam SÓ na cópia local (ver Source/ios/Tests/Preservation/excluded_from_remote.txt) ---
+# Credenciais de Wi-Fi do autor original (SSID/senha):
+Source/esp32_firmware/include/config.h
+Source/esp32_firmware/LEIA-ME.txt
+Source/linux_droiddeck/COMPILAR_NO_DROIDDECK.md
+# Binários pré-compilados usados só pelo build Android (OpenSSL 1.1.1q/Opus para ABIs Android; SDK proprietário S Pen):
+Source/android/moonlightcore/src/main/jni/moonlight-core/openssl/*/*.a
+Source/android/moonlightcore/src/main/jni/moonlight-core/libopus/*/*.a
+Source/android/app/libs/*.jar
+# Manifesto local com os hashes dos arquivos com credenciais:
+Source/ios/Tests/Preservation/originals.local.sha256

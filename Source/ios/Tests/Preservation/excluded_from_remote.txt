@@ -1,0 +1,13 @@
+# Arquivos ORIGINAIS do StormVR que ficam só na cópia local (C:\Projetos\StormVR-iOS)
+# e NÃO são enviados ao repositório remoto. Nenhum deles é usado pelo build iOS.
+# Os mesmos caminhos estão no .gitignore da raiz.
+# Formato: <categoria>  <caminho ou glob relativo à raiz>
+#   secret          contém credenciais (SSID/senha de Wi-Fi do autor original). O hash NÃO é
+#                   publicado (permitiria testar senhas por força bruta); fica em originals.local.sha256.
+#   android-binary  binário pré-compilado usado só pelo build Android; hash publicado no manifesto.
+secret          Source/esp32_firmware/include/config.h
+secret          Source/esp32_firmware/LEIA-ME.txt
+secret          Source/linux_droiddeck/COMPILAR_NO_DROIDDECK.md
+android-binary  Source/android/moonlightcore/src/main/jni/moonlight-core/openssl/*/*.a
+android-binary  Source/android/moonlightcore/src/main/jni/moonlight-core/libopus/*/*.a
+android-binary  Source/android/app/libs/*.jar

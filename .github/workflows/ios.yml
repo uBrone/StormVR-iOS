@@ -1,0 +1,246 @@
+# =============================================================================
+# StormVR iOS — build do IPA sem assinatura para iPhone (arm64).
+#
+# Não usa nenhuma credencial Apple nem segredo do repositório. O IPA gerado NÃO é
+# assinado: a assinatura acontece na instalação, no computador do usuário
+# (Sideloadly/SideStore com o Apple ID dele). O build é para APARELHO (-sdk iphoneos);
+# o simulador só é usado para rodar os testes automatizados, nunca como produto.
+# =============================================================================
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Source/ios/**"
+      - ".github/workflows/ios.yml"
+      - "Source/android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/**"
+      - "Source/pc_driver/common/protocol.h"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IOS_DIR: Source/ios
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Verificações que não precisam de Xcode (rodam rápido, em Linux).
+  # ---------------------------------------------------------------------------
+  checks:
+    name: Verificações estáticas e preservação dos originais
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências Python
+        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2
+      - name: Arquivos originais preservados (Android, drivers, firmware)
+        run: python Source/ios/Scripts/originals_manifest.py verify
+      - name: Verificações do projeto iOS
+        run: python Source/ios/Scripts/check_project.py
+      - name: Testes do verificador de IPA
+        run: python -m unittest discover -s Source/ios/Tests/Scripts -v
+
+  # ---------------------------------------------------------------------------
+  # Build nativo + testes + IPA (macOS, Xcode 26.6).
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build iOS (iphoneos arm64) e testes
+    needs: checks
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambiente
+        run: |
+          set -euxo pipefail
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          cmake --version | head -1
+          uname -m
+
+      - name: Metadados do build
+        id: meta
+        run: |
+          set -euo pipefail
+          echo "commit=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "build=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      # --- XcodeGen fixado, com SHA-256 conferido ---
+      - name: Instalar XcodeGen
+        run: |
+          set -euo pipefail
+          source "$IOS_DIR/ThirdParty/versions.env"
+          mkdir -p "$RUNNER_TEMP/xcodegen"
+          curl --fail --location --retry 3 --silent --show-error -o "$RUNNER_TEMP/xcodegen.zip" "$XCODEGEN_URL"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          XG="$(find "$RUNNER_TEMP/xcodegen" -type f -path '*/bin/xcodegen' | head -1)"
+          chmod +x "$XG"
+          echo "$(dirname "$XG")" >> "$GITHUB_PATH"
+          "$XG" --version
+
+      # --- Bibliotecas nativas (cache pela versão do script e dos fontes) ---
+      - name: Cache das bibliotecas nativas
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.IOS_DIR }}/ThirdParty/build/iphoneos
+            ${{ env.IOS_DIR }}/ThirdParty/build/iphonesimulator
+            ${{ env.IOS_DIR }}/ThirdParty/build/licenses
+            ${{ env.IOS_DIR }}/ThirdParty/build/NATIVE_MANIFEST.txt
+          key: native-xcode26.6-${{ hashFiles('Source/ios/ThirdParty/versions.env', 'Source/ios/ThirdParty/build_native.sh', 'Source/android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/**') }}
+
+      - name: Compilar OpenSSL, Opus e moonlight-common-c (iOS arm64)
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: bash "$IOS_DIR/ThirdParty/build_native.sh" iphoneos iphonesimulator
+
+      - name: Conferir bibliotecas nativas
+        run: |
+          set -euo pipefail
+          cat "$IOS_DIR/ThirdParty/build/NATIVE_MANIFEST.txt"
+          for p in iphoneos iphonesimulator; do
+            for lib in "$IOS_DIR/ThirdParty/build/$p/lib/"*.a; do
+              echo "$p $(basename "$lib"): $(xcrun lipo -archs "$lib")"
+              test "$(xcrun lipo -archs "$lib")" = "arm64"
+            done
+          done
+
+      - name: Recursos (modelo MediaPipe e licenças, com SHA-256)
+        run: bash "$IOS_DIR/ThirdParty/fetch_resources.sh"
+
+      - name: Gerar projeto Xcode (XcodeGen)
+        working-directory: ${{ env.IOS_DIR }}
+        run: xcodegen generate --spec project.yml
+
+      # --- Pacotes Swift (MediaPipe) ---
+      - name: Cache do Swift Package Manager
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/spm
+          key: spm-${{ hashFiles('Source/ios/project.yml') }}
+
+      - name: Resolver pacotes (MediaPipe por revisão fixa)
+        working-directory: ${{ env.IOS_DIR }}
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies -project StormVR.xcodeproj -scheme StormVR \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+          find StormVR.xcodeproj -name Package.resolved -print -exec cat {} \;
+
+      # --- Testes no simulador (arm64) ---
+      - name: Testes automatizados (simulador iOS)
+        working-directory: ${{ env.IOS_DIR }}
+        run: |
+          set -euo pipefail
+          SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-")])
+          for rt in reversed(ios):
+              for dev in d[rt]:
+                  if dev["name"].startswith("iPhone"):
+                      print(dev["udid"]); sys.exit(0)
+          sys.exit("nenhum simulador de iPhone disponível")')"
+          echo "simulador: $SIM_ID"
+          mkdir -p "$RUNNER_TEMP/logs"
+          xcodebuild test -project StormVR.xcodeproj -scheme StormVRTests \
+            -destination "id=$SIM_ID" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData-tests" \
+            -resultBundlePath "$RUNNER_TEMP/StormVRTests.xcresult" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            2>&1 | tee "$RUNNER_TEMP/logs/xcodebuild-test.log"
+
+      # --- Build para iPhone (iphoneos, arm64), sem assinatura ---
+      - name: Build Release para iPhone (sem assinatura)
+        working-directory: ${{ env.IOS_DIR }}
+        run: |
+          set -euo pipefail
+          xcodebuild build -project StormVR.xcodeproj -scheme StormVR \
+            -configuration Release -sdk iphoneos -destination "generic/platform=iOS" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            STORMVR_GIT_COMMIT="${{ steps.meta.outputs.commit }}" \
+            STORMVR_BUILD_DATE="${{ steps.meta.outputs.date }}" \
+            STORMVR_BUILD_KIND="GitHub Actions #${{ steps.meta.outputs.build }}" \
+            STORMVR_SOURCE_URL="${{ github.server_url }}/${{ github.repository }}/tree/${{ steps.meta.outputs.commit }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.meta.outputs.build }}" \
+            2>&1 | tee "$RUNNER_TEMP/logs/xcodebuild-iphoneos.log"
+
+      - name: Empacotar IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/StormVR.app"
+          test -d "$APP"
+          xcrun lipo -info "$APP/StormVR"
+          xcrun vtool -show-build "$APP/StormVR" | head -20
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" dist
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          ( cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/dist/StormVR-${{ steps.meta.outputs.short }}-unsigned.ipa" Payload )
+          ls -la dist
+
+      - name: Verificar IPA (estrutura, arm64, iphoneos, permissões, modelo, licenças)
+        run: |
+          set -euo pipefail
+          python3 "$IOS_DIR/Scripts/verify_ipa.py" dist/StormVR-*-unsigned.ipa --json dist/ipa-verification.json
+
+      - name: BUILD_INFO
+        run: |
+          set -euo pipefail
+          {
+            echo "StormVR iOS — IPA SEM ASSINATURA (instale com Sideloadly/SideStore)"
+            echo "commit: ${{ steps.meta.outputs.commit }}"
+            echo "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "build: ${{ steps.meta.outputs.build }}  data (UTC): ${{ steps.meta.outputs.date }}"
+            echo "runner: macos-26  $(xcodebuild -version | tr '\n' ' ')"
+            echo "sdk: iphoneos $(xcrun --sdk iphoneos --show-sdk-version)"
+            echo "ipa sha256: $(shasum -a 256 dist/StormVR-*-unsigned.ipa | cut -d' ' -f1)"
+            echo
+            cat "$IOS_DIR/ThirdParty/build/NATIVE_MANIFEST.txt"
+            echo
+            echo "Package.resolved:"
+            find "$IOS_DIR/StormVR.xcodeproj" -name Package.resolved -exec cat {} \;
+          } > dist/BUILD_INFO.txt
+          cat dist/BUILD_INFO.txt
+
+      - name: Publicar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: StormVR-${{ steps.meta.outputs.short }}-unsigned-ipa
+          path: |
+            dist/*.ipa
+            dist/BUILD_INFO.txt
+            dist/ipa-verification.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/logs
+            ${{ runner.temp }}/StormVRTests.xcresult
+            ${{ env.IOS_DIR }}/ThirdParty/build/*/moonlight-common-c.warnings.log
+            ${{ env.IOS_DIR }}/ThirdParty/build/NATIVE_MANIFEST.txt
+          if-no-files-found: warn
+          retention-days: 14
