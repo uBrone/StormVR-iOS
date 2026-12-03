@@ -1,7 +1,7 @@
 # StormVR iOS — Relatório da Fase 2 (infraestrutura e compilação automatizada)
 
 > Data: 2026-12-03. Ambiente de trabalho: Windows 11, **sem Mac e sem compilador C/C++/Swift local**.
-> **Estado em uma linha (atualizado em 2026-12-03, 19:05 UTC):** o CI rodou de verdade no GitHub Actions e ficou **verde**: bibliotecas nativas compiladas, 13 testes XCTest aprovados e **IPA arm64 para iPhone gerado e verificado**. Falta **instalar no iPhone e confirmar que o app abre** (só você pode fazer isso).
+> **Estado em uma linha (atualizado em 2026-12-03):** **Fase 2 concluída.** O CI ficou **verde** (bibliotecas nativas compiladas, 13 testes XCTest aprovados, IPA arm64 gerado e verificado), e o app foi **instalado com o Sideloadly e aberto no iPhone do usuário**. A tela Diagnóstico mostrou os valores esperados, e o MediaPipe rodou no aparelho (§1).
 >
 > IPA: `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`, SHA-256 `a0a1876d81bbb6967f7cce3244151ed965e19e27488fcb065c2d2aab3c94f820`. Run: <https://github.com/uBrone/StormVR-iOS/actions/runs/47180020325> (commit `e5b2a5a`). Detalhes em §11.
 
@@ -17,10 +17,10 @@ Legenda de evidência: **[USUÁRIO]** confirmado pelo usuário no aparelho; **[E
 | Dependências configuradas | **Feito** [EXEC] | OpenSSL 3.5.10, Opus 1.5.2 e moonlight-common-c (fork Apollo) compilados para iphoneos e iphonesimulator, só arm64, plataforma Mach-O 2/7, 0 avisos no moonlight-common-c; MediaPipe resolvido no commit `1b9800ed…` (§11) |
 | Pipeline de CI executando com sucesso | **Sim** [EXEC] | Run 47180020325: os 2 jobs com `success` (checks 7 s; build macOS 3 min 45 s) |
 | IPA arm64 real gerado | **Sim** [EXEC] | `StormVR-e5b2a5a0cc62-unsigned.ipa` (24.799.405 B): executável Mach-O arm64, plataforma iOS (2), `DTPlatformName=iphoneos`, SDK iphoneos 26.2; `verify_ipa.py` OK no CI **e** de novo localmente no arquivo baixado |
-| IPA assinado e instalado no iPhone | **Não** [PENDENTE] | O Sideloadly já está instalado no PC, mas ainda não detecta o iPhone ("no devices detected"). Falta instalar o iTunes e o iCloud do site da Apple (§10) |
-| Confirmação do usuário de que o app abre | **Não** [PENDENTE] | Depende da instalação. Correção: a mensagem "instalei, o app abriu" se referia ao Sideloadly, não ao StormVR |
+| IPA assinado e instalado no iPhone | **Sim** [USUÁRIO] | Sideloadly com Apple ID gratuito, depois de instalar o iTunes e o iCloud do site da Apple. No iPhone: "Confiar" no desenvolvedor (Ajustes → Geral → VPN e Gerenciamento de Dispositivo) e Modo Desenvolvedor ativado |
+| Confirmação do usuário de que o app abre | **Sim** [USUÁRIO] | O app abre. Diagnóstico informado pelo usuário: Aparelho físico; arm64; corever (o usuário digitou "$corever1=", provável erro de digitação de `&corever=1`); libopus 1.5.2; OpenSSL 3.5.10 (1 dec 2026); modelo "ok 7819105 B, SHA-256 conferido" (7.819.105 B = `HAND_MODEL_SIZE`); Teste do HandLandmarker: "ok: 0 mãos na imagem preta, 64 ms criação + inferência CPU" |
 
-**A Fase 2 ainda não está concluída:** faltam a instalação no iPhone e a sua confirmação de que o app abre (§10). Não avancei para a Fase 3.
+**A Fase 2 está concluída.** A próxima é a Fase 3 (protocolo SteamVR e HTTP/pareamento com o Apollo), conforme o `ROADMAP.md`.
 
 ---
 
@@ -138,7 +138,7 @@ As licenças de todos os componentes embutidos são copiadas para o app no build
 | `MediaPipeIntegrationTests` (XCTest) | CI, simulador | Modelo no bundle com SHA-256; `HandLandmarker` carrega e infere numa imagem preta (0 mãos) | **2/2 OK [EXEC]** (inferência real em 0,144 s) |
 | `build_native.sh` → `lipo` + plataforma Mach-O | CI | Bibliotecas só arm64, iOS (2) ou simulador (7) | **OK [EXEC]** |
 | `verify_ipa.py` no IPA real | CI | Estrutura, `iphoneos`, arm64, plataforma iOS, permissões, modelo, licenças, commit, sem assinatura | **24/24 OK [EXEC]** (CI e local) |
-| Abertura no iPhone SE 2020 | você | O app abre; Diagnóstico mostra "Aparelho físico", arm64 e as bibliotecas | **Não executado [PENDENTE]**, aguardando você |
+| Abertura no iPhone SE 2020 | você | O app abre; Diagnóstico mostra "Aparelho físico", arm64 e as bibliotecas | **OK [USUÁRIO]**: todos os valores esperados; MediaPipe no aparelho em 64 ms (criação + inferência, CPU) |
 
 ---
 

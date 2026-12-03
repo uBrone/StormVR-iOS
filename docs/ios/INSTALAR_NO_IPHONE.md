@@ -4,7 +4,7 @@ Este guia é para quem **não é programador**. Ele explica, passo a passo, como
 
 Os problemas citados aqui aconteceram de verdade na primeira instalação. Cada um tem a sua solução logo abaixo dele.
 
-> **Estado deste guia (2026-12-03):** os passos 1 a 4 foram feitos num PC com Windows 11. A instalação completa no iPhone ainda está sendo validada; quando for confirmada, esta nota será atualizada.
+> **Estado deste guia (2026-12-03):** todos os passos foram feitos de verdade, num PC com Windows 11 e num iPhone com Apple ID gratuito. O app instalou, abriu, e o Diagnóstico mostrou os valores esperados.
 
 ---
 
@@ -106,8 +106,8 @@ https://updates.cdn-apple.com/2020/windows/001-39935-20200911-1A70AA56-F448-11EA
 ## Passo 6: liberar o app no iPhone
 Na primeira vez, o iPhone bloqueia apps instalados assim. Para liberar:
 
-1. **Ajustes → Geral → VPN e Gerenciamento de Dispositivo**. Toque no seu Apple ID, depois em **Confiar**.
-2. **iOS 16 ou mais novo:** **Ajustes → Privacidade e Segurança → Modo Desenvolvedor** → ativar. O iPhone reinicia; ao ligar, toque em **Ativar**.
+1. **Ajustes → Geral → VPN e Gerenciamento de Dispositivo**. Em **App de Desenvolvedor**, toque no seu Apple ID, depois em **Confiar**. Em algumas versões do iOS o item se chama **Gerenciamento de Dispositivo** ou **Perfis e Gerenciamento de Dispositivo**; fica perto do fim da tela **Geral**.
+2. **iOS 16 ou mais novo:** **Ajustes → Privacidade e Segurança → Modo Desenvolvedor** (bem no final da tela) → ativar → **Reiniciar**. Depois de ligar e desbloquear, toque em **Ativar** e digite o código do iPhone.
    - Se a opção "Modo Desenvolvedor" não aparecer, instale o app pelo Sideloadly pelo menos uma vez (Passo 5) e olhe de novo.
 
 ---
@@ -139,5 +139,8 @@ Na primeira vez, o iPhone bloqueia apps instalados assim. Para liberar:
 | Sideloadly mostra `<no devices detected>` | iTunes/iCloud ausentes ou da Microsoft Store | Passo 3 (versões web) e reiniciar |
 | Não achei o link do iCloud | O link fica no fim da página do Sideloadly | Usar o link direto do Passo 3.3 |
 | No fork, a aba Actions não roda nada | O Actions vem desligado em forks | Ativar em Actions (Passo 1) |
+| O app não abre: "Desenvolvedor Corporativo Não Confiável" | O iPhone ainda não confia no seu Apple ID | Passo 6, item 1 |
+| Depois de confiar, o app pede o Modo Desenvolvedor | Exigência do iOS 16+ para apps instalados assim | Passo 6, item 2 |
+| iPhone sem espaço ("Dados do Sistema" enorme) | Cache acumulado do iOS; não dá para limpar pelo PC | Liberar 1 a 2 GB no próprio iPhone antes de instalar; nos casos graves, só restaurando o iPhone |
 
 *Encontrou outro problema? Anote a mensagem exata e acrescente uma linha nesta tabela.*
