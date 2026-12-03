@@ -18,6 +18,12 @@ on:
       - "Source/pc_driver/common/protocol.h"
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner macOS (arm64). macos-15 = Xcode 26.3; macos-26 = Xcode 26.6"
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 
 permissions:
   contents: read
@@ -28,7 +34,8 @@ concurrency:
 
 env:
   IOS_DIR: Source/ios
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  # Runner padrão: macos-15 (arm64). Em 2026-12-03 o pool macos-26 arm64 não aceitou
+  # jobs por falta de capacidade ("not acquired by Runner ... after multiple attempts").
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -38,8 +45,8 @@ jobs:
     name: Verificações estáticas e preservação dos originais
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Dependências Python
@@ -57,10 +64,25 @@ jobs:
   build:
     name: Build iOS (iphoneos arm64) e testes
     needs: checks
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      # Xcode fixado por imagem (versões conferidas nos READMEs das imagens em 2026-12-03).
+      - name: Selecionar Xcode
+        run: |
+          set -euo pipefail
+          case "$ImageOS" in
+            macos15) XCODE=26.3 ;;
+            macos26) XCODE=26.6 ;;
+            *) echo "imagem inesperada: $ImageOS"; exit 1 ;;
+          esac
+          test -d "/Applications/Xcode_$XCODE.app"
+          echo "DEVELOPER_DIR=/Applications/Xcode_$XCODE.app/Contents/Developer" >> "$GITHUB_ENV"
+          echo "XCODE_VERSION_USED=$XCODE" >> "$GITHUB_ENV"
+          echo "IMAGE_OS=$ImageOS" >> "$GITHUB_ENV"
+          echo "imagem: $ImageOS $ImageVersion -> Xcode $XCODE"
 
       - name: Ambiente
         run: |
@@ -98,14 +120,14 @@ jobs:
       # --- Bibliotecas nativas (cache pela versão do script e dos fontes) ---
       - name: Cache das bibliotecas nativas
         id: native-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ env.IOS_DIR }}/ThirdParty/build/iphoneos
             ${{ env.IOS_DIR }}/ThirdParty/build/iphonesimulator
             ${{ env.IOS_DIR }}/ThirdParty/build/licenses
             ${{ env.IOS_DIR }}/ThirdParty/build/NATIVE_MANIFEST.txt
-          key: native-xcode26.6-${{ hashFiles('Source/ios/ThirdParty/versions.env', 'Source/ios/ThirdParty/build_native.sh', 'Source/android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/**') }}
+          key: native-${{ env.IMAGE_OS }}-xcode${{ env.XCODE_VERSION_USED }}-${{ hashFiles('Source/ios/ThirdParty/versions.env', 'Source/ios/ThirdParty/build_native.sh', 'Source/android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/**') }}
 
       - name: Compilar OpenSSL, Opus e moonlight-common-c (iOS arm64)
         if: steps.native-cache.outputs.cache-hit != 'true'
@@ -131,10 +153,10 @@ jobs:
 
       # --- Pacotes Swift (MediaPipe) ---
       - name: Cache do Swift Package Manager
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/spm
-          key: spm-${{ hashFiles('Source/ios/project.yml') }}
+          key: spm-${{ env.IMAGE_OS }}-${{ hashFiles('Source/ios/project.yml') }}
 
       - name: Resolver pacotes (MediaPipe por revisão fixa)
         working-directory: ${{ env.IOS_DIR }}
@@ -210,7 +232,7 @@ jobs:
             echo "commit: ${{ steps.meta.outputs.commit }}"
             echo "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "build: ${{ steps.meta.outputs.build }}  data (UTC): ${{ steps.meta.outputs.date }}"
-            echo "runner: macos-26  $(xcodebuild -version | tr '\n' ' ')"
+            echo "runner: $ImageOS ($ImageVersion)  $(xcodebuild -version | tr '\n' ' ')"
             echo "sdk: iphoneos $(xcrun --sdk iphoneos --show-sdk-version)"
             echo "ipa sha256: $(shasum -a 256 dist/StormVR-*-unsigned.ipa | cut -d' ' -f1)"
             echo
@@ -222,7 +244,7 @@ jobs:
           cat dist/BUILD_INFO.txt
 
       - name: Publicar IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: StormVR-${{ steps.meta.outputs.short }}-unsigned-ipa
           path: |
@@ -234,7 +256,7 @@ jobs:
 
       - name: Publicar logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ github.run_number }}
           path: |
