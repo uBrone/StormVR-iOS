@@ -1,0 +1,15 @@
+# StormVR para iPhone (porte iOS)
+
+Este repositório contém o **StormVR original** (Android, driver de PC, firmware ESP32), sem nenhuma alteração, e o **porte para iOS**, em `Source/ios/`.
+
+## Quero instalar no meu iPhone
+👉 **[docs/ios/INSTALAR_NO_IPHONE.md](docs/ios/INSTALAR_NO_IPHONE.md)**: passo a passo para Windows com o Sideloadly e um Apple ID gratuito, incluindo os problemas já encontrados e como resolver cada um.
+
+## Quero entender ou compilar o projeto
+- [docs/ios/BUILD_IOS.md](docs/ios/BUILD_IOS.md): como o app é compilado no GitHub Actions (não precisa de Mac)
+- [docs/ios/PHASE_2_REPORT.md](docs/ios/PHASE_2_REPORT.md): o que já foi feito e comprovado
+- [docs/ios/FEATURE_PARITY.md](docs/ios/FEATURE_PARITY.md): funcionalidades do Android e o estado de cada uma no iOS
+- [docs/ios/LIMITATIONS.md](docs/ios/LIMITATIONS.md): o que o iOS não permite e as alternativas
+
+## Licença
+AGPL-3.0, a mesma do projeto original (arquivo [LICENSE](LICENSE)). Projeto original: https://github.com/oluke0f-art/StormVR

@@ -193,6 +193,9 @@ Os itens 1 a 4 foram corrigidos antes da primeira execução. **Na execução re
 ---
 
 ## 10. Instalação no iPhone SE 2020 (Sideloadly, Apple ID gratuito)
+
+> **Guia completo para leigos, com os problemas já encontrados:** [`INSTALAR_NO_IPHONE.md`](INSTALAR_NO_IPHONE.md). O resumo abaixo é só uma referência rápida.
+
 1. Requisitos no PC: Sideloadly e **iTunes e iCloud do site da Apple** (não da Microsoft Store).
 2. iPhone com **iOS 15 ou mais novo** (mínimo do app, exigido pelo MediaPipe); cabo USB; **Confiar neste computador**.
 3. Arraste o `.ipa` para o Sideloadly, escolha o iPhone, informe seu Apple ID (fica só no seu PC) e clique em **Start**.
