@@ -51,3 +51,6 @@ Source/android/moonlightcore/src/main/jni/moonlight-core/libopus/*/*.a
 Source/android/app/libs/*.jar
 # Manifesto local com os hashes dos arquivos com credenciais:
 Source/ios/Tests/Preservation/originals.local.sha256
+
+# Artefatos baixados do CI
+artifacts/

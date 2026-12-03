@@ -1,7 +1,9 @@
 # StormVR iOS — Relatório da Fase 2 (infraestrutura e compilação automatizada)
 
 > Data: 2026-12-03. Ambiente de trabalho: Windows 11, **sem Mac e sem compilador C/C++/Swift local**.
-> **Estado em uma linha:** a infraestrutura está escrita e as verificações que rodam no Windows passaram. **Nada foi compilado para iOS ainda**: o workflow nunca rodou, porque não há repositório GitHub configurado. Portanto **não há CI verde, não há IPA e nada foi instalado**.
+> **Estado em uma linha (atualizado em 2026-12-03, 19:05 UTC):** o CI rodou de verdade no GitHub Actions e ficou **verde**: bibliotecas nativas compiladas, 13 testes XCTest aprovados e **IPA arm64 para iPhone gerado e verificado**. Falta **instalar no iPhone e confirmar que o app abre** (só você pode fazer isso).
+>
+> IPA: `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`, SHA-256 `a0a1876d81bbb6967f7cce3244151ed965e19e27488fcb065c2d2aab3c94f820`. Run: <https://github.com/uBrone/StormVR-iOS/actions/runs/47180020325> (commit `e5b2a5a`). Detalhes em §11.
 
 Legenda de evidência: **[EXEC]** executado de fato, com o resultado mostrado; **[ESCRITO]** código/arquivo criado mas não executado; **[PENDENTE]** depende de execução no CI ou no iPhone.
 
@@ -11,14 +13,14 @@ Legenda de evidência: **[EXEC]** executado de fato, com o resultado mostrado; *
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| Projeto iOS estruturado | **Feito** [ESCRITO] | `Source/ios/` (§2). `project.yml` lido sem erro como YAML e validado por `check_project.py` [EXEC]. A geração pelo XcodeGen **não** foi executada (o XcodeGen não roda no Windows) |
-| Dependências configuradas | **Feito, sem compilação** [ESCRITO] | `ThirdParty/versions.env` com versões e SHA-256 conferidos nos downloads reais (§4) [EXEC]. A compilação de OpenSSL/Opus/moonlight-common-c **não** foi executada |
-| Pipeline de CI executando com sucesso | **Não** [PENDENTE] | O workflow existe (`.github/workflows/ios.yml`), mas nunca rodou: não há repositório remoto |
-| IPA arm64 real gerado | **Não** [PENDENTE] | Depende do CI |
-| IPA assinado e instalado no iPhone | **Não** [PENDENTE] | Depende do IPA e do Sideloadly no seu PC |
+| Projeto iOS estruturado | **Feito** [EXEC] | `Source/ios/` (§2). XcodeGen 2.46.0 gerou o projeto no CI sem erro |
+| Dependências configuradas | **Feito** [EXEC] | OpenSSL 3.5.10, Opus 1.5.2 e moonlight-common-c (fork Apollo) compilados para iphoneos e iphonesimulator, só arm64, plataforma Mach-O 2/7, 0 avisos no moonlight-common-c; MediaPipe resolvido no commit `1b9800ed…` (§11) |
+| Pipeline de CI executando com sucesso | **Sim** [EXEC] | Run 47180020325: os 2 jobs com `success` (checks 7 s; build macOS 3 min 45 s) |
+| IPA arm64 real gerado | **Sim** [EXEC] | `StormVR-e5b2a5a0cc62-unsigned.ipa` (24.799.405 B): executável Mach-O arm64, plataforma iOS (2), `DTPlatformName=iphoneos`, SDK iphoneos 26.2; `verify_ipa.py` OK no CI **e** de novo localmente no arquivo baixado |
+| IPA assinado e instalado no iPhone | **Não** [PENDENTE] | Depende do Sideloadly no seu PC (§10) |
 | Confirmação do usuário de que o app abre | **Não** [PENDENTE] | Depende da instalação |
 
-**A Fase 2 não está concluída.** Faltam a execução do CI (§9) e a instalação (§10). Não avancei para a Fase 3.
+**A Fase 2 ainda não está concluída:** faltam a instalação e a sua confirmação de que o app abre (§10). Não avancei para a Fase 3.
 
 ---
 
@@ -95,7 +97,7 @@ São cerca de 1.200 linhas de Swift/C/C++ e cerca de 1.300 de scripts, `project.
 | Licença do MediaPipe | mesma revisão | SHA-256 `8707eef0…0ed8` | — | Download real [EXEC] |
 | Modelo hand_landmarker | float16/1 | SHA-256 `fbc2a300…cde1`, 7.819.105 B | Apache-2.0 | Download real [EXEC] |
 | XcodeGen | 2.46.0 | SHA-256 `4d9e34b6…6806` | MIT | Download real; hash igual ao digest da API do GitHub [EXEC] |
-| Xcode / runner | 26.6 / `macos-26` | — | — | README da imagem do runner [EXEC]; o build em si [PENDENTE] |
+| Xcode / runner | 26.3 / `macos-15` (padrão); 26.6 / `macos-26` (opcional) | — | — | Build real com Xcode 26.3 (17C529), SDK iphoneos 26.2 [EXEC]; `macos-26` sem capacidade no dia (§11.3) |
 
 As licenças de todos os componentes embutidos são copiadas para o app no build e aparecem em **Sobre → Licenças**. O `verify_ipa.py` reprova o IPA se faltar alguma.
 
@@ -131,12 +133,12 @@ As licenças de todos os componentes embutidos são copiadas para o app no build
 | `check_project.py` (41 verificações) | local + CI | Pastas, alvos, permissões, orientação, iOS 15, bundle ID, hashes, MediaPipe fixado, uso dos originais, workflow sem segredos e com `iphoneos` | **OK [EXEC]** |
 | `test_verify_ipa.py` (10 testes) | local + CI | O verificador reprova simulador, macOS, x86_64, modelo errado, licença ausente, assinatura, commit "local" e não-Mach-O | **10/10 OK [EXEC]** (Python 3, Windows) |
 | `bash -n` nos scripts de build | local | Sintaxe dos scripts | **OK [EXEC]** (só sintaxe) |
-| `StormCoreTests` (XCTest) | CI, simulador | Padrões e chaves iguais ao Android; só "Apoie" disponível; atalhos na ordem do Android | **Não executado [PENDENTE]** |
-| `NativeIntegrationTests` (XCTest) | CI, simulador | `LiGetLaunchUrlQueryParameters()=="&corever=1"`; Opus 1.5.2; OpenSSL 3.5.10; tamanhos 42/46/54/8/60/32/92/14/18 e magics/portas do `protocol.h` original | **Não executado [PENDENTE]** |
-| `MediaPipeIntegrationTests` (XCTest) | CI, simulador | Modelo no bundle com SHA-256; `HandLandmarker` carrega e infere numa imagem preta (0 mãos) | **Não executado [PENDENTE]** |
-| `build_native.sh` → `lipo` + plataforma Mach-O | CI | Bibliotecas só arm64, iOS (2) ou simulador (7) | **Não executado [PENDENTE]** |
-| `verify_ipa.py` no IPA real | CI | Estrutura, `iphoneos`, arm64, plataforma iOS, permissões, modelo, licenças, commit, sem assinatura | **Não executado [PENDENTE]** |
-| Abertura no iPhone SE 2020 | você | O app abre; Diagnóstico mostra "Aparelho físico", arm64 e as bibliotecas | **Não executado [PENDENTE]** |
+| `StormCoreTests` (XCTest) | CI, simulador | Padrões e chaves iguais ao Android; só "Apoie" disponível; atalhos na ordem do Android | **7/7 OK [EXEC]** (run 47180020325) |
+| `NativeIntegrationTests` (XCTest) | CI, simulador | `LiGetLaunchUrlQueryParameters()=="&corever=1"`; Opus 1.5.2; OpenSSL 3.5.10; tamanhos 42/46/54/8/60/32/92/14/18 e magics/portas do `protocol.h` original | **4/4 OK [EXEC]** |
+| `MediaPipeIntegrationTests` (XCTest) | CI, simulador | Modelo no bundle com SHA-256; `HandLandmarker` carrega e infere numa imagem preta (0 mãos) | **2/2 OK [EXEC]** (inferência real em 0,144 s) |
+| `build_native.sh` → `lipo` + plataforma Mach-O | CI | Bibliotecas só arm64, iOS (2) ou simulador (7) | **OK [EXEC]** |
+| `verify_ipa.py` no IPA real | CI | Estrutura, `iphoneos`, arm64, plataforma iOS, permissões, modelo, licenças, commit, sem assinatura | **24/24 OK [EXEC]** (CI e local) |
+| Abertura no iPhone SE 2020 | você | O app abre; Diagnóstico mostra "Aparelho físico", arm64 e as bibliotecas | **Não executado [PENDENTE]**, aguardando você |
 
 ---
 
@@ -148,20 +150,24 @@ As licenças de todos os componentes embutidos são copiadas para o app no build
 5. **IDs de funcionalidades** no catálogo do app não batiam com a matriz. Alinhei com `FEATURE_PARITY.md` e com as fases do `ROADMAP.md`.
 6. **Licença AGPL-3.0** registrada como GPL-3.0 na Fase 1. Corrigido em 4 documentos.
 
-Nenhum desses erros chegou a ser executado no CI. Como o código Swift/C não pôde ser compilado aqui, **é provável que a primeira execução do CI revele erros de compilação** (APIs do MediaPipe, ligação estática com `-all_load`, flags do OpenSSL/Opus para iOS). Corrigi-los faz parte do fechamento desta fase.
+Os itens 1 a 4 foram corrigidos antes da primeira execução. **Na execução real, o código Swift/C/C++ compilou sem nenhum erro**. O único problema do CI foi de infraestrutura: falta de capacidade do runner `macos-26`, resolvida com a troca para `macos-15` (§11.3).
 
 ---
 
 ## 8. Pendências e decisões que dependem de você
-1. **Executar o CI** (§9). Depois disso, eu corrijo o que falhar até ficar verde. Posso fazer isso sozinho se você autorizar a criação do repositório e fizer login no `gh`.
+1. ~~Executar o CI~~: **feito** (§11).
 2. **Instalar e abrir no iPhone** (§10) e me dizer o que a tela **Diagnóstico** mostra.
 3. **Release v0.4 sem fonte** (V04-01..08, L-19): pedir o fonte ao autor ou autorizar a análise do binário. Enquanto isso, a paridade-alvo é o código publicado.
-4. **`config.h` com credenciais de Wi-Fi reais** do autor original (arquivo original, que não posso alterar): prefira **repositório privado**.
+4. ~~Credenciais de Wi-Fi~~: **resolvido**. Os 3 arquivos ficam só na cópia local (§11.2).
 5. **Minutos do GitHub Actions:** em repositório privado, os minutos de macOS são descontados da cota do plano com multiplicador (confira a página de cobrança do GitHub). A primeira execução deve ser a mais longa (OpenSSL compilado duas vezes); as seguintes usam cache. Em repositório público, os runners padrão são gratuitos.
 
 ---
 
-## 9. Instruções exatas: criar o repositório e executar o workflow (Windows)
+## 9. Instruções para executar o workflow de novo
+
+> O repositório já foi criado (§11.1). Para um novo build: `gh workflow run iOS -f runner=macos-15` (ou **Actions → iOS → Run workflow**). Um `push` em `main` que altere `Source/ios/**` ou o workflow também dispara o build. Abaixo, o procedimento original, mantido como referência para recriar o repositório do zero.
+
+### 9.0 Procedimento original (criar o repositório do zero)
 
 **Pré-requisitos:** Git for Windows (já instalado) e uma conta no GitHub.
 
@@ -196,3 +202,88 @@ Nenhum desses erros chegou a ser executado no CI. Como o código Swift/C não p�
 7. Limites do Apple ID gratuito: o app expira em 7 dias; até 3 apps sideloaded; 10 App IDs novos por semana.
 
 Com isso, os critérios restantes da Fase 2 podem ser marcados com evidência real.
+
+---
+
+## 11. Resultados reais do CI (2026-12-03)
+
+### 11.1 Repositório remoto
+- Criado com `gh repo create` como **privado**: <https://github.com/uBrone/StormVR-iOS> (branch `main`).
+- Commits enviados:
+  - `2e2fe95`, commit inicial;
+  - `e5b2a5a`, runner selecionável e actions atualizadas;
+  - mais o commit desta atualização do relatório.
+- Identidade do Git: o nome da conta e o e-mail *noreply* do GitHub, para não expor o e-mail pessoal.
+
+### 11.2 Auditoria de segredos antes do primeiro commit
+- **Busca:** padrões de senha, SSID, chaves privadas, tokens (GitHub, AWS, Slack, Google), keystores e URLs com credencial em todos os arquivos a enviar. Depois, busca dos **valores reais** do SSID e da senha do `config.h`, sem exibi-los.
+- **Resultado:**
+  - a senha de Wi-Fi aparece só em `Source/esp32_firmware/include/config.h`;
+  - o nome da rede aparece também em `Source/esp32_firmware/LEIA-ME.txt` e `Source/linux_droiddeck/COMPILAR_NO_DROIDDECK.md`;
+  - nenhum token, chave ou keystore foi encontrado.
+- **Medida:**
+  - os 3 arquivos ficam **só na cópia local**: estão no `.gitignore` e em `Source/ios/Tests/Preservation/excluded_from_remote.txt`, categoria `secret`;
+  - o hash deles **não** é publicado (com ele daria para testar senhas por força bruta). Fica em `originals.local.sha256`, também ignorado pelo Git;
+  - depois da exclusão, nova busca pelos valores reais nos arquivos a enviar: **nenhuma ocorrência** [EXEC];
+  - o histórico remoto nunca conteve esses arquivos: o repositório começou sem commits.
+- **Binários Android excluídos do remoto** (categoria `android-binary`, hash publicado):
+  - `openssl/*/*.a` e `libopus/*/*.a`, ABIs Android, cerca de 32 MB;
+  - os `.jar` proprietários do S Pen (`app/libs`), que o próprio `build.gradle.kts` trata como opcionais.
+  - Os `Android.mk` e os cabeçalhos continuam versionados. O build iOS não usa nenhum desses arquivos: ele compila OpenSSL e Opus do fonte oficial.
+- **Preservação:**
+  - local: `originals_manifest.py verify` → 433 de 433 conferidos;
+  - clone limpo e CI: 416 conferidos + 17 ausentes por política [EXEC].
+- **Atribuições:** `LICENSE` (AGPL-3.0), README e todos os arquivos de licença de terceiros estão no repositório; a descrição do repositório cita o upstream.
+
+### 11.3 Execuções
+| Run | Resultado | Causa / observação |
+|---|---|---|
+| 47142928771 (tentativas 1 e 2), runner `macos-26` | job macOS **cancelado sem runner** | Anotação do GitHub: "The job was not acquired by Runner of type hosted even after multiple attempts" / "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times". O githubstatus.com não mostrava incidente. O job `checks` passou |
+| **47180020325**, runner `macos-15` (imagem 20261130.0572.1), Xcode 26.3 (17C529) | **success** | Correção: runner selecionável (`workflow_dispatch`, padrão `macos-15` arm64) e Xcode fixado por imagem (26.3 no macos-15, 26.6 no macos-26), com as versões conferidas nos READMEs das imagens; actions atualizadas para as versões atuais (checkout v7, setup-python v7, cache v6, upload-artifact v7), porque as v4/v5 usavam Node 20 (aviso de obsolescência) |
+
+Nenhum teste ou verificação foi desativado. A única mudança entre a falha e o sucesso foi o runner.
+
+### 11.4 O que o run 47180020325 comprovou [EXEC]
+- **Bibliotecas nativas** (`NATIVE_MANIFEST.txt`):
+  - OpenSSL ~30 s por plataforma, Opus ~5 s, moonlight-common-c ~3 s, com **0 avisos de compilador** nos fontes originais;
+  - as 4 bibliotecas, nas 2 plataformas, só **arm64**;
+  - plataforma Mach-O **2 (iOS)** no `iphoneos` e **7** no simulador.
+- **SPM:** `Package.resolved` com o MediaPipe na revisão `1b9800ed7baddd397b888eaaaf0c841fe0358241`.
+- **Testes (XCTest, simulador iPhone arm64): 13 executados, 0 falhas**, incluindo:
+  - `testMoonlightCommonCIsLinked` (`&corever=1`);
+  - `testOpusVersion`, `testOpenSSLVersion`;
+  - `testProtocolLayoutMatchesDriver` (tamanhos, magics e portas do `protocol.h` original);
+  - `testModelIsBundledWithExpectedHash`;
+  - `testHandLandmarkerLoadsModelAndRunsInference` (MediaPipe real, 0,144 s);
+  - os testes de preferências e do catálogo.
+- **Build Release `-sdk iphoneos`** sem assinatura: `** BUILD SUCCEEDED **`.
+- **IPA:**
+  - `lipo`: "Non-fat file … is architecture: arm64";
+  - `verify_ipa.py`: as 24 verificações OK (estrutura, `iphoneos`, arm64, plataforma iOS, iOS 15.0, 4 permissões, commit no `Info.plist`, modelo com SHA-256, 6 licenças, sem assinatura).
+- **Conteúdo do IPA** (analisado localmente):
+  - executável `StormVR` de 56,3 MB (MediaPipe, OpenSSL, Opus e moonlight-common-c ligados estaticamente);
+  - depende só de frameworks do sistema e do runtime Swift (`/usr/lib/swift`).
+- **Avisos do Xcode:**
+  - `Limelight.h:573: a function declaration without a prototype is deprecated` vem do código original, que não pode ser alterado. É inofensivo;
+  - "Metadata extraction skipped. No AppIntents.framework" é informativo.
+
+### 11.5 Observações para os próximos builds (não bloqueiam)
+- O Xcode embute em `Frameworks/` 6 `MediaPipeTasks*.framework` de 33 KB (dylibs arm64 iOS válidas, incluídas pelo pacote SPM). O executável **não** os carrega, porque o código está ligado estaticamente. O Sideloadly os assina junto com o app. Avaliar removê-los quando houver outra mudança no projeto, com teste no aparelho.
+- Um `.gitkeep` vazio vai para a raiz do `.app` (inofensivo). Corrigir na próxima alteração do `project.yml`.
+- `macos-26` continua configurável (`workflow_dispatch` → `runner: macos-26`) para quando houver capacidade.
+
+### 11.6 Consumo de minutos do GitHub Actions
+| Job | Duração | Minutos cobrados (arredondados) |
+|---|---|---|
+| `checks` (Ubuntu), 2 execuções | 12 s e 7 s | 2 |
+| macOS, run 47142928771 (2 tentativas) | **não executou** (nunca pegou runner) | 0 |
+| macOS, run 47180020325 | 3 min 45 s | 4 minutos macOS |
+
+No plano gratuito, em repositório privado, o GitHub desconta os minutos de macOS com multiplicador (documentação de cobrança: 10×), o que dá cerca de **40 minutos equivalentes** dos 2.000 mensais. O token do `gh` não tem o escopo `user`, então não consegui ler o saldo real pela API. Confira em *Settings → Billing → Usage*. **Não alterei nenhuma configuração de cobrança nem limite de gastos.** Os próximos builds usam cache das bibliotecas nativas e do SPM.
+
+### 11.7 Artefatos baixados (`gh run download`)
+- `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`
+- `…\BUILD_INFO.txt`, `…\ipa-verification.json`
+- `C:\Projetos\StormVR-iOS\artifacts\logs-2\` (logs do `xcodebuild`, `.xcresult`, manifesto nativo)
+
+A pasta `artifacts/` está no `.gitignore`.

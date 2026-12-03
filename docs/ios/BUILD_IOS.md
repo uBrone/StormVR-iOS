@@ -1,6 +1,6 @@
 # StormVR iOS — Compilação, IPA, assinatura e instalação
 
-> Atualizado na Fase 2 (2026-12-03). O workflow descrito aqui **existe** (`.github/workflows/ios.yml`), mas **ainda não foi executado**: não há repositório GitHub configurado. Os resultados reais ficam registrados em `PHASE_2_REPORT.md`.
+> Atualizado na Fase 2 (2026-12-03). O workflow **rodou com sucesso** no repositório privado `uBrone/StormVR-iOS` (run 47180020325, runner `macos-15`, Xcode 26.3) e gerou o IPA arm64. Os resultados estão em `PHASE_2_REPORT.md` §11.
 > Restrições: desenvolvimento em Windows, sem Mac físico; build no GitHub Actions (runner macOS); instalação sem jailbreak pelo Sideloadly ou SideStore; nenhum segredo no CI.
 
 ## 1. Simulador ≠ dispositivo
@@ -20,8 +20,8 @@ Todas as versões e hashes ficam em `Source/ios/ThirdParty/versions.env`.
 
 | Item | Versão | Como é obtido / verificado |
 |---|---|---|
-| Runner | `macos-26` (arm64) | Imagem do GitHub. A imagem traz o Xcode 26.6 (README da imagem consultado em 2026-12-03); alternativa documentada: `macos-15` com Xcode 26.3 |
-| Xcode | 26.6 | `DEVELOPER_DIR=/Applications/Xcode_26.6.app/...` no workflow |
+| Runner | **`macos-15` (arm64), padrão**; `macos-26` opcional | Em 2026-12-03, o `macos-26` arm64 não aceitou o job por falta de capacidade do GitHub (2 tentativas). O `macos-15` funcionou. Escolha em `workflow_dispatch` → `runner` |
+| Xcode | 26.3 (`macos-15`) / 26.6 (`macos-26`) | Fixado por imagem no passo "Selecionar Xcode" (`DEVELOPER_DIR`); versões conferidas nos READMEs das imagens. SDK usado no build: iphoneos 26.2 |
 | XcodeGen | 2.46.0 | Zip da release oficial, SHA-256 `4d9e34b6…6806` conferido |
 | MediaPipe Tasks Vision | v1.2.3, commit `1b9800ed7baddd397b888eaaaf0c841fe0358241` | **Swift Package Manager**, repositório oficial `google-ai-edge/mediapipe` (ver §2.1) |
 | Modelo `hand_landmarker.task` | float16/1 (o mesmo do Android) | Download no build, SHA-256 `fbc2a300…cde1` e tamanho 7.819.105 B conferidos; embutido no app |
@@ -72,7 +72,7 @@ Os módulos são frameworks **estáticos** gerados pelo XcodeGen, e não pacotes
 ## 4. Workflow (`.github/workflows/ios.yml`)
 Dois jobs:
 1. **checks** (Ubuntu): preservação dos 433 arquivos originais (SHA-256), verificações estáticas do projeto (`check_project.py`) e testes do verificador de IPA.
-2. **build** (`macos-26`, Xcode 26.6):
+2. **build** (`macos-15` por padrão, Xcode 26.3; ou `macos-26`, Xcode 26.6):
    - mostra o ambiente;
    - instala o XcodeGen com SHA-256 conferido;
    - compila as bibliotecas nativas (com cache) e confere `arm64`;
