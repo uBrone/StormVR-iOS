@@ -17,10 +17,10 @@ Legenda de evidência: **[USUÁRIO]** confirmado pelo usuário no aparelho; **[E
 | Dependências configuradas | **Feito** [EXEC] | OpenSSL 3.5.10, Opus 1.5.2 e moonlight-common-c (fork Apollo) compilados para iphoneos e iphonesimulator, só arm64, plataforma Mach-O 2/7, 0 avisos no moonlight-common-c; MediaPipe resolvido no commit `1b9800ed…` (§11) |
 | Pipeline de CI executando com sucesso | **Sim** [EXEC] | Run 47180020325: os 2 jobs com `success` (checks 7 s; build macOS 3 min 45 s) |
 | IPA arm64 real gerado | **Sim** [EXEC] | `StormVR-e5b2a5a0cc62-unsigned.ipa` (24.799.405 B): executável Mach-O arm64, plataforma iOS (2), `DTPlatformName=iphoneos`, SDK iphoneos 26.2; `verify_ipa.py` OK no CI **e** de novo localmente no arquivo baixado |
-| IPA assinado e instalado no iPhone | **Sim** [USUÁRIO] | Instalado pelo usuário com o Sideloadly (Apple ID gratuito), confirmado em 2026-12-03. No PC dele não foi preciso instalar o iTunes/iCloud à parte |
-| Confirmação do usuário de que o app abre | **Sim** [USUÁRIO] | "instalei, o app abriu" (2026-12-03). Os valores da tela Diagnóstico no aparelho ainda não foram informados |
+| IPA assinado e instalado no iPhone | **Não** [PENDENTE] | O Sideloadly já está instalado no PC, mas ainda não detecta o iPhone ("no devices detected"). Falta instalar o iTunes e o iCloud do site da Apple (§10) |
+| Confirmação do usuário de que o app abre | **Não** [PENDENTE] | Depende da instalação. Correção: a mensagem "instalei, o app abriu" se referia ao Sideloadly, não ao StormVR |
 
-**Todos os critérios da Fase 2 foram atendidos com evidência.** O CI está verde, o IPA arm64 foi verificado e o usuário confirmou a instalação e a abertura no iPhone. Ainda falta registrar os valores da tela Diagnóstico no aparelho, para comprovar no dispositivo as bibliotecas nativas e o MediaPipe. Não avancei para a Fase 3.
+**A Fase 2 ainda não está concluída:** faltam a instalação no iPhone e a sua confirmação de que o app abre (§10). Não avancei para a Fase 3.
 
 ---
 
