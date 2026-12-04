@@ -1,6 +1,6 @@
 # Fase 6 — Streaming de vídeo e áudio (Moonlight/Apollo): relatório
 
-Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA, BUILD_VERIFIED e validada fisicamente no essencial** (§5); pendentes P6-2..P6-5.
+Data: 2026-12-04. Autorizada pelo usuário. Estado: **ENCERRADA COM RESSALVAS pelo usuário** (referência: commit 030cfe7, build 0.1.0 (20)); pendentes P6-2..P6-5.
 
 ## 1. Implementado
 - **Ponte C** (`StormStreaming/Native/StormStream.c`): `LiStartConnection` com os mesmos parâmetros do `MoonBridge`
