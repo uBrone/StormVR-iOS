@@ -5,7 +5,8 @@ import Foundation
 /// - `uid`: id do cliente, 16 dígitos hex;
 /// - certificado fixado de cada PC: no Android `cert_<ip>` em Base64 nas preferências; aqui `cert_<ip>` (DER) no
 ///   Keychain, junto com a identidade do cliente.
-/// As chaves de qualidade do vídeo (w, h, fps, kbps, ...) entram com o streaming (Fase 6).
+/// Qualidade do vídeo, áudio, proporção e mouse: mesmas chaves e padrões do Android (w, h, fps, kbps, fill, localaudio,
+/// mousemode).
 public final class MoonlightStore {
     public static let suiteName = "stormvr_moonlight"
 
@@ -97,6 +98,24 @@ public final class MoonlightStore {
         default: return (a, NvHTTPClient.defaultHTTPPort)          // IPv6 sem colchetes: sem porta
         }
     }
+
+    // MARK: streaming (MoonlightStore.java: mesmas chaves e padrões)
+    public var width: Int { int("w", 1920) }
+    public var height: Int { int("h", 1080) }
+    public var fps: Int { int("fps", 60) }
+    public var bitrateKbps: Int { int("kbps", 20000) }
+    public func setResolution(_ w: Int, _ h: Int) { defaults.set(w, forKey: "w"); defaults.set(h, forKey: "h") }
+    public func setFps(_ f: Int) { defaults.set(f, forKey: "fps") }
+    public func setBitrateKbps(_ k: Int) { defaults.set(k, forKey: "kbps") }
+    /// false = mantém a proporção (barras pretas); true = preenche a tela.
+    public var fill: Bool { get { bool("fill", false) } set { defaults.set(newValue, forKey: "fill") } }
+    /// Áudio também no PC (padrão: sim).
+    public var localAudio: Bool { get { bool("localaudio", true) } set { defaults.set(newValue, forKey: "localaudio") } }
+    /// 0 = absoluto, 1 = touchpad, 2 = toque nativo.
+    public var mouseMode: Int { get { min(max(int("mousemode", 0), 0), 2) } set { defaults.set(newValue, forKey: "mousemode") } }
+
+    private func int(_ k: String, _ def: Int) -> Int { defaults.object(forKey: k) == nil ? def : defaults.integer(forKey: k) }
+    private func bool(_ k: String, _ def: Bool) -> Bool { defaults.object(forKey: k) == nil ? def : defaults.bool(forKey: k) }
 
     public func client(for address: String, transport: NvTransport = NWHTTPTransport()) throws -> NvHTTPClient {
         guard let hp = Self.splitHostPort(address) else { throw NvHTTPError.unreachable("endereço inválido: \(address)") }

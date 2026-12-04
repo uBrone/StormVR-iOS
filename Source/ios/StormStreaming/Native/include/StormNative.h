@@ -65,6 +65,60 @@ int storm_crypto_verify_sha256(const uint8_t *cert, size_t cert_len, const uint8
                                const uint8_t *sig, size_t sig_len);
 int storm_crypto_random(uint8_t *out, size_t len);
 
+// ---------------------------------------------------------------- streaming (StormStream.c, Fase 6)
+/// Parâmetros de LiStartConnection, como MoonBridge.startConnection do Android (NvConnection.java).
+typedef struct {
+    const char *address;
+    const char *appVersion;
+    const char *gfeVersion;            // pode ser NULL
+    const char *rtspSessionUrl;        // pode ser NULL
+    int serverCodecModeSupport;
+    int width, height, fps;
+    int bitrateKbps;
+    int packetSize;
+    int streamingRemotely;             // 0 local, 1 remoto, 2 automático
+    int supportedVideoFormats;
+    int clientRefreshRateX100;
+    int colorSpace, colorRange;
+    uint8_t riKey[16];
+    int32_t riKeyId;
+} StormStreamParams;
+
+/// Callbacks para o Swift. Rodam nas threads do moonlight-common-c. `ctx` volta em todas.
+typedef struct {
+    void *ctx;
+    void (*stage)(void *ctx, const char *name, int failed, int errorCode);
+    void (*started)(void *ctx);
+    void (*terminated)(void *ctx, int errorCode);
+    void (*status)(void *ctx, int connectionStatus);
+    void (*log)(void *ctx, const char *message);
+    int (*videoSetup)(void *ctx, int videoFormat, int width, int height, int fps);
+    /// Quadro inteiro em Annex B (parâmetros + imagem). Devolve 0 (DR_OK) ou -1 (DR_NEED_IDR).
+    int (*videoFrame)(void *ctx, const uint8_t *data, int length, int frameType, int frameNumber,
+                      uint64_t receiveTimeMs, uint16_t hostLatencyTenthsMs);
+    int (*audioInit)(void *ctx, int sampleRate, int channels, int samplesPerFrame);
+    void (*audioCleanup)(void *ctx);
+    /// PCM 16 bits intercalado, `frames` amostras por canal.
+    void (*audioPcm)(void *ctx, const int16_t *pcm, int frames, int channels);
+} StormStreamCallbacks;
+
+/// Bloqueia até a conexão subir ou falhar (0 = conectado). Uma conexão por vez.
+int storm_stream_start(const StormStreamParams *params, const StormStreamCallbacks *callbacks);
+void storm_stream_stop(void);
+void storm_stream_interrupt(void);
+void storm_stream_request_idr(void);
+int storm_stream_rtt(unsigned int *rtt, unsigned int *variance);
+
+int storm_input_mouse_move(short dx, short dy);
+int storm_input_mouse_position(short x, short y, short referenceWidth, short referenceHeight);
+int storm_input_mouse_button(int down, int button);      // 1 esquerdo, 2 meio, 3 direito
+int storm_input_scroll(short highResAmount);
+int storm_input_key(short keyCode, int down, int modifiers);
+int storm_input_text(const char *utf8, unsigned int length);
+int storm_input_touch(int type, unsigned int pointerId, float x, float y, float pressure);
+int storm_input_controller(short number, short mask, int buttons, unsigned char leftTrigger, unsigned char rightTrigger,
+                           short lx, short ly, short rx, short ry);
+
 #ifdef __cplusplus
 }
 #endif

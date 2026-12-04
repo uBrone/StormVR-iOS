@@ -54,7 +54,7 @@ public enum FeatureCatalog {
         Feature(id: "F-CTL-04", emoji: "🕹", title: "Modo controle", subtitle: "este celular vira controle",
                 availability: .notYetPorted(phase: 8)),
         Feature(id: "F-ML-01", emoji: "📺", title: "Moonlight", subtitle: "espelhar o PC",
-                availability: .partial(ready: "PCs, pareamento por PIN e lista de apps", remainingPhase: 6)),
+                availability: .partial(ready: "pareamento, apps e transmissão em tela cheia (vídeo, áudio, mouse)", remainingPhase: 7)),
         Feature(id: "F-AND-01", emoji: "📱", title: "Aplicativos", subtitle: "apps do Android na TV",
                 availability: .unsupportedOnIOS(reason: "O iOS não permite abrir outros apps dentro de uma tela virtual (sem VirtualDisplay, Shizuku ou root). Ver docs/ios/LIMITATIONS.md.")),
         Feature(id: "F-CTL-07", emoji: "🎮", title: "Gamepad", subtitle: "mapear botões",
@@ -67,7 +67,7 @@ public enum FeatureCatalog {
                                                  subtitle: "só rotação pelo giroscópio", availability: .available)
     public static let headTracking6DoF = Feature(id: "F-PC-03", emoji: "📍", title: "Rastreamento 6DoF",
                                                  subtitle: "posição + rotação + mãos pela câmera",
-                                                 availability: .partial(ready: "cabeça e mãos (ARKit + MediaPipe); falta o Moonlight na tela", remainingPhase: 6))
+                                                 availability: .partial(ready: "cabeça e mãos (ARKit + MediaPipe); falta o PC na tela do headset", remainingPhase: 7))
 
     /// Abas de configurações do Android (SettingsActivity.kt:31-38), item F-UI-04.
     public static let settingsTabs: [Feature] = [

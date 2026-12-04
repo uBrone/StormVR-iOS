@@ -50,7 +50,7 @@ Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA e BUILD_VERIF
 | P5-1 | Roteiro físico curto (§6) |
 | P5-2 | Profundidade com régua (25–60 cm) e calibração do tamanho da mão |
 | P5-3 | Desempenho com cabeça 6DoF + 2 mãos no iPhone SE (qps, CPU, temperatura em sessão longa) |
-| P5-4 | GPU do MediaPipe no aparelho (o CI só testa CPU) |
+| P5-4 | ✅ **Validada** (build 15, iPhone SE 2, 3DoF): MediaPipe na GPU, 59/60 qps, 9 ms por quadro, 0 erros. Fora do cenário testado: GPU com 6DoF + 2 mãos (P5-3) |
 | P5-5 | Cursor, arrastar, zoom, teclado e mãos em 3D (Fase 7); controle de pontos (F-HT-09) |
 | P5-6 | Mão e trigger dentro do SteamVR (VR View) |
 | P5-7 | Rotação do controle "na direção errada" (relato do usuário). O driver original gira o controle só por yaw/pitch da direção pulso → base do médio, sem roll (`driver.cpp` ~2119): com os dedos para cima o controle aponta para cima. Comparar com o Android antes de mudar algo |
@@ -66,7 +66,7 @@ depois do Pull Request (decisão do usuário: priorizar as fases).
 (360×640, girada 90° pela gravidade; antes vinha deitada), 2 mãos detectadas com esquerda/direita corretas (confirmado pelo
 usuário), 59/60 qps, 9 ms por quadro (GPU), 0 erros, KBH1 a 50 pacotes/s sem erros; pinças feitas de propósito ligaram e
 soltaram. Usuário: "bem melhor que o anterior". **Fase 5 encerrada com ressalvas pelo usuário.** Não testados: 6DoF + mãos,
-profundidade com régua, segundo plano (P5-2..P5-4).
+profundidade com régua, segundo plano (P5-2, P5-3).
 
 Pendências P3-1..P3-6 e P4-1..P4-6 continuam abertas (`VALIDATION_SUMMARY.md`).
 

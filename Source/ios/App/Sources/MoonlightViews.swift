@@ -3,8 +3,8 @@ import StormStreaming
 import SwiftUI
 import UIKit
 
-/// Moonlight/Apollo — Fase 3: PCs por IP, pareamento real por PIN, lista de apps com capas.
-/// O streaming de vídeo/áudio NÃO existe ainda (Fase 6); a interface diz isso em vez de simular.
+/// Moonlight/Apollo: PCs por IP, pareamento real por PIN, lista de apps com capas (Fase 3) e transmissão em tela
+/// cheia (Fase 6, `StreamScreen`).
 @MainActor
 final class MoonlightModel: ObservableObject {
     enum HostStatus: Equatable {
@@ -245,11 +245,7 @@ struct MoonlightHostsView: View {
 
     var body: some View {
         List {
-            Section {
-                Label("Streaming de vídeo e áudio chega na Fase 6", systemImage: "info.circle")
-                Text("Nesta versão você já pode cadastrar o PC, parear com o Apollo pelo PIN e ver a lista de apps. Ainda não dá para transmitir.")
-                    .font(.footnote).foregroundColor(.secondary)
-            }
+            StreamQualitySection(store: model.store)
             Section(header: Text("PCs encontrados na rede"),
                     footer: Text("Busca automática do Apollo/Sunshine na rede local (Bonjour). Se nada aparecer: o Apollo precisa estar aberto, o celular na mesma rede e a permissão de Rede Local ativada. Pelo cabo (Acesso Pessoal), se o PC não aparecer, adicione pelo IP.")) {
                 if model.discovered.isEmpty {
@@ -406,7 +402,7 @@ final class MoonlightAppsModel: ObservableObject {
     @Published var error: String?
 
     let ip: String
-    private let store: MoonlightStore
+    let store: MoonlightStore
 
     init(ip: String, store: MoonlightStore) { self.ip = ip; self.store = store }
 
@@ -447,7 +443,7 @@ struct MoonlightAppsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Streaming chega na Fase 6: por enquanto a lista é só para conferir o pareamento e os apps do PC.")
+                Text("Toque num app para transmitir em tela cheia. No menu ■: encerrar a sessão, só sair, modo do mouse e estatísticas.")
                     .font(.footnote).foregroundColor(.secondary)
                 if let e = model.error { Text(e).foregroundColor(.red).textSelection(.enabled) }
                 if model.loading { ProgressView("Carregando apps…") }
@@ -464,10 +460,12 @@ struct MoonlightAppsView: View {
         .toolbar { Button { model.load() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Atualizar") }
         .refreshable { await model.load() }
         .onAppear { if model.apps.isEmpty { model.load() } }
-        .alert(item: $selected) { app in
-            Alert(title: Text(app.appName),
-                  message: Text("Abrir e transmitir apps chega na Fase 6. Nada foi iniciado no PC."),
-                  dismissButton: .default(Text("OK")))
+        .fullScreenCover(item: $selected) { app in
+            if let client = try? model.store.client(for: model.ip) {
+                StreamScreen(client: client, app: app, store: model.store)
+            } else {
+                Text("Não foi possível abrir a identidade deste aparelho (Keychain).").padding()
+            }
         }
     }
 
@@ -484,6 +482,50 @@ struct MoonlightAppsView: View {
             .frame(width: 104, height: 146)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             Text(app.appName).font(.caption).lineLimit(2).multilineTextAlignment(.center)
+        }
+    }
+}
+
+/// Qualidade da transmissão (MoonlightStore.java: mesmas chaves e padrões do Android).
+struct StreamQualitySection: View {
+    let store: MoonlightStore
+    @State private var res = "1920x1080"
+    @State private var fps = 60
+    @State private var kbps = 20000.0
+    @State private var fill = false
+    @State private var localAudio = true
+    @State private var mouse = 0
+
+    static let resolutions = ["1280x720", "1600x900", "1920x1080", "2560x1440"]
+
+    var body: some View {
+        Section(header: Text("Transmissão"),
+                footer: Text("Vídeo H.264/HEVC decodificado pelo hardware do iPhone. \"Áudio também no PC\" desligado = o som sai só no celular. O modo do mouse também pode ser trocado durante a transmissão, no menu ■.")) {
+            Picker("Resolução", selection: $res) {
+                ForEach(Self.resolutions, id: \.self) { Text($0.replacingOccurrences(of: "x", with: "×")).tag($0) }
+            }
+            .onChange(of: res) { v in
+                let p = v.split(separator: "x").compactMap { Int($0) }
+                if p.count == 2 { store.setResolution(p[0], p[1]) }
+            }
+            Picker("Quadros por segundo", selection: $fps) {
+                ForEach([30, 60], id: \.self) { Text("\($0)").tag($0) }
+            }
+            .onChange(of: fps) { store.setFps($0) }
+            VStack(alignment: .leading) {
+                Text("Bitrate: \(Int(kbps / 1000)) Mbps")
+                Slider(value: $kbps, in: 5000...80000, step: 1000) { _ in store.setBitrateKbps(Int(kbps)) }
+            }
+            Toggle("Preencher a tela (pode esticar)", isOn: $fill).onChange(of: fill) { store.fill = $0 }
+            Toggle("Áudio também no PC", isOn: $localAudio).onChange(of: localAudio) { store.localAudio = $0 }
+            Picker("Mouse", selection: $mouse) {
+                Text("Absoluto").tag(0); Text("Touchpad").tag(1); Text("Toque nativo").tag(2)
+            }
+            .onChange(of: mouse) { store.mouseMode = $0 }
+        }
+        .onAppear {
+            res = "\(store.width)x\(store.height)"
+            fps = store.fps; kbps = Double(store.bitrateKbps); fill = store.fill; localAudio = store.localAudio; mouse = store.mouseMode
         }
     }
 }

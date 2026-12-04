@@ -89,7 +89,8 @@ Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: 
 | Estabilidade (sem "flicadas") | ⚠️ flicadas (P5-8) |
 | 3DoF (build 15): imagem em pé, 2 mãos, esquerda/direita corretas, 59/60 qps, 9 ms/quadro (GPU), pinça de propósito | ✅ |
 | Pinça disparando num único quadro ao abrir/fechar a mão | ⚠️ (P5-9) |
-| 6DoF + mãos, segundo plano, profundidade com régua | ⏳ (P5-2..P5-4) |
+| MediaPipe na GPU no aparelho (3DoF, 2 mãos) | ✅ (P5-4) |
+| 6DoF + mãos, segundo plano, profundidade com régua | ⏳ (P5-2, P5-3) |
 
 ## Pendências abertas (não validadas)
 | # | Pendência | Fase |
@@ -105,7 +106,7 @@ Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: 
 | P4-3 | Queda e volta da rede durante o rastreamento | 4 |
 | P4-4 | Regressão da tela de teste da Fase 3 | 4 |
 | P4-5 | Visual no SteamVR (VR View) | 4 |
-| P5-2..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
+| P5-2, P5-3, P5-5..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
 | P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.
