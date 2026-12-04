@@ -22,11 +22,24 @@ public final class HeadTrackingSession {
         public var rateHz: Int
         /// Velocidade da previsão de posição reforçada pelo acelerômetro (VrState.imuPos, padrão ligado).
         public var useAccelerometer: Bool
+        /// Mãos pela câmera (Fase 5). nil = só a cabeça.
+        public var hands: Hands?
+
+        public struct Hands: Equatable {
+            public var tracker: HandTracker.Config
+            /// Envia a posição / a pinça das mãos ao driver (`pcpos`/`pcpinch`, padrão ligados).
+            public var sendPos: Bool
+            public var sendPinch: Bool
+            public init(tracker: HandTracker.Config = .init(), sendPos: Bool = true, sendPinch: Bool = true) {
+                self.tracker = tracker; self.sendPos = sendPos; self.sendPinch = sendPinch
+            }
+        }
 
         public init(host: String, headPort: UInt16 = Kbt.portHead, deviceId: UInt32, mode: HeadTrackingMode,
-                    landscape: HeadsetLandscape = .default, rateHz: Int = StormSettings.defaultRateHz, useAccelerometer: Bool = true) {
+                    landscape: HeadsetLandscape = .default, rateHz: Int = StormSettings.defaultRateHz, useAccelerometer: Bool = true,
+                    hands: Hands? = nil) {
             self.host = host; self.headPort = headPort; self.deviceId = deviceId; self.mode = mode
-            self.landscape = landscape; self.rateHz = rateHz; self.useAccelerometer = useAccelerometer
+            self.landscape = landscape; self.rateHz = rateHz; self.useAccelerometer = useAccelerometer; self.hands = hands
         }
 
         public var clampedRateHz: Int { min(max(rateHz, 20), 500) }
@@ -53,7 +66,17 @@ public final class HeadTrackingSession {
         public var motionAvailable: Bool
         public var running: Bool
         public var stopReason: String?
+        // mãos (nil sem mãos)
+        public var hands: HandTracker.Diagnostics?
+        public var handsOutput: HandsOutput
+        public var handLink: PCLink.ChannelStatus?
+        public var handSent: UInt64
+        public var handSendHz: Double
+        public var avCamera: AVCameraSource.Status?
     }
+
+    /// Intervalo mínimo entre pacotes de mãos: "no máximo ~60 pacotes/s" (PcLink.kt:114-117, 16 ms).
+    public static let handGap = 0.016
 
     public let config: Config
     public let link: PCLink
@@ -63,6 +86,14 @@ public final class HeadTrackingSession {
     private let motion = CMMotionManager()
     private let motionQueue: OperationQueue
     private var ar: ARCameraSource?
+    private var av: AVCameraSource?
+    public private(set) var handTracker: HandTracker?
+    private var predictor = HandRenderPredictor()
+    private var packetBuilder = HandPacketBuilder()
+    private var lastHandSend = 0.0
+    private var handSent: UInt64 = 0
+    private var handRate = RateMeter()
+    private var lastHandsOutput = HandsOutput()
     private let lock = NSLock()
     private var motionRate = RateMeter()
     private var sendRate = RateMeter()
@@ -104,7 +135,26 @@ public final class HeadTrackingSession {
             if let why = src.start() { return why }
             lock.lock(); ar = src; lock.unlock()
         }
-        link.start(channels: [.head])          // só a porta da cabeça, como o PoseService do Android
+        if let hc = config.hands {
+            let t = HandTracker(config: hc.tracker)
+            let eng = engine
+            t.poseProvider = { f in eng.handPose(cameraToWorld: f.cameraToWorld) }
+            t.onEvent = { [weak self] e in self?.onEvent?(e) }
+            if config.mode == .sixDoF, let src = ar {
+                src.hub.add(t)                     // 6DoF: os MESMOS quadros do ARKit (sem segunda captura)
+            } else {
+                let cam = AVCameraSource()         // 3DoF: câmera pela AVFoundation
+                cam.landscape = config.landscape
+                cam.onEvent = { [weak self] e in self?.onEvent?(e) }
+                if let why = cam.start() { stopSources(); return why }
+                cam.hub.add(t)
+                lock.lock(); av = cam; lock.unlock()
+            }
+            t.start()
+            lock.lock(); handTracker = t; lock.unlock()
+        }
+        // só a porta da cabeça, como o PoseService do Android; com mãos, também a 5557 (PcLink da Sala VR)
+        link.start(channels: config.hands == nil ? [.head] : [.head, .hand])
         // .xArbitraryZVertical: z vertical, rumo arbitrário, SEM magnetômetro — o equivalente ao GAME_ROTATION_VECTOR
         // que o Android usa (HeadTracker.kt). O magnetômetro corrigiria a deriva de rumo, mas puxa o rumo perto de
         // metais/ímãs (o headset tem ímãs); o driver e o botão Recentrar já tratam o rumo arbitrário.
@@ -127,10 +177,16 @@ public final class HeadTrackingSession {
         lock.unlock()
         motion.stopDeviceMotionUpdates()
         motionQueue.cancelAllOperations()
-        lock.lock(); let src = ar; ar = nil; lock.unlock()
-        src?.stop()
+        stopSources()
         link.stop()
         if was { onEvent?("fim: \(reason)") }
+    }
+
+    private func stopSources() {
+        lock.lock(); let src = ar, cam = av, t = handTracker; ar = nil; av = nil; lock.unlock()
+        t?.stop()
+        cam?.stop()
+        src?.stop()
     }
 
     public func recenter() {
@@ -143,13 +199,15 @@ public final class HeadTrackingSession {
     public var snapshot: Snapshot {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
-        motionRate.decay(now: now); sendRate.decay(now: now); arRate.decay(now: now)
+        motionRate.decay(now: now); sendRate.decay(now: now); arRate.decay(now: now); handRate.decay(now: now)
         let s = (motionRate.hz, sendRate.hz, arRate.hz, latency, staleDropped, sentCount, running, stopReason, notReadySkipped)
-        let src = ar
+        let src = ar, cam = av, t = handTracker, ho = lastHandsOutput, hs = handSent, hz = handRate.hz
         lock.unlock()
+        let hasHands = config.hands != nil
         return Snapshot(engine: engine.snapshot, link: link.status(of: .head), ar: src?.status, motionHz: s.0, sendHz: s.1,
                         arHz: s.2, localLatency: s.3, staleDropped: s.4, notReadySkipped: s.8, sent: s.5, motionAvailable: motion.isDeviceMotionAvailable,
-                        running: s.6, stopReason: s.7)
+                        running: s.6, stopReason: s.7, hands: t?.diagnostics, handsOutput: ho,
+                        handLink: hasHands ? link.status(of: .hand) : nil, handSent: hs, handSendHz: hz, avCamera: cam?.status)
     }
 
     // MARK: fila do CoreMotion
@@ -187,6 +245,21 @@ public final class HeadTrackingSession {
         sendRate.tick(at: after)
         latency.add((after - dm.timestamp) * 1000, at: after)
         lock.unlock()
+        sendHandsIfDue(now: after)
+    }
+
+    /// Mãos: previsão + suavização (`VrRenderer.updateHands`) e pacote KBH1 relativo à cabeça (`PcLink.handLoop`), no
+    /// máximo a cada 16 ms. Com mãos ligadas, o pacote sai mesmo sem mão visível (lados sem `TRACKED`), como no Android.
+    private func sendHandsIfDue(now: Double) {
+        guard let hc = config.hands, let t = handTracker, now - lastHandSend >= Self.handGap else { return }
+        lastHandSend = now
+        let out = predictor.update(t.latest, now: now, cameraLatency: t.measuredCameraLatency)
+        let head = engine.headInScene
+        let pkt = packetBuilder.build(out, gaze: head.gaze, head: head.position, sendPos: hc.sendPos, sendPinch: hc.sendPinch)
+        lock.lock(); lastHandsOutput = out; lock.unlock()
+        guard link.status(of: .hand).state.isReady else { return }
+        link.sendHands(flags: pkt.flags, left: pkt.left, right: pkt.right, synthetic: false)
+        lock.lock(); handSent &+= 1; handRate.tick(at: now); lock.unlock()
     }
 
     // MARK: fila do ARKit

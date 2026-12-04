@@ -1,5 +1,6 @@
 import Foundation
 import StormCore
+import simd
 
 /// Modo de rastreamento da cabeça (MainActivity: 3DoF e 6DoF são exclusivos).
 public enum HeadTrackingMode: String, CaseIterable, Equatable {
@@ -173,6 +174,8 @@ public final class HeadTrackingEngine {
         public var yawOffsetDegrees: Double = 0
         public var cameraLatencyMs: Double = 0
         public var convention: AttitudeConventionCheck = AttitudeConventionCheck()
+        /// A gravidade indica que o celular está com o topo do OUTRO lado do escolhido (cena de cabeça para baixo).
+        public var landscapeMismatch = false
 
         public static func == (a: Snapshot, b: Snapshot) -> Bool {
             a.lastPose == b.lastPose && a.recenterCount == b.recenterCount && a.motionSamples == b.motionSamples
@@ -193,6 +196,11 @@ public final class HeadTrackingEngine {
     private var angSpeed = 0.0
     private var lastAccelTime = 0.0
     private var snap = Snapshot()
+    private var sceneEye = Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    private var headScene = Vec3.zero
+    private var mismatchSamples = 0
+    /// Amostras seguidas (100 Hz) com a gravidade do lado oposto ao escolhido para avisar (~1,5 s).
+    public static let mismatchAfter = 150
 
     public init(mode: HeadTrackingMode, landscape: HeadsetLandscape = .default, useAccelerometer: Bool = true) {
         self.mode = mode
@@ -251,12 +259,15 @@ public final class HeadTrackingEngine {
             position.ingestAcceleration(world: r * s.userAcceleration * 9.80665, dt: dt)
         }
 
+        updateLandscapeCheck(gravity: s.gravity)
         let head = Quat.from(HeadFrames.headRotation(deviceToWorld: r, landscape: landscape, heading0: heading0))
         guard let hq = PoseValidator.normalized(head) else { snap.rejectedPoses &+= 1; return nil }
         var pos: Vec3? = nil
         if mode == .sixDoF { pos = position.sample(now: now, heading0: heading0) }
         guard let checkedPos = PoseValidator.position(pos) else { snap.rejectedPoses &+= 1; return nil }
 
+        sceneEye = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(landscape)
+        headScene = checkedPos.map { Vec3($0.x, -$0.z, $0.y) } ?? .zero      // SteamVR → cena (inverso de (x, z, −y))
         let t = clock.next(fromUptimeSeconds: s.timestamp, fallback: KbtClock.nowUs())
         let pose = HeadPose(quat: hq, position: checkedPos, timeUs: t, recenterCount: recenterCount)
         snap.lastPose = pose
@@ -283,6 +294,42 @@ public final class HeadTrackingEngine {
     }
 
     /// Referência atual (recentro), para a Fase 5 alinhar as mãos ao mesmo referencial.
+    /// Com o celular deitado no headset e a cabeça de pé, a gravidade aponta para −x do aparelho com o topo à
+    /// esquerda (cima da cabeça = +x) e para +x com o topo à direita (`HeadFrames.headInDevice`). Avisa quando ela fica
+    /// do lado oposto por ~1,5 s (escolha de lado errada: a cena fica de cabeça para baixo). Só aviso; nada muda.
+    private func updateLandscapeCheck(gravity g: Vec3) {
+        guard g.isFinite, abs(g.x) > 0.7 else { return }
+        let expectedSign: Double = landscape == .topLeft ? -1 : 1
+        if g.x * expectedSign < 0 { mismatchSamples = min(mismatchSamples + 1, Self.mismatchAfter) } else { mismatchSamples = 0 }
+        snap.landscapeMismatch = mismatchSamples >= Self.mismatchAfter
+    }
+
+    /// Frente da cabeça (para onde ela aponta) e posição da cabeça na CENA (x direita, y frente, z cima), da última
+    /// amostra: `st.gaze` e `st.headX/Y/Z` do Android, usados para montar o pacote das mãos.
+    public var headInScene: (gaze: Vec3, position: Vec3) {
+        lock.lock(); defer { lock.unlock() }
+        return (sceneEye * Vec3(0, 0, -1), headScene)
+    }
+
+    /// Pose olho → cena para um quadro de câmera, com o "olho" = câmera da imagem girada em pé para `landscape`.
+    /// - 6DoF com o ARKit rastreando e origem definida: pela pose do ARKit no instante do quadro, como
+    ///   `VrRenderer.eyeToSceneFromAr` (eixos do AR → cena, giro `heading0 − yawOff`, origem `raw0`), com o mesmo
+    ///   deslocamento de relocalização absorvido da posição da cabeça (`rebase`), para mãos e cabeça não se separarem.
+    /// - Senão (3DoF, ou AR perdido): pela rotação do giroscópio e a posição atual da cabeça, como `invert(view)`.
+    public func handPose(cameraToWorld m: simd_float4x4?) -> ScenePose {
+        lock.lock(); defer { lock.unlock() }
+        if mode == .sixDoF, let m = m, position.haveRaw0 {
+            let a = Mat3.rotZ(heading0 - position.yawOff)
+            let arToRaw = Mat3([1, 0, 0, 0, 0, -1, 0, 1, 0])          // (x, y, z) → (x, −z, y): HeadFrames.arRaw
+            let cam = Mat3.columns(Vec3(Double(m.columns.0.x), Double(m.columns.0.y), Double(m.columns.0.z)),
+                                   Vec3(Double(m.columns.1.x), Double(m.columns.1.y), Double(m.columns.1.z)),
+                                   Vec3(Double(m.columns.2.x), Double(m.columns.2.y), Double(m.columns.2.z)))
+            let t = HeadFrames.arRaw(Vec3(Double(m.columns.3.x), Double(m.columns.3.y), Double(m.columns.3.z))) + position.rebase - position.raw0
+            return ScenePose(rotation: a * arToRaw * cam * HeadFrames.uprightCameraInNative(landscape), translation: a * t)
+        }
+        return ScenePose(rotation: sceneEye, translation: headScene)
+    }
+
     public var reference: (heading0: Double, recenterCount: UInt32) {
         lock.lock(); defer { lock.unlock() }
         return (heading0, recenterCount)

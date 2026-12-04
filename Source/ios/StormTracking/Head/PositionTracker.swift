@@ -53,7 +53,7 @@ public struct PositionTracker {
     private var posInit = false
     private var needP0 = true
     private var lostSinceGood = false
-    private var rebase = Vec3.zero                    // correção acumulada de saltos de relocalização
+    public private(set) var rebase = Vec3.zero                    // correção acumulada de saltos de relocalização
     private var lastSmoothTime = 0.0
 
     public var useAccelerometer = true

@@ -189,6 +189,12 @@ public enum HeadFrames {
         return atan2(f.fx, f.fy)
     }
 
+    /// Câmera traseira "em pé" (como a imagem vai ao MediaPipe) expressa nos eixos nativos da câmera (ARKit/AVFoundation:
+    /// paisagem com o topo do celular à esquerda, que é `headInDevice(.topLeft)`). Topo à direita = imagem girada 180°.
+    public static func uprightCameraInNative(_ l: HeadsetLandscape) -> Mat3 {
+        l == .topLeft ? Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1]) : Mat3([-1, 0, 0, 0, -1, 0, 0, 0, 1])
+    }
+
     /// Cena (x direita, y frente, z cima) → SteamVR: (x, y, z) → (x, z, −y) (VrRenderer.publishHeadPose).
     public static func sceneToSteamVR(_ p: Vec3) -> Vec3 { Vec3(p.x, p.z, -p.y) }
 

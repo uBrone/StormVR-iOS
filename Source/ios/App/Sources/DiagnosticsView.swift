@@ -35,7 +35,7 @@ struct DiagnosticsView: View {
                 row("OpenSSL", NativeLibraries.openSSLVersion)
                 row("Protocolo (protocol.h)", protocolSummary)
             }
-            Section(header: Text("MediaPipe (mãos)"), footer: Text("O teste carrega o modelo e roda uma inferência numa imagem preta. O rastreamento de mãos em si chega na Fase 5.")) {
+            Section(header: Text("MediaPipe (mãos)"), footer: Text("O teste carrega o modelo e roda uma inferência numa imagem preta. O rastreamento das mãos fica na tela de rastreamento (opção "Mãos pela câmera").")) {
                 row("Modelo hand_landmarker.task", modelStatus)
                 row("Teste do HandLandmarker", probeStatus)
                 Button(probing ? "Testando…" : "Testar MediaPipe agora") { runProbe() }.disabled(probing)

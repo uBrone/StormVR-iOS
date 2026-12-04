@@ -67,7 +67,7 @@ public enum FeatureCatalog {
                                                  subtitle: "só rotação pelo giroscópio", availability: .available)
     public static let headTracking6DoF = Feature(id: "F-PC-03", emoji: "📍", title: "Rastreamento 6DoF",
                                                  subtitle: "posição + rotação + mãos pela câmera",
-                                                 availability: .partial(ready: "posição e rotação da cabeça (ARKit)", remainingPhase: 5))
+                                                 availability: .partial(ready: "cabeça e mãos (ARKit + MediaPipe); falta o Moonlight na tela", remainingPhase: 6))
 
     /// Abas de configurações do Android (SettingsActivity.kt:31-38), item F-UI-04.
     public static let settingsTabs: [Feature] = [

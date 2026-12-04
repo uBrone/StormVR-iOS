@@ -13,6 +13,14 @@ public final class StormSettings {
         static let sixDof = "sixdof"        // Prefs.kt:23  padrão false
         static let orient = "orient"        // Prefs.kt:17  1 = topo à esquerda, 2 = topo à direita (padrão; 0 = padrão)
         static let deviceId = "deviceId"    // Prefs.kt:53  aleatório, persistido
+        // Sala VR (VrRoomActivity.loadPrefs/savePrefs, 180-224)
+        static let handScale = "hscale"     // padrão 1,0, limitado a 0,3..3
+        static let handFps = "handfps"      // padrão 30, limitado a 10..60
+        static let pcPos = "pcpos"          // padrão true: enviar a posição das mãos ao PC
+        static let pcPinch = "pcpinch"      // padrão true: enviar a pinça ao PC
+        // Só iOS (no Android ficam em memória durante a sessão: VrState.handsOn/twoHands)
+        static let handsOn = "ios.handson"
+        static let twoHands = "ios.twohands"
     }
 
     public static let defaultPort = 5556
@@ -54,6 +62,37 @@ public final class StormSettings {
     public var sixDof: Bool {
         get { defaults.bool(forKey: Key.sixDof) }
         set { defaults.set(newValue, forKey: Key.sixDof) }
+    }
+
+    public var handScale: Float {
+        get { defaults.object(forKey: Key.handScale) == nil ? 1 : min(max(defaults.float(forKey: Key.handScale), 0.3), 3) }
+        set { defaults.set(min(max(newValue, 0.3), 3), forKey: Key.handScale) }
+    }
+
+    public var handMaxFps: Int {
+        get { defaults.object(forKey: Key.handFps) == nil ? 30 : min(max(defaults.integer(forKey: Key.handFps), 10), 60) }
+        set { defaults.set(min(max(newValue, 10), 60), forKey: Key.handFps) }
+    }
+
+    public var sendHandPos: Bool {
+        get { defaults.object(forKey: Key.pcPos) == nil ? true : defaults.bool(forKey: Key.pcPos) }
+        set { defaults.set(newValue, forKey: Key.pcPos) }
+    }
+
+    public var sendHandPinch: Bool {
+        get { defaults.object(forKey: Key.pcPinch) == nil ? true : defaults.bool(forKey: Key.pcPinch) }
+        set { defaults.set(newValue, forKey: Key.pcPinch) }
+    }
+
+    public var handsOn: Bool {
+        get { defaults.bool(forKey: Key.handsOn) }
+        set { defaults.set(newValue, forKey: Key.handsOn) }
+    }
+
+    /// Padrão do Android: uma mão (`twoHands = false`).
+    public var twoHands: Bool {
+        get { defaults.bool(forKey: Key.twoHands) }
+        set { defaults.set(newValue, forKey: Key.twoHands) }
     }
 
     /// Id estável do celular nos pacotes de cabeça/mãos. Criado na primeira leitura e persistido (Prefs.kt:53-58).

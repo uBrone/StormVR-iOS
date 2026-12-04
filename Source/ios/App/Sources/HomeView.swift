@@ -44,7 +44,7 @@ struct HomeView: View {
                     NavigationLink(destination: AboutView()) { Text("ℹ️  Sobre") }
                         .buttonStyle(StormButtonStyle())
                 }
-                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 4 do porte para iOS: rastreamento real da cabeça (3DoF pelo giroscópio, 6DoF com ARKit), teste de conexão com o SteamVR (pacotes de teste) e pareamento com o Apollo. Mãos, streaming e a sala VR ainda não foram portados e aparecem como indisponíveis.")
+                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 5 do porte para iOS: rastreamento real da cabeça (3DoF pelo giroscópio, 6DoF com ARKit) e das mãos pela câmera (MediaPipe), teste de conexão com o SteamVR (pacotes de teste) e pareamento com o Apollo. Streaming e a sala VR ainda não foram portados e aparecem como indisponíveis.")
                     .font(.system(size: 12)).foregroundColor(Theme.muted)
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
