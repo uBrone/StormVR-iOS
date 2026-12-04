@@ -1,6 +1,6 @@
 # Fase 4 — Rastreamento real da cabeça (3DoF e 6DoF): relatório
 
-Data: 2026-12-04. Resultados físicos parciais: `PHASE_4_DEVICE_RESULTS.md` (3DoF, posição 6DoF e fallback DEVICE_VERIFIED; estabilidade pendente). Autorização do usuário: "Rastreamento real da cabeça (3DoF e 6DoF)". **A Fase 4 só será considerada
+**Encerrada com ressalvas em 2026-12-04** (autorização do usuário); pendências P4-1..P4-6 em `VALIDATION_SUMMARY.md`. Data: 2026-12-04. Resultados físicos parciais: `PHASE_4_DEVICE_RESULTS.md` (3DoF, posição 6DoF e fallback DEVICE_VERIFIED; estabilidade pendente). Autorização do usuário: "Rastreamento real da cabeça (3DoF e 6DoF)". **A Fase 4 só será considerada
 concluída após a validação física do usuário no iPhone** (`PHASE_4_DEVICE_TEST.md`). A Fase 5 não foi iniciada.
 
 Estados: WRITTEN · IMPLEMENTED · BUILD_VERIFIED · DEVICE_VERIFIED · BLOCKED · PENDING.

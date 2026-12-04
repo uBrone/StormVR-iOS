@@ -2,8 +2,8 @@
 
 Aparelho iPhone12,8 (iPhone SE 2020), iOS 18.6.2. App 0.1.0 (10), commit d99b9ad (CI 47360783650). PC <nome-do-PC>
 pelo Acesso Pessoal com cabo (172.20.10.2, rota `bridge100`) e pelo Wi-Fi doméstico. Data: 2026-12-04. Roteiro: `PHASE_4_DEVICE_TEST.md`.
-Resultados relatados pelo usuário e relatórios copiados do app (trechos abaixo). Em andamento: a fase só é concluída
-com a validação final do usuário.
+**Fase 4 encerrada com ressalvas** (autorização do usuário, 2026-12-04). Pendências P4-1..P4-6 abertas e não validadas
+(`VALIDATION_SUMMARY.md`).
 
 ## Resumo
 | Item | Resultado | Estado |

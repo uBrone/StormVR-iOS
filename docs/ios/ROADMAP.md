@@ -97,7 +97,10 @@ Pendências explícitas da Fase 3. **Nenhuma está resolvida ou validada fisicam
 **Estado (2026-12-04):** IMPLEMENTED — 3DoF (CoreMotion), 6DoF (ARKit), recentro, validação e envio pelo `PCLink`,
 hub de câmera para a Fase 5, renderizador estéreo de diagnóstico, tela de rastreamento e testes (`HEAD_TRACKING.md`,
 `PHASE_4_REPORT.md`). Extras de inclinação/barômetro (flags 2) ficaram para a Fase 8. **A Fase 4 só será considerada
-concluída após a validação física do usuário** (`PHASE_4_DEVICE_TEST.md`); a Fase 5 não começa sem autorização.
+concluída após a validação física do usuário** (`PHASE_4_DEVICE_TEST.md`). **Encerrada com ressalvas em 2026-12-04**
+(`PHASE_4_DEVICE_RESULTS.md`; pendências P4-1..P4-6 em `VALIDATION_SUMMARY.md`). Fase 5 autorizada. Estratégia a partir
+daqui: paridade funcional de todas as fases primeiro; testes físicos longos e casos de borda ficam como pendências para a
+integração final e o Pull Request.
 
 ## Fase 5 — Rastreamento das mãos
 **Entregas**

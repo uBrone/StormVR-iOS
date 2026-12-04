@@ -94,5 +94,6 @@ Build **d99b9ad** (build 10, CI 47360783650, 141 testes, 0 falhas). Evidência: 
 | P4-3 | Queda e volta da rede durante o rastreamento | 4 |
 | P4-4 | Regressão da tela de teste da Fase 3 | 4 |
 | P4-5 | Visual no SteamVR (VR View) | 4 |
+| P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.
