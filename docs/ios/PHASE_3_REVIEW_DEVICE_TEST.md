@@ -6,6 +6,10 @@
 
 Os commits posteriores (cbe5c16 e seguintes) só mudam documentação: este IPA corresponde ao código atual.
 
+**Resultados (2026-12-04): `PHASE_3_REVIEW_DEVICE_RESULTS.md`.** Build atual depois do roteiro: 3440e0b (CI 47335455197), IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-3440e0b-unsigned.ipa`. Use-o para o R5a.
+
+**Nota do R8:** o zip da v0.4 não traz `driver.vrdrivermanifest` nem `resources/`. Ao instalar, copie esses dois do backup para a pasta nova (ver resultados).
+
 **A Fase 4 não está autorizada.** Este roteiro valida só a revisão da Fase 3.
 
 Ordem sugerida: R7 → R1 → R2 → R3 → R5 → R4 → R6 → R8. O R8 fica por último porque troca o driver e depois o restaura.

@@ -4,19 +4,19 @@ Data: 2026-12-04. Escopo: só a porta iOS do StormVR. Android, driver do PC, fir
 
 Build: CI 47323308764, commit c6fd26c. Resultado: 92 testes no simulador, 0 falhas, 1 pulado (Keychain, item 6). IPA arm64 sem assinatura, verificado.
 
-**Nenhum item abaixo foi validado no aparelho.** Todos estão corrigidos no código, com teste automatizado; a validação física é a próxima etapa (roteiro R1–R8 em `PHASE_3_REVIEW.md`).
+**Atualização (2026-12-04, depois do roteiro físico):** resultados em `PHASE_3_REVIEW_DEVICE_RESULTS.md`. Itens 1–5 e 7 DEVICE_VERIFIED. O item 1 falhou no aparelho em c6fd26c e foi corrigido em 3440e0b (CI 47335455197), junto com a recriação da busca após o erro -65569.
 
 ## Erros vistos no teste físico
 
 | # | Erro observado | Causa | Correção | Teste automatizado | Teste físico |
 |---|---|---|---|---|---|
-| 1 | Com o PC ligado pelo cabo USB (Acesso Pessoal), a tela dizia "só dados móveis", embora o envio funcionasse | O app olhava só a rota padrão do iPhone (a rede celular). O PC fica numa interface `bridge` | A tela considera todas as interfaces e mostra "Acesso Pessoal". Cada canal mostra a rota real do socket até o PC | `testPersonalHotspotIsNotReportedAsCellularOnly` | R1 |
-| 2 | Na queda de rede (A6), o registro ficou com 180 linhas iguais | Cada erro virava uma linha | Linhas iguais seguidas viram uma só, com ×N e o horário da primeira e da última. O registro tem limite de 400 linhas | `testRepeatedLinesAreGroupedWithCountAndTimes`, `testLogIsBoundedAndSaysHowManyLinesWereDropped` | R2 |
-| 3 | O erro continuava em vermelho depois que a rede voltou | O último erro era gravado e nunca limpo | Erro **ativo** separado do **histórico**: o ativo some na recuperação e o histórico fica, em cinza, com o horário da recuperação | `testActiveErrorClearsOnRecoveryButHistoryStays` | R2 |
-| 4 | Durante a queda, o canal dizia "socket preparado" enquanto todos os envios falhavam | Um socket UDP continua "pronto" mesmo quando o envio falha | O estado passa a dizer "socket aberto, mas os envios estão falhando (N seguidos)". Os erros POSIX 49 e 50 ganharam explicação | `testActiveErrorClearsOnRecoveryButHistoryStays` | R2 |
-| 5 | O relatório copiado só trazia a última sessão | Nada era guardado entre sessões | O relatório traz até 5 sessões anteriores, guardadas no aparelho, só com dados não sensíveis | `testSessionHistoryIsBoundedPersistedAndNewestFirst` | R3 |
+| 1 | Com o PC ligado pelo cabo USB (Acesso Pessoal), a tela dizia "só dados móveis", embora o envio funcionasse | O app olhava só a rota padrão do iPhone (a rede celular). O PC fica numa interface `bridge` | A tela considera todas as interfaces e mostra "Acesso Pessoal". Cada canal mostra a rota real do socket até o PC | `testPersonalHotspotIsNotReportedAsCellularOnly` | R1 ✅ (após 3440e0b) |
+| 2 | Na queda de rede (A6), o registro ficou com 180 linhas iguais | Cada erro virava uma linha | Linhas iguais seguidas viram uma só, com ×N e o horário da primeira e da última. O registro tem limite de 400 linhas | `testRepeatedLinesAreGroupedWithCountAndTimes`, `testLogIsBoundedAndSaysHowManyLinesWereDropped` | R2 ✅ |
+| 3 | O erro continuava em vermelho depois que a rede voltou | O último erro era gravado e nunca limpo | Erro **ativo** separado do **histórico**: o ativo some na recuperação e o histórico fica, em cinza, com o horário da recuperação | `testActiveErrorClearsOnRecoveryButHistoryStays` | R2 ✅ |
+| 4 | Durante a queda, o canal dizia "socket preparado" enquanto todos os envios falhavam | Um socket UDP continua "pronto" mesmo quando o envio falha | O estado passa a dizer "socket aberto, mas os envios estão falhando (N seguidos)". Os erros POSIX 49 e 50 ganharam explicação | `testActiveErrorClearsOnRecoveryButHistoryStays` | R2 ✅ |
+| 5 | O relatório copiado só trazia a última sessão | Nada era guardado entre sessões | O relatório traz até 5 sessões anteriores, guardadas no aparelho, só com dados não sensíveis | `testSessionHistoryIsBoundedPersistedAndNewestFirst` | R3 ✅ |
 | 6 | O teste de Keychain pulado dizia "Validado no aparelho", o que era falso | Mensagem escrita antes da validação | A mensagem agora diz "NÃO EXECUTADO". O teste continua pulado no CI: o bundle de testes não tem app hospedeiro | Visto no log do CI | — |
-| 7 | "Desparear" mostrava "Endereço não encontrado: /unpair" e apagava o pareamento do celular | O Apollo 0.4.6 não tem `/unpair` para o cliente (404); só o painel do PC revoga | O app confere o estado antes e depois, como o Moonlight oficial. No 404, não apaga nada e indica o painel (Pareamento por PIN > Gerenciamento de Dispositivos) | `testApolloWithoutUnpairKeepsLocalPairingAndGuidesToThePanel` e mais 4 | R4 |
+| 7 | "Desparear" mostrava "Endereço não encontrado: /unpair" e apagava o pareamento do celular | O Apollo 0.4.6 não tem `/unpair` para o cliente (404); só o painel do PC revoga | O app confere o estado antes e depois, como o Moonlight oficial. No 404, não apaga nada e indica o painel (Pareamento por PIN > Gerenciamento de Dispositivos) | `testApolloWithoutUnpairKeepsLocalPairingAndGuidesToThePanel` e mais 4 | R4 ✅ |
 
 ## Defeito encontrado na auditoria
 
@@ -45,7 +45,8 @@ Os quatro foram aprovados. A tela de diagnóstico SteamVR permanece na versão f
 
 ## O que continua pendente
 
-- Validação no aparelho de tudo acima (R1–R7).
-- Driver v0.4: só análise estática feita. O teste com instalação e restauração manual (R8) é opcional.
+- R5a: busca automática no Wi-Fi de casa.
+- Recriação da busca após -65569: só BUILD_VERIFIED (o erro não voltou no reteste).
+- Driver v0.4: testado na configuração padrão (R8 ✅); com o agente instalado, não testado.
 - Sunshine: compatível pela leitura do código, sem teste físico.
 - O Apollo não permite despareamento pelo celular: limitação externa, documentada.

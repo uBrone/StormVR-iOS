@@ -66,7 +66,7 @@ Ajuste em relação à ordem sugerida no pedido: a **Fase 3** fica só com proto
 - `IP:porta`;
 - busca mDNS `_nvstream._tcp`.
 
-Código BUILD_VERIFIED (CI 47323308764). Validação física desses itens PENDING (roteiro R1–R8). Driver v0.4: análise estática e procedimento manual de teste e restauração (R8). Sunshine: compatível pelo código, sem teste físico. **A Fase 4 não foi iniciada.**
+Código BUILD_VERIFIED (CI 47323308764; correções do roteiro físico em 3440e0b, CI 47335455197). Roteiro físico executado em 2026-12-04 (`PHASE_3_REVIEW_DEVICE_RESULTS.md`): R1–R4, R5b, R6, R7 e R8 DEVICE_VERIFIED; R5a (busca no Wi-Fi de casa) PENDING. Driver v0.4 testado na configuração padrão e restaurado. Sunshine: compatível pelo código, sem teste físico. **A Fase 4 não foi iniciada.**
 
 ## Fase 4 — Rastreamento da cabeça
 **Entregas**

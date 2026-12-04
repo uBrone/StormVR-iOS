@@ -14,7 +14,9 @@ Marcadores de evidência: **[V]** verificado (código-fonte lido, teste executad
 
 Nada aqui é dado como resolvido só porque foi documentado. Onde a correção depende do aparelho, o estado diz isso.
 
-Build desta revisão: CI **47323308764**, IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-c6fd26c2e51c-unsigned.ipa` (ver §14).
+Build desta revisão: CI **47323308764**, IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-c6fd26c2e51c-unsigned.ipa` (ver §14). Depois do roteiro físico: CI **47335455197**, commit 3440e0b, com duas correções achadas no aparelho.
+
+**Resultados do roteiro físico (2026-12-04): `PHASE_3_REVIEW_DEVICE_RESULTS.md`.**
 
 ---
 
@@ -22,18 +24,18 @@ Build desta revisão: CI **47323308764**, IPA `C:\Projetos\StormVR-iOS\artifacts
 
 | # | Item | Estado |
 |---|---|---|
-| 1 | Rede mal identificada no Acesso Pessoal por USB | RESOLVED · BUILD_VERIFIED · PENDING no aparelho (R1) |
-| 2 | Erros repetidos agrupados no registro | RESOLVED · BUILD_VERIFIED · PENDING no aparelho (R2) |
-| 3 | "Último erro" limpo após recuperação, com histórico | RESOLVED · BUILD_VERIFIED · PENDING no aparelho (R2) |
-| 4 | Estado do canal durante falhas | RESOLVED · BUILD_VERIFIED · PENDING no aparelho (R2) |
-| 5 | Histórico de sessões anteriores no relatório | RESOLVED · BUILD_VERIFIED · PENDING no aparelho (R3) |
+| 1 | Rede mal identificada no Acesso Pessoal por USB | Falhou no aparelho em c6fd26c (linha geral) → corrigido em 3440e0b · **DEVICE_VERIFIED** (R1) |
+| 2 | Erros repetidos agrupados no registro | RESOLVED · BUILD_VERIFIED · **DEVICE_VERIFIED** (R2) |
+| 3 | "Último erro" limpo após recuperação, com histórico | RESOLVED · BUILD_VERIFIED · **DEVICE_VERIFIED** (R2) |
+| 4 | Estado do canal durante falhas | RESOLVED · BUILD_VERIFIED · **DEVICE_VERIFIED** (R2) |
+| 5 | Histórico de sessões anteriores no relatório | RESOLVED · BUILD_VERIFIED · **DEVICE_VERIFIED** (R3, inclusive após fechar o app) |
 | 6 | Mensagem enganosa do teste de Keychain pulado | RESOLVED · BUILD_VERIFIED (o teste continua pulado no CI) |
-| 7 | HTTP 404 do Apollo no `/unpair` | RESOLVED (tratamento) · EXTERNAL_LIMITATION (revogação só no painel) · PENDING no aparelho (R4) |
+| 7 | HTTP 404 do Apollo no `/unpair` | RESOLVED (tratamento) · EXTERNAL_LIMITATION (revogação só no painel) · **DEVICE_VERIFIED** (R4) |
 | A | Investigação do despareamento | Concluída (§8) |
-| B | B13 — troca de certificado do servidor | Lógica RESOLVED + BUILD_VERIFIED (simulado). Teste isolado preparado e ensaiado no PC [V]. PENDING no aparelho (R6) |
-| C | Driver v0.4 | Análise estática feita (§10). PENDING: teste físico com instalação e restauração manuais (R8) |
-| D | Busca automática de PCs | Implementada · BUILD_VERIFIED · PENDING no aparelho (R5) |
-| E | Sunshine | Compatível pelo código (§11) · PENDING: validação física opcional |
+| B | B13 — troca de certificado do servidor | **DEVICE_VERIFIED** em instância isolada do Apollo (R6); Apollo principal intocado |
+| C | Driver v0.4 | **DEVICE_VERIFIED** (R8): 4 canais e `SET_MODE` nos 2 controles, sem pergunta de autorização na configuração padrão; driver anterior restaurado e conferido por hash. Com o agente instalado: não testado |
+| D | Busca automática de PCs | USB **DEVICE_VERIFIED** (R5b, Apple ID gratuito); Wi-Fi de casa PENDING (R5a); erro -65569 visto no aparelho → recriação automática em 3440e0b, BUILD_VERIFIED (não reobservado) |
+| E | Sunshine | Compatível pelo código (§11) · **PENDING**, sem validação física |
 | F | Auditoria | 1 defeito real corrigido (recepção não rearmada); demais itens sem problema comprovado (§12) |
 
 ---
@@ -461,6 +463,6 @@ Se o celular não alcançar a porta 48989, me mande a mensagem antes de mexer no
 ## 16. Limitações que continuam
 
 - **L-21:** o Apollo e o Sunshine não aceitam despareamento pelo celular. Só o painel revoga (EXTERNAL_LIMITATION).
-- **L-19:** comportamento real do driver v0.4 com o iOS não testado (PENDING, R8).
+- **L-19:** driver v0.4 testado na configuração padrão (R8: funciona sem autorização). Com o agente instalado ou `ctl_require_auth` ligado: não testado.
 - O teste unitário do Keychain não roda no CI (item 6).
 - Streaming, rastreamento real e mãos continuam nas Fases 4–6. **Fase 4 não iniciada.**

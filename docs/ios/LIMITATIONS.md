@@ -25,7 +25,7 @@
 | L-16 | Pastas de arquivos diferentes do Android | F-SAB-01 | Total (app Arquivos) |
 | L-17 | Taxa de atualização do barômetro | F-VR-07 | Parcial |
 | L-18 | Sem acesso ao endereço MAC/ao `requestMtu` em BLE | F-CTL-01 | Total |
-| L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4: clique "Sim" no PC |
+| L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4 na configuração padrão: Total, sem autorização (R8, DEVICE_VERIFIED); com o agente instalado: não testado |
 | L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Contornada: busca mDNS do Apollo (`_nvstream._tcp`) + IP manual; broadcast da v0.4 não portado |
 | L-21 | Apollo 0.4.6 e Sunshine não implementam `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | EXTERNAL_LIMITATION: o app não apaga nada no 404 e guia ao painel (Pareamento por PIN > Gerenciamento de Dispositivos); "Apagar só neste celular" é ação separada |
 
@@ -148,7 +148,8 @@
   - `stormvr_agent.exe` mostra ao dono do PC a pergunta **"StormVR - permitir controle?"**: "… quer funcionar como CONTROLE deste PC no StormVR. Foi um celular com o StormVR antigo (sem busca automatica) mandando controle para este PC. … Se foi voce que pediu no celular, clique em Sim (so pergunto esta vez)." **[V]**;
   - conclusão: a autorização da v0.4 é um **consentimento do dono do PC**, pedido numa janela do Windows, e as strings só falam de **controle**. Se cabeça e mãos também passam por ela é **[I]** — o roteiro `PHASE_3_DEVICE_TEST.md` A.4 verifica isso;
   - o app iOS **não** contorna nem imita o agente: com o driver v0.4, o usuário autoriza o próprio iPhone clicando em **Sim** nessa janela (mecanismo previsto pelo autor). O protocolo de busca/autorização em JSON (`{"stormvr":1,"t":…}`) continua sem fonte e **não** foi implementado.
-- **Equivalência:** com o driver do fonte publicado, Total; com o driver v0.4, depende do clique "Sim" no PC (a confirmar no aparelho).
+- **Teste físico (R8, 2026-12-04, `PHASE_3_REVIEW_DEVICE_RESULTS.md`):** com a v0.4 instalada (DLL `C3B2F6B0…`) e o agente **não** instalado, cabeça, mãos e os dois controles foram aceitos, com `SET_MODE` nos controles e **nenhuma pergunta**. O zip da v0.4 não traz `driver.vrdrivermanifest` nem `resources/` (foram copiados do driver anterior). O driver anterior foi restaurado e conferido por hash.
+- **Equivalência:** com o driver do fonte publicado, Total; com a v0.4 na configuração padrão, Total (DEVICE_VERIFIED); com o agente instalado ou `ctl_require_auth` ligado, não testado (o caminho previsto é o clique "Sim" no PC).
 
 ### L-20 — Busca automática de PCs da v0.4
 - **Causa:** o APK v0.4 tem `net/Discovery` e `moonlight/PcDiscovery` (busca automática por broadcast UDP), mas o código-fonte não foi publicado (`AUDIT.md` §19). Além disso, receber broadcast/multicast no iOS exige o entitlement `com.apple.developer.networking.multicast` (L-06), que o sideload com conta gratuita não concede.
