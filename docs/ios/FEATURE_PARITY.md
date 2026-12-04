@@ -294,7 +294,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `app/moonlight/MoonlightActivity.kt:45-52`, `MoonlightStore.java:20-34`.
 - Viabilidade: Alta.
 - Aceitação: adicionar e remover hosts; persistência.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: adicionar/remover por IP, suite `stormvr_moonlight`, persistência) · Valid.: pendente (`PHASE_3_DEVICE_TEST.md` B1, B7, B12)
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: adicionar/remover por IP, suite `stormvr_moonlight`, persistência) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B1, B7, B12)
 
 **F-ML-02 — Pareamento por PIN (cert RSA-2048, SHA-256/SHA-1, pinning)**
 - Originais: `mlc/java/com/limelight/nvstream/http/PairingManager.java:187-316`; `binding/crypto/AndroidCryptoProvider.java`; `NvHTTP.java:138-175`.
@@ -302,7 +302,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Média.
 - Riscos: R4.
 - Aceitação: parear com Apollo **e** Sunshine reais; o certificado fixado sobrevive ao reinício.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: PIN, SHA-256/SHA-1, identidade no Keychain, certificado fixado, restauração em falha; testado contra servidor simulado e vetores do Java) · Valid.: pendente com Apollo real (B2–B5, B8, B10, B11, B13); Sunshine não testado
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: PIN, SHA-256/SHA-1, identidade no Keychain, certificado fixado, restauração em falha; testado contra servidor simulado e vetores do Java) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B2–B5, B8, B9, B11); B10: o Apollo não implementa `/unpair` (L-21); B13 pendente; Sunshine não testado
 
 **F-ML-03 — Descoberta de computadores**
 - Original (código publicado): **não existe** mDNS (só IP manual) [V]. O APK v0.4 tem descoberta por broadcast UDP (V04-02), sem fonte publicado.
@@ -315,7 +315,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `NvHTTP.java:783-816`; `vr/TvApps.kt:135-187`.
 - Viabilidade: Alta.
 - Aceitação: lista e capas iguais às do Android para o mesmo host.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: `applist` + `appasset` com capas na tela de apps) · Valid.: pendente (B6)
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: `applist` + `appasset` com capas na tela de apps) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B6: lista real com capas)
 
 **F-ML-05 — Iniciar, retomar e encerrar sessão**
 - Originais: `NvHTTP.java:849-920`; `NvConnection.java:313-373`; `MoonlightSession.endSession`.

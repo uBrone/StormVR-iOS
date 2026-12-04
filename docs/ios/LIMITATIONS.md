@@ -27,6 +27,7 @@
 | L-18 | Sem acesso ao endereço MAC/ao `requestMtu` em BLE | F-CTL-01 | Total |
 | L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4: clique "Sim" no PC |
 | L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Pendente: IP manual (paridade com o código publicado) |
+| L-21 | Apollo 0.4.6 não implementa `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | Parcial: o celular apaga o certificado; o PC só esquece pelo painel do Apollo |
 
 ---
 
@@ -154,6 +155,12 @@
 - **Situação na Fase 3:** os PCs são adicionados **pelo IP** (exatamente como no código publicado, `MoonlightActivity.kt:45-52`). A tela do Moonlight diz isso ao usuário.
 - **Alternativa futura (extra opcional):** mDNS `_nvstream._tcp` com `NWBrowser` (o Apollo anuncia esse serviço), que não exige o entitlement de multicast, só `NSBonjourServices` e a permissão de Rede Local.
 - **Equivalência:** Pendente (documentado; não implementado).
+
+### L-21 — Apollo não aceita desparear pelo celular
+- **Evidência (2026-12-04):** Apollo 0.4.6 responde **404** a `GET http://<PC>:47989/unpair` (testado no PC do usuário), enquanto `serverinfo` responde 200. O app Android original faz a mesma chamada (`NvHTTP.unpair`, `NvHTTP.java:809-811`), então o comportamento é o mesmo nos dois.
+- **Consequência:** "Desparear" no celular apaga o certificado fixado aqui, mas o Apollo continua lembrando do aparelho até ele ser removido no painel web (`https://localhost:47990`).
+- **Tratamento:** o app avisa que o PC não confirmou; a mensagem passará a orientar a remoção no painel (melhoria anotada no `PHASE_3_REPORT.md`). Nenhum contorno.
+- **Equivalência:** Parcial (idêntica ao Android).
 
 ---
 

@@ -68,11 +68,31 @@ Executado pelo usuário: iPhone SE 2020 (`iPhone12,8`, iOS 18.6.2), app `f30a0c5
 Observações:
 - O driver identificou o iPhone como **celular** (não ESP32), como esperado pelos campos `rssi = 0`/`gyro = 0`.
 - Na abertura, os 4 sockets ficaram ~3,4 s em "aguardando rede: POSIX 50 (Network is down)" e depois em "socket preparado" — compatível com o pedido de permissão de Rede Local do iOS em andamento **[I]**. A tela continuou mostrando esse "último erro" depois da recuperação: melhoria de texto anotada para o próximo lote (sem build só para isso).
-- **Melhorias anotadas para o próximo lote (sem build só para isso):** (1) o indicador de rede diz "só dados móveis (o PC precisa estar na mesma rede Wi-Fi)" mesmo com o PC no Acesso Pessoal pelo cabo, que funciona — texto errado; (2) erros repetidos devem ser agrupados no registro (180 linhas iguais no A6); (3) limpar o "último erro" depois da recuperação; (4) mostrar a falha no estado do canal durante a queda (ficou "socket preparado"); (5) o relatório copiado só traz os contadores da última sessão; (6) a mensagem do teste de Keychain pulado diz "Validado no aparelho" antes de isso ocorrer.
+- **Melhorias anotadas para o próximo lote (sem build só para isso):** (1) o indicador de rede diz "só dados móveis (o PC precisa estar na mesma rede Wi-Fi)" mesmo com o PC no Acesso Pessoal pelo cabo, que funciona — texto errado; (2) erros repetidos devem ser agrupados no registro (180 linhas iguais no A6); (3) limpar o "último erro" depois da recuperação; (4) mostrar a falha no estado do canal durante a queda (ficou "socket preparado"); (5) o relatório copiado só traz os contadores da última sessão; (6) a mensagem do teste de Keychain pulado diz "Validado no aparelho" antes de isso ocorrer. (7) quando o `/unpair` voltar 404 (Apollo), dizer ao usuário para remover o aparelho no painel do Apollo, em vez de "endereço não encontrado".
 - Com um monitor só, o driver usa o monitor principal como tela do "headset" (comportamento documentado no `LEIA-ME.txt` do driver); o teste foi feito lendo o log depois.
 
 ## 6.2 Resultado no aparelho — Parte B (Apollo), 2026-12-04
-O Apollo não está instalado no PC do usuário. Único passo possível: **B9 (servidor indisponível)** — PC adicionado pelo IP no quadro Moonlight, o app mostrou **"offline"** sem travar (relato do usuário; o texto exato da mensagem não foi registrado). B1–B8 e B10–B13 (pareamento real, apps, persistência, desparear) **pendentes** até haver Apollo (ou Sunshine). F-ML-01/02/04 continuam `BUILD_VERIFIED`.
+Executado pelo usuário: mesmo iPhone; PC com **Apollo 0.4.6** (commit `0cd32ab`, instalador oficial da release v0.4.6), ligado ao iPhone pelo Acesso Pessoal via USB (PC `172.20.10.2`). Estado do servidor conferido no `sunshine_state.json` do Apollo (só nomes/contagem dos aparelhos, sem certificados).
+
+| Passo | Resultado no app | Conferência no PC | Estado |
+|---|---|---|---|
+| B1 Adicionar por IP | nome do PC + "não pareado" | `serverinfo` HTTP 200 | **DEVICE_VERIFIED** |
+| B2/B5 Parear com PIN certo | tela do PIN fecha sozinha; "pareado" sem precisar atualizar | Apollo: 1 aparelho (`iPhone12,8`) | **DEVICE_VERIFIED** |
+| B3 PIN errado | não pareou | painel do Apollo diz "Pair success!" (só confirma o recebimento do PIN; o erro só aparece na troca de desafios, onde o app recusa) | **DEVICE_VERIFIED** |
+| B4 Cancelar | tela fecha; "Pareamento cancelado." | — | **DEVICE_VERIFIED** |
+| B6 Apps | lista real com capas; tocar num app mostra o aviso da Fase 6 e **nada abre no PC** | — | **DEVICE_VERIFIED** |
+| B7 Reabrir o app | continua "pareado" | — | **DEVICE_VERIFIED** |
+| B8 `Restart-Service ApolloService` | volta a "pareado" | — | **DEVICE_VERIFIED** |
+| B9 Apollo parado / iniciado | "offline — tempo esgotado: sem conexão em 3 s" (o Windows descarta, não recusa, a conexão para porta fechada); depois do `Start-Service`, volta a "pareado" | serviço Stopped/Running; pareamento salvo | **DEVICE_VERIFIED** |
+| B10 Desparear | **o Apollo 0.4.6 não implementa `/unpair`** (HTTP 404, reproduzido no PC com `Invoke-WebRequest`); o app avisa "O PC não confirmou o despareamento (Endereço não encontrado no servidor: /unpair). O certificado foi apagado deste celular mesmo assim." | Apollo continua com 1 aparelho | comportamento correto e honesto; limitação do servidor (`LIMITATIONS.md` L-21) |
+| B11 Parear de novo | OK | — | **DEVICE_VERIFIED** |
+| B12 Remover | remove mesmo pareado; ao adicionar de novo aparece "não pareado" (certificado apagado aqui) | — | **DEVICE_VERIFIED** |
+| B13 Certificado novo do servidor | não executado (exige redefinir o Apollo) | — | pendente (coberto só pelo teste com servidor simulado) |
+
+Observações:
+- Um aviso "O PC não reconhece mais este celular" apareceu uma vez no meio da sequência; a causa provável é o estado divergente criado pelo `/unpair` sem efeito no Apollo (celular sem certificado × Apollo lembrando, ou o inverso após remoção no painel). Não se repetiu na repetição controlada do B9.
+- O instalador do Apollo cria regras de firewall para **todos** os perfis (inclusive rede pública); recomendação ao usuário: restringir ao perfil Privado ou parar o serviço em redes públicas.
+- Sunshine não testado.
 
 ## 7. Limitações conhecidas desta fase
 - Compatibilidade com Apollo e SteamVR **real** ainda não comprovada; os testes automatizados usam um servidor Apollo **simulado** e um receptor UDP local (rotulados como tal).
