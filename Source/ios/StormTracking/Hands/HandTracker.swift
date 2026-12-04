@@ -127,7 +127,7 @@ public final class HandTracker: CameraFrameConsumer {
         lock.lock(); let autoHalf = halfAuto; lock.unlock()
         let half = config.lite || autoHalf
         let target = half ? Self.fullWidth / 2 : Self.fullWidth
-        let pr = poseProvider?(frame) ?? (ScenePose.identity, frame.orientation == .down ? 180 : 0)
+        let pr: (pose: ScenePose, rotation: Int) = poseProvider?(frame) ?? (pose: ScenePose.identity, rotation: frame.orientation == .down ? 180 : 0)
         cond.lock()
         guard running else { cond.unlock(); return }
         let idx = pending >= 0 ? pending : (processing == 0 ? 1 : 0)
