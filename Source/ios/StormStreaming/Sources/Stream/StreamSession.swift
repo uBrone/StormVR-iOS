@@ -91,6 +91,7 @@ public final class StreamSession {
         public var streamingRemotely: Int32 = 2
         public var packetSize: Int32 = 1392
         public var formats = ""
+        public init() {}
     }
 
     /// Mudanças de estado e mensagens (thread qualquer).

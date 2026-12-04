@@ -296,10 +296,11 @@ struct StreamScreen: View {
         }
     }
 
-    private var statsOverlay: some View {
+    private var statsOverlay: some View { statsBox(model.stats, fps: model.fps) }
+
+    private func statsBox(_ s: StreamSession.Stats, fps: Double) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            let s = model.stats
-            Text("\(s.video.codec) \(s.video.size) · \(String(format: "%.0f", model.fps)) qps na tela")
+            Text("\(s.video.codec) \(s.video.size) · \(String(format: "%.0f", fps)) qps na tela")
             Text(String(format: "decodificação %.1f ms · erros %llu · IDR %llu", s.video.avgDecodeMs, s.video.errors, s.video.idrRequests))
             Text(String(format: "PC %.1f ms · rede→decod. %.1f ms · RTT %@", s.hostLatencyMs, s.networkLatencyMs, s.rttMs.map { "\($0) ms" } ?? "—"))
             Text(String(format: "áudio buffer %.0f ms · faltas %llu", s.audioBufferedMs, s.audioUnderruns))
