@@ -71,6 +71,9 @@ Observações:
 - **Melhorias anotadas para o próximo lote (sem build só para isso):** (1) o indicador de rede diz "só dados móveis (o PC precisa estar na mesma rede Wi-Fi)" mesmo com o PC no Acesso Pessoal pelo cabo, que funciona — texto errado; (2) erros repetidos devem ser agrupados no registro (180 linhas iguais no A6); (3) limpar o "último erro" depois da recuperação; (4) mostrar a falha no estado do canal durante a queda (ficou "socket preparado"); (5) o relatório copiado só traz os contadores da última sessão; (6) a mensagem do teste de Keychain pulado diz "Validado no aparelho" antes de isso ocorrer.
 - Com um monitor só, o driver usa o monitor principal como tela do "headset" (comportamento documentado no `LEIA-ME.txt` do driver); o teste foi feito lendo o log depois.
 
+## 6.2 Resultado no aparelho — Parte B (Apollo), 2026-12-04
+O Apollo não está instalado no PC do usuário. Único passo possível: **B9 (servidor indisponível)** — PC adicionado pelo IP no quadro Moonlight, o app mostrou **"offline"** sem travar (relato do usuário; o texto exato da mensagem não foi registrado). B1–B8 e B10–B13 (pareamento real, apps, persistência, desparear) **pendentes** até haver Apollo (ou Sunshine). F-ML-01/02/04 continuam `BUILD_VERIFIED`.
+
 ## 7. Limitações conhecidas desta fase
 - Compatibilidade com Apollo e SteamVR **real** ainda não comprovada; os testes automatizados usam um servidor Apollo **simulado** e um receptor UDP local (rotulados como tal).
 - Sunshine não está no roteiro desta fase.
