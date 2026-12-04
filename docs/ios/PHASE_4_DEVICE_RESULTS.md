@@ -1,7 +1,7 @@
 # Fase 4 — Resultados da validação física (iPhone SE 2020)
 
 Aparelho iPhone12,8 (iPhone SE 2020), iOS 18.6.2. App 0.1.0 (10), commit d99b9ad (CI 47360783650). PC <nome-do-PC>
-pelo Acesso Pessoal com cabo (172.20.10.2, rota `bridge100`). Data: 2026-12-04. Roteiro: `PHASE_4_DEVICE_TEST.md`.
+pelo Acesso Pessoal com cabo (172.20.10.2, rota `bridge100`) e pelo Wi-Fi doméstico. Data: 2026-12-04. Roteiro: `PHASE_4_DEVICE_TEST.md`.
 Resultados relatados pelo usuário e relatórios copiados do app (trechos abaixo). Em andamento: a fase só é concluída
 com a validação final do usuário.
 
@@ -17,6 +17,7 @@ com a validação final do usuário.
 | S5 câmera tapada | "pouca textura ou pouca luz" → **FALLBACK 3DoF** exibido → normal ao destapar; 0 relocalizações absorvidas | DEVICE_VERIFIED |
 | S5 continuidade da posição no SteamVR | **pulo** visto no SteamVR (ver abaixo); decisão do usuário: manter (opção 1) | Comportamento do driver original, documentado (L-25) |
 | C1 envio | 100 Hz, 0 erros nas 3 sessões (4 643, 6 417 e 8 098 pacotes); 0 rejeitadas, 0 atrasadas, 0 `timeUs` corrigidos | DEVICE_VERIFIED |
+| C1 envio pelo **Wi-Fi doméstico** (PC 192.168.25.26, rota "Wi-Fi") | 3DoF, 2 min 19 s: 13 879 pacotes a 100 Hz, 0 erros, CPU 22%, 48 MB, latência local 2,4 ms | DEVICE_VERIFIED |
 | Desempenho (números medidos, sem metas) | 3DoF: CPU 16%, 46 MB, latência local 2,7 ms; 6DoF: CPU 55–64%, 114–116 MB, latência local 1,1–1,2 ms, atraso da câmera 36–37 ms; térmico normal (sessões de ~1 min) | medido |
 | S6–S9, C2, C3, V1–V2 | não executados ainda | PENDING |
 | E1–E3 estabilidade 5/15 min | não executados ainda | PENDING |
@@ -37,3 +38,8 @@ como 6DoF"; (3) alterar o driver para manter a última posição — exige autor
   descartado ao parar). Só afeta o relatório; o formato aparece no registro ("ARKit iniciado (1280×720 @ 60 qps)").
 - O usuário segura o celular com o topo à esquerda (câmera em cima, à esquerda); o padrão do Android é topo à direita.
   O app guarda a escolha (`orient`), como o Android.
+
+## Decisão do usuário sobre o restante (2026-12-04)
+Priorizar o porte das próximas fases; os testes físicos longos e os casos de borda (estabilidade, S6–S9, C2, C3, V1–V2)
+ficam como pendências P4-1..P4-5 em `VALIDATION_SUMMARY.md`, para depois do Pull Request, com possível ajuda do autor
+original. Não estão validados.
