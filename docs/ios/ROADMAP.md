@@ -131,6 +131,9 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 **Estimativa:** 6–10 dias. O núcleo C é reaproveitado; o trabalho está na ponte, no decodificador e no áudio (equivalente ao `MediaCodecDecoderRenderer`, ao `AndroidAudioRenderer` e ao glue JNI).
 **Riscos:** R3, R1.
 
+**Estado (2026-12-04): IMPLEMENTADA e BUILD_VERIFIED (CI 47404247121, 181 testes), aguardando o roteiro físico
+curto** (`PHASE_6_REPORT.md`). Gamepad → PC (MoonPad) fica para a fase dos controles.
+
 ## Fase 7 — Renderização VR completa
 **Entregas**
 - Shaders MSL: sala (uModes 1-8), tela curva/plana, lente, lasers, passthrough, tela cheia, SBS.

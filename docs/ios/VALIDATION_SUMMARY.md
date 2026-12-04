@@ -107,6 +107,7 @@ Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: 
 | P4-4 | Regressão da tela de teste da Fase 3 | 4 |
 | P4-5 | Visual no SteamVR (VR View) | 4 |
 | P5-2, P5-3, P5-5..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
+| P6-1..P6-5 | Ver `PHASE_6_REPORT.md` §5 (roteiro curto, 15 min 1080p60, latência, gamepad, toque nativo) | 6 |
 | P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.
