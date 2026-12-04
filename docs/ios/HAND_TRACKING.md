@@ -206,3 +206,22 @@ Idêntica à do original: `KbtHandPacket` de 92 B a cerca de 60 Hz para `host:55
 3. No aparelho: erro de profundidade da palma de até ±5 cm entre 25 e 60 cm, medido com régua, depois de calibrar `handScale`.
 4. No aparelho: pinça → clique no navegador VR, e pinça → trigger no SteamVR (driver original sem modificação).
 5. Medições registradas: FPS de inferência, latência câmera→render e temperatura após 15 min, **sem metas inventadas**. As metas são definidas após a primeira medição.
+
+## 8. Implementação iOS (Fase 5)
+Código em `Source/ios/StormTracking/Hands/` e `Camera/AVCameraSource.swift`; ligado pela tela de rastreamento
+("Mãos pela câmera").
+
+| Parte | iOS | Original |
+|---|---|---|
+| Núcleo (`HandCore.swift`) | `OneEuro`, `HandPrior`, `HandProcessor.process` (profundidade, retroprojeção, pinça, duplicatas, fantasmas, lateralidade, filtros, retenção), `HandRenderPredictor`, `HandPacketBuilder` | `HandTracker.kt` 36-70 e 680-876, `HandPrior.kt`, `VrRenderer.updateHands`, `PcLink.handLoop` 126-175; mesmas constantes, em Float |
+| Fila e thread (`HandTracker.swift`) | thread "StormVR-HandTracker", 2 jobs, slot único "o último vence", teto `handfps`, GPU→CPU após 2 erros, auto-ajuste a cada 40 quadros | idem (`submit`, `run`, `autoTune`) |
+| Imagem (`HandImageConverter.swift`) | na entrega: planos Y/CbCr reduzidos com vImage (o buffer da câmera não fica retido); na thread: BGRA BT.601 em pé (giro 180° com o topo à direita) | cópia Y/U/V na thread GL; conversão inteira BT.601 já girada |
+| Câmera 6DoF | os mesmos quadros do `ARCameraSource` via `CameraFrameHub` | quadros do ARCore |
+| Câmera 3DoF | `AVCameraSource` (1280×720 a 60 qps, intrínsecos da câmera ou pelo campo de visão) | não existe no fonte publicado (V04-01 no binário v0.4) |
+| Pose olho→cena | `HeadTrackingEngine.handPose`: ARKit no instante do quadro (`heading0 − yawOff`, `raw0`, `rebase`) ou giroscópio + posição da cabeça | `eyeToSceneFromAr` ou `invert(view)` |
+| Envio | KBH1 pela 5557 no mesmo `PCLink` da cabeça, ≤ 60/s, depois do pacote da cabeça | `PcLink.handLoop` |
+| Diagnóstico | desenho 2D dos 21 pontos, qps, ms por quadro, atraso da câmera, delegate, socket | painel dentro do VR (`info()`) |
+
+Diferenças assumidas: imagem 640×360 (L-26); `twoHands` e "mãos ligadas" guardados no aparelho (no Android ficam só
+na sessão); a previsão das mãos roda no laço de envio (~100 Hz) e não no de render; não portados nesta fase: cursor,
+arrastar/zoom, toque no teclado e mãos em 3D (Sala VR, Fase 7), controle de pontos (F-HT-09).

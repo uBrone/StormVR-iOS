@@ -215,7 +215,7 @@ final class HeadTrackingModel: ObservableObject {
         var out: [String] = []
         let src = s.engine.mode == .sixDoF ? "quadros do ARKit (mesma câmera do 6DoF)" : "câmera pela AVFoundation (3DoF)"
         out.append("mãos: \(d.stage) · \(d.delegate)\(d.halfResolution ? " ½res" : "") · imagem \(d.imageSize) · fonte: \(src)")
-        out.append(String(format: "mãos: %d/%d qps (processadas/câmera) · %.0f ms por quadro (média %.0f) · atraso da câmera %.0f ms", d.procFps, d.camFps, d.lastMs, d.avgMs, d.cameraLatencyMs))
+        out.append(String(format: "mãos: %ld/%ld qps (processadas/câmera) · %.0f ms por quadro (média %.0f) · atraso da câmera %.0f ms", d.procFps, d.camFps, d.lastMs, d.avgMs, d.cameraLatencyMs))
         out.append("mãos: entregues \(d.submitted) · processadas \(d.processed) · substituídas (só o mais recente) \(d.dropped) · erros \(d.errors) · detectadas no último \(d.lastHands) · votos do rótulo \(d.swapVotes)")
         out.append("mão esquerda: \(Self.handState(s.handsOutput, 0)) · mão direita: \(Self.handState(s.handsOutput, 1))")
         if let l = s.handLink {
@@ -439,7 +439,7 @@ private struct HandOverlayView: View {
         TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
             let d = session?.handTracker?.diagnostics
             Canvas { ctx, size in
-                let aspect = d?.overlayAspect ?? 16.0 / 9
+                let aspect = CGFloat(d?.overlayAspect ?? 16.0 / 9)
                 var w = size.width, h = w / aspect
                 if h > size.height { h = size.height; w = h * aspect }
                 let rect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)

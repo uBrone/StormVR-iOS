@@ -202,7 +202,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Alta.
 - Riscos: R1, R6.
 - Aceitação: inferência estável no limite `handMaxFps` configurado; FPS medido e registrado.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5: quadros do ARKit em 6DoF / AVFoundation em 3DoF → vImage 640×360 BGRA → `HandLandmarker(.video)`, GPU→CPU, fila de um slot, auto-ajuste) · Valid.: PENDING (`PHASE_5_REPORT.md` §6)
 
 **F-HT-02 — Coordenadas 3D estimadas (profundidade por escala, retroprojeção, pose olho→cena)**
 - Originais: `HandTracker.process` 660-730.
@@ -210,20 +210,20 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Alta.
 - Riscos: R7.
 - Aceitação: testes de vetor iguais ao Kotlin; erro da palma de até ±5 cm entre 25 e 60 cm [D].
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5: port 1:1 em `HandCore.swift`; pose olho→cena pelo ARKit ou pelo giroscópio) · Valid.: PENDING (régua 25–60 cm)
 
 **F-HT-03 — Duas mãos simultâneas e identificação esquerda/direita**
 - Originais: `HandTracker` 586-606, 749-795.
 - iOS: portar o algoritmo de votação e continuidade.
 - Viabilidade: Alta.
 - Aceitação: lateralidade correta em pelo menos 95% dos quadros de um roteiro gravado [D].
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5: votação do rótulo, continuidade e posição; opção "2 mãos") · Valid.: PENDING
 
 **F-HT-04 — Suavização (One Euro, HandPrior, velocidade, predição)**
 - Originais: `HandTracker` 36-70, 192, 810-824; `vr/HandPrior.kt`; `VrRenderer.updateHands` 534-569.
 - Viabilidade: Alta.
 - Aceitação: testes unitários com séries gravadas, com saída igual ao Kotlin.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5: One Euro, HandPrior, velocidade e `updateHands` no laço de envio; testes com esperados independentes, sem o harness JVM previsto no ROADMAP) · Valid.: PENDING
 
 **F-HT-05 — Gestos: pinça com histerese, cursor, arrastar, zoom com duas mãos**
 - Originais: `HandTracker` 92-96, 826-867; `VrRoomActivity.updateHandsAndTriggers` 1567-1700, `handAimPoint` 1524-1559, `interact` 1834-1912.
@@ -231,7 +231,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Média.
 - Riscos: zoom por pinça em páginas via JS (R2).
 - Aceitação: pinçar = clique; pinçar e arrastar = rolagem; duas mãos = zoom em página de teste.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 5: pinça com histerese, "fechando" e retenção ao perder a mão; cursor, arrastar e zoom dependem da Sala VR — Fase 7) · Valid.: PENDING
 
 **F-HT-06 — Digitação por toque do indicador no teclado**
 - Originais: `VrRoomActivity.updatePoke` 1710-1751.
@@ -244,13 +244,13 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - iOS: malhas instanciadas em Metal.
 - Viabilidade: Alta.
 - Aceitação: visual equivalente aprovado pelo usuário.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 5: só o desenho 2D de diagnóstico dos 21 pontos; mãos em 3D no renderizador VR — Fase 7) · Valid.: NOT_STARTED
 
 **F-HT-08 — Calibração (`handScale`; calibração pelo controle de pontos)**
 - Originais: pref `hscale`; `VrRoomActivity` 691-697.
 - Viabilidade: Alta.
 - Aceitação: o slider muda a profundidade proporcionalmente; o valor é persistido.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 5: `hscale` persistido, controle 80–130% como o Android; calibração pelo controle de pontos depende de F-HT-09) · Valid.: PENDING
 
 **F-HT-09 — Controle 6DoF de pontos (DotDetector/DotPattern)**
 - Originais: `vr/DotDetector.kt`, `app/DotPattern.kt`, `HandTracker.processDots` 617-645.
@@ -265,13 +265,13 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - iOS: serializador Swift + `NWConnection` UDP.
 - Viabilidade: Alta.
 - Aceitação: teste de bytes contra `protocol.h`; no SteamVR, a mão aparece e a pinça vira trigger com o driver **sem modificação**.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5: KBH1 92 B pela 5557 no mesmo `PCLink`, ≤ 60 pacotes/s, relativo à cabeça e alinhado ao giro dela, `pcpos`/`pcpinch`) · Valid.: PENDING (mão e trigger no SteamVR)
 
 **F-HT-11 — Modo "NoARKit" (AVFoundation + Core Motion)** *(não existe no código publicado; existe um equivalente **no binário** do APK v0.4 "SEM ARcore": V04-01)*
 - Proposta: `AVCaptureSession` traseira + pose 3DoF; útil como fallback térmico.
 - Viabilidade: Média.
 - Aceitação: mãos funcionam sem ARKit, com profundidade por escala.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 5, extra: `AVCameraSource` + giroscópio no 3DoF; intrínsecos da câmera ou estimados pelo campo de visão) · Valid.: PENDING
 
 ## 3. SteamVR / PC (F-PC) — protocolos em `PROTOCOLS.md`
 
@@ -286,7 +286,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `vr/PcLink.kt`; `VrRoomActivity.kt:1174`.
 - Viabilidade: Alta.
 - Aceitação: o driver recebe a cabeça 6DoF e as mãos ao mesmo tempo, sem duplicar a cabeça se F-PC-01 estiver ativo.
-- Impl.: IN_PROGRESS (Fase 3: STH1 + KBH1 e os sockets 5556/5557 prontos — BUILD_VERIFIED (Fase 3, CI 47261096669); cabeça 6DoF e mãos reais nas Fases 4 e 5) · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 5: cabeça 6DoF e mãos reais saem juntas pelo mesmo `PCLink` na tela de rastreamento; falta a Sala VR, Fase 7) · Valid.: PENDING
 
 **F-PC-03 — Modo "só rastreamento 6DoF" (EXTRA_TRACK_ONLY + Moonlight na tela)**
 - Originais: `VrRoomActivity.kt:293-299`.

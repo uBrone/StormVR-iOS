@@ -32,6 +32,8 @@
 | L-23 | TCP bloqueado entre clientes na rede Wi-Fi de visitantes [I] | Moonlight/Apollo nessa rede (F-ML-*) | Provável restrição externa, não comprovada; o cabo USB e outras redes funcionam |
 | L-24 | Latência ponta a ponta da cabeça não medida | F-PC-01, F-PC-03 | Só a latência LOCAL (sensor → socket) é medida; ponta a ponta exige instrumento externo (câmera rápida ou fotodiodo) |
 | L-25 | Protocolo sem bandeira de "pose inválida" | F-PC-03 | Total: sem posição medida o app envia flags 0 (3DoF), como o Android; o driver segura a última pose 5 s (`head_hold`) após o fim do envio |
+| L-26 | Imagem de inferência 640×360 (ARKit 1280×720 reduzido), não 640×480 | F-HT-01, F-HT-02 | Parcial: o ARKit não expõe 640×480; os intrínsecos são escalados, a profundidade por escala não muda; calibrar `handScale` com régua |
+| L-27 | Câmera do 3DoF sem intrínsecos em alguns aparelhos | F-HT-11 | Contornada: estimados pelo campo de visão do formato (a tela mostra qual fonte foi usada) |
 
 ---
 
