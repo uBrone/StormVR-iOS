@@ -21,7 +21,15 @@ final class PCLinkDiagnosticsModel: ObservableObject {
     @Published private(set) var channels: [ChannelView] = PCLink.Channel.allCases.map { ChannelView(channel: $0) }
     @Published private(set) var log = PCLinkLog(capacity: 400)
     @Published private(set) var running = false
-    @Published private(set) var network = "verificando…"
+    /// Interfaces do aparelho (NWPathMonitor); `nil` até a primeira leitura.
+    @Published private var devicePath: (satisfied: Bool, interfaces: [PCLinkDiagnostics.InterfaceKind])?
+    /// Linha "Rede do celular": combina as interfaces do aparelho com as rotas reais dos canais (o monitor não vê a
+    /// interface bridge do Acesso Pessoal; o socket vê).
+    var network: String {
+        guard let d = devicePath else { return "verificando…" }
+        let routes = channels.compactMap { $0.status.route }
+        return PCLinkDiagnostics.networkSummary(satisfied: d.satisfied, interfaces: d.interfaces, channelRoutes: routes)
+    }
     @Published var problem: String?
 
     private let settings: StormSettings
@@ -43,8 +51,8 @@ final class PCLinkDiagnosticsModel: ObservableObject {
             // Todas as interfaces, não só a rota padrão: com o Acesso Pessoal a rota padrão é o celular (dados móveis),
             // mas o PC está na interface bridge (ver PCLinkDiagnostics.InterfaceKind).
             let kinds = path.availableInterfaces.map { PCLinkDiagnostics.InterfaceKind(type: $0.type, name: $0.name) }
-            let text = PCLinkDiagnostics.networkSummary(satisfied: path.status == .satisfied, interfaces: kinds)
-            Task { @MainActor [weak self] in self?.network = text }
+            let satisfied = path.status == .satisfied
+            Task { @MainActor [weak self] in self?.devicePath = (satisfied, kinds) }
         }
         monitor.start(queue: DispatchQueue(label: "StormVR-PCLink-path"))
         // Encerramento seguro: o iOS suspende o app em segundo plano; os sockets são fechados antes.

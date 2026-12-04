@@ -44,6 +44,10 @@ public final class PCDiscovery {
     private var browser: NWBrowser?
     private var found: [String: Found] = [:]
     private var resolvers: [String: NWConnection] = [:]
+    /// Reinícios seguidos após -65569. Zera só quando a busca encontra um PC (zerar em `.ready` permitiria um ciclo sem fim).
+    private var retries = 0
+    /// Muda a cada `stop()`, para que um reinício agendado não ressuscite uma busca parada.
+    private var generation = 0
 
     public init() {}
 
@@ -52,22 +56,52 @@ public final class PCDiscovery {
     public func start() {
         queue.async { [weak self] in
             guard let self = self, self.browser == nil else { return }
-            let params = NWParameters()
-            params.includePeerToPeer = false
-            let b = NWBrowser(for: .bonjour(type: Self.serviceType, domain: nil), using: params)
-            b.stateUpdateHandler = { [weak self] st in
-                if case .failed(let e) = st { self?.report(Self.describe(e)) }
-                if case .waiting(let e) = st { self?.report(Self.describe(e)) }
+            self.retries = 0
+            self.startBrowser()
+        }
+    }
+
+    /// Na fila `queue`.
+    private func startBrowser() {
+        let params = NWParameters()
+        params.includePeerToPeer = false
+        let b = NWBrowser(for: .bonjour(type: Self.serviceType, domain: nil), using: params)
+        b.stateUpdateHandler = { [weak self, weak b] st in
+            // Só o navegador atual conta: um cancelado por reinício ainda pode avisar o estado.
+            guard let self = self, let b = b, self.browser === b else { return }
+            switch st {
+            case .failed(let e), .waiting(let e): self.handle(e)
+            default: break
             }
-            b.browseResultsChangedHandler = { [weak self] results, _ in self?.update(results) }
-            self.browser = b
-            b.start(queue: self.queue)
+        }
+        b.browseResultsChangedHandler = { [weak self] results, _ in self?.update(results) }
+        browser = b
+        b.start(queue: queue)
+    }
+
+    /// -65569 (conexão desfeita com o mDNSResponder) foi visto no aparelho (R5c), inclusive com a permissão de Rede
+    /// Local ligada: um navegador nesse estado não volta sozinho. Recria a busca algumas vezes antes de desistir.
+    private func handle(_ e: NWError) {
+        guard Self.isDefunct(e), let delay = Self.retryDelay(attempt: retries + 1) else {
+            report(Self.describe(e)); return
+        }
+        retries += 1
+        browser?.cancel(); browser = nil
+        resolvers.values.forEach { $0.cancel() }; resolvers = [:]
+        found = [:]
+        publish()   // antes do aviso: a tela apaga o aviso quando recebe uma lista
+        report("Busca interrompida pelo iOS; tentando de novo (\(retries) de \(Self.maxRetries))…")
+        let gen = generation
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self = self, self.generation == gen, self.browser == nil else { return }
+            self.startBrowser()
         }
     }
 
     public func stop() { queue.async { [weak self] in self?.stopOnQueue() } }
 
     private func stopOnQueue() {
+        generation &+= 1
         browser?.cancel(); browser = nil
         resolvers.values.forEach { $0.cancel() }; resolvers = [:]
         found = [:]
@@ -75,6 +109,7 @@ public final class PCDiscovery {
 
     private func update(_ results: Set<NWBrowser.Result>) {
         var names = Set<String>()
+        if !results.isEmpty { retries = 0 }
         for r in results {
             guard case let .service(name, _, _, _) = r.endpoint else { continue }
             names.insert(name)
@@ -130,6 +165,19 @@ public final class PCDiscovery {
 
     // MARK: partes puras (testadas)
 
+    public static let maxRetries = 3
+
+    /// Espera antes da tentativa `attempt` (1, 2, 3 → 1 s, 2 s, 4 s); `nil` quando passou do limite.
+    public static func retryDelay(attempt: Int) -> TimeInterval? {
+        guard attempt >= 1, attempt <= maxRetries else { return nil }
+        return TimeInterval(1 << (attempt - 1))
+    }
+
+    public static func isDefunct(_ e: NWError) -> Bool {
+        if case .dns(let code) = e { return code == -65569 /* kDNSServiceErr_DefunctConnection */ }
+        return false
+    }
+
     public static func sorted(_ l: [Found]) -> [Found] {
         l.sorted { $0.serviceName.localizedCaseInsensitiveCompare($1.serviceName) == .orderedAscending }
     }
@@ -149,9 +197,14 @@ public final class PCDiscovery {
         }
     }
 
-    static func describe(_ e: NWError) -> String {
+    public static func describe(_ e: NWError) -> String {
         if case .dns(let code) = e, code == -65570 /* kDNSServiceErr_PolicyDenied */ {
             return "Busca bloqueada: ative Ajustes > Privacidade e Segurança > Rede Local > StormVR."
+        }
+        // -65569 (kDNSServiceErr_DefunctConnection): visto no aparelho (R5c). Mensagem final, depois das novas tentativas.
+        if isDefunct(e) {
+            return "Busca interrompida pelo iOS. Confira Ajustes > Privacidade e Segurança > Rede Local > StormVR " +
+                "e entre de novo nesta tela. O cadastro por IP continua disponível."
         }
         return "Busca automática indisponível: \(e.localizedDescription)"
     }

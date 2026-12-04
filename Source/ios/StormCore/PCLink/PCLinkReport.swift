@@ -44,9 +44,12 @@ extension PCLinkDiagnostics {
         var isHotspot: Bool { if case .personalHotspot = self { return true } else { return false } }
     }
 
-    /// Resumo da rede do aparelho a partir das interfaces disponíveis (de `NWPath.availableInterfaces`).
-    public static func networkSummary(satisfied: Bool, interfaces: [InterfaceKind]) -> String {
-        let hotspot = interfaces.contains { $0.isHotspot }
+    /// Resumo da rede do aparelho a partir das interfaces disponíveis (de `NWPath.availableInterfaces`) e das rotas
+    /// reais dos canais até o PC (`NWConnection.currentPath`). No aparelho (R1), o `NWPathMonitor` não lista a
+    /// interface `bridge100` do Acesso Pessoal; só a rota do socket a mostra. Por isso as rotas dos canais também contam.
+    public static func networkSummary(satisfied: Bool, interfaces: [InterfaceKind],
+                                      channelRoutes: [InterfaceKind] = []) -> String {
+        let hotspot = interfaces.contains { $0.isHotspot } || channelRoutes.contains { $0.isHotspot }
         let wifi = interfaces.contains(.wifi)
         let wired = interfaces.contains(.wired)
         let cell = interfaces.contains(.cellular)

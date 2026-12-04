@@ -23,6 +23,14 @@ final class PCLinkReviewTests: XCTestCase {
         XCTAssertEqual(PCLinkDiagnostics.networkSummary(satisfied: true, interfaces: [.wifi]), "Wi-Fi conectado")
         XCTAssertEqual(PCLinkDiagnostics.networkSummary(satisfied: false, interfaces: []), "sem rede")
 
+        // R1 no aparelho: o NWPathMonitor não listou a bridge100; só a rota do canal a mostrou.
+        let r1 = PCLinkDiagnostics.networkSummary(satisfied: true, interfaces: [.cellular],
+                                                  channelRoutes: [.personalHotspot("bridge100")])
+        XCTAssertFalse(r1.contains("só dados móveis"), r1)
+        XCTAssertTrue(r1.contains("Acesso Pessoal"), r1)
+        XCTAssertTrue(PCLinkDiagnostics.networkSummary(satisfied: true, interfaces: [.cellular],
+                                                       channelRoutes: [.cellular]).hasPrefix("só dados móveis"))
+
         XCTAssertTrue(PCLinkDiagnostics.isPersonalHotspotAddress("172.20.10.2"))
         XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("172.20.10.16"))
         XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("192.168.25.26"))
@@ -168,6 +176,24 @@ final class PCDiscoveryTests: XCTestCase {
         XCTAssertNil(PCDiscovery.ipv4(.hostPort(host: .name("pc.local", nil), port: 47989)))
         XCTAssertNil(PCDiscovery.ipv4(.service(name: "PC", type: "_nvstream._tcp", domain: "local.", interface: nil)))
         XCTAssertEqual(PCDiscovery.serviceType, "_nvstream._tcp")
+    }
+
+    func testDiscoveryErrorsSeenOnDeviceHaveGuidance() {
+        let denied = PCDiscovery.describe(.dns(-65570))
+        XCTAssertTrue(denied.contains("Rede Local"), denied)
+        let defunct = PCDiscovery.describe(.dns(-65569))   // R5c: permissão desligada com o app aberto
+        XCTAssertTrue(defunct.contains("Rede Local"), defunct)
+        XCTAssertTrue(defunct.contains("cadastro por IP"), defunct)
+        XCTAssertFalse(defunct.contains("65569"), defunct)
+    }
+
+    func testDefunctBrowserIsRecreatedAFewTimesThenGivesUp() {
+        XCTAssertTrue(PCDiscovery.isDefunct(.dns(-65569)))
+        XCTAssertFalse(PCDiscovery.isDefunct(.dns(-65570)))
+        XCTAssertFalse(PCDiscovery.isDefunct(.posix(.ECONNREFUSED)))
+        XCTAssertEqual((1...PCDiscovery.maxRetries).compactMap { PCDiscovery.retryDelay(attempt: $0) }, [1, 2, 4])
+        XCTAssertNil(PCDiscovery.retryDelay(attempt: PCDiscovery.maxRetries + 1))
+        XCTAssertNil(PCDiscovery.retryDelay(attempt: 0))
     }
 
     func testFoundListIsSortedByName() {
