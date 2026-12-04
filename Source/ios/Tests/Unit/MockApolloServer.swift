@@ -16,6 +16,8 @@ final class MockApolloServer {
     var pin: String?                                  // nil = espera o "usuário" digitar (getservercert fica pendente)
     var behavior: PairingBehavior = .normal
     var stallServerInfo = false                       // não responde ao serverinfo (teste de tempo esgotado)
+    /// O Apollo 0.4.6 e o Sunshine atual NÃO têm `/unpair` (404). `true` imita servidores GameStream antigos.
+    var supportsUnpair = true
     let hostname = "MOCK-APOLLO"
     let uniqueId = "0000MOCKAPOLLO00"
     static let png: [UInt8] = try! Hex.decode(
@@ -193,6 +195,8 @@ final class MockApolloServer {
             respond(c, xml: serverInfo(https: tls, pairStatus: authorized))
         case "/pair":
             pair(c, q, tls: tls)
+        case "/unpair" where !supportsUnpair:
+            respond(c, status: 404, xml: "<root status_code=\"404\"/>")
         case "/unpair":
             pairedCerts.removeAll(); session = nil
             respond(c, xml: "<root status_code=\"200\"></root>")
@@ -290,6 +294,9 @@ final class MockApolloServer {
     }
 
     func enterPin(_ p: String) { queue.async { self.pin = p } }
+
+    /// Imita apagar o aparelho no painel do Apollo (Gerenciamento de Dispositivos).
+    func removeClientsInPanel() { queue.sync { pairedCerts.removeAll() } }
 
     private func respond(_ c: NWConnection, status: Int = 200, xml: String) {
         respond(c, status: status, type: "application/xml", body: Data(xml.utf8))

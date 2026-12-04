@@ -56,6 +56,8 @@ def main():
     for key in ("NSCameraUsageDescription", "NSMotionUsageDescription",
                 "NSLocalNetworkUsageDescription", "NSBluetoothAlwaysUsageDescription"):
         check("permissão " + key, bool(str(props.get(key, "")).strip()))
+    check("NSBonjourServices com _nvstream._tcp (busca automática de PCs)",
+          "_nvstream._tcp" in (props.get("NSBonjourServices") or []))
     check("orientações retrato + paisagem", set(props.get("UISupportedInterfaceOrientations", [])) == {
         "UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"})
     check("iOS mínimo 15.0", spec["options"]["deploymentTarget"]["iOS"] == "15.0")

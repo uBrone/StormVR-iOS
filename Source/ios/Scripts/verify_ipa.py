@@ -105,6 +105,8 @@ def verify(ipa_path):
     check("UIRequiredDeviceCapabilities contém arm64", "arm64" in (info.get("UIRequiredDeviceCapabilities") or []))
     for key in REQUIRED_USAGE_KEYS:
         check("permissão " + key, bool(str(info.get(key, "")).strip()), str(info.get(key, ""))[:60])
+    check("NSBonjourServices contém _nvstream._tcp", "_nvstream._tcp" in (info.get("NSBonjourServices") or []),
+          str(info.get("NSBonjourServices")))
     commit = str(info.get("StormVRGitCommit", ""))
     check("commit gravado no Info.plist", len(commit) >= 7 and commit != "local", commit)
 

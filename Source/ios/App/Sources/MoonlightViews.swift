@@ -20,6 +20,8 @@ final class MoonlightModel: ObservableObject {
         var status: HostStatus = .unknown
         /// Existe certificado do servidor fixado neste celular.
         var pinnedHere: Bool
+        /// O que o último serverinfo disse sobre o certificado fixado (mudou? o PC ainda reconhece o celular?).
+        var trust: NvHTTPClient.PinnedTrust = .notPinned
         var id: String { ip }
 
         /// O PC confirma o pareamento pelo serverinfo HTTPS (PairStatus = 1).
@@ -37,9 +39,44 @@ final class MoonlightModel: ObservableObject {
     @Published var message: String?
     @Published var pairing: PairingPrompt?
     @Published private(set) var busy: Set<String> = []
+    /// Pedido de confirmação antes de apagar o pareamento local (o PC continua lembrando o celular).
+    @Published var confirmLocalForget: LocalForget?
+
+    struct LocalForget: Identifiable {
+        let ip: String
+        let alsoRemoveFromList: Bool
+        var id: String { ip + (alsoRemoveFromList ? "/remove" : "/forget") }
+    }
 
     let store: MoonlightStore
     private var pairTask: Task<Void, Never>?
+
+    /// Busca automática (mDNS `_nvstream._tcp`). A entrada manual de IP continua disponível.
+    @Published private(set) var discovered: [PCDiscovery.Found] = []
+    @Published private(set) var discoveryNote: String?
+    private var discovery: PCDiscovery?
+
+    func startDiscovery() {
+        guard discovery == nil else { return }
+        let d = PCDiscovery()
+        d.onChange = { [weak self] l in Task { @MainActor [weak self] in self?.discovered = l; self?.discoveryNote = nil } }
+        d.onError = { [weak self] why in Task { @MainActor [weak self] in self?.discoveryNote = why } }
+        discovery = d
+        d.start()
+    }
+
+    func stopDiscovery() {
+        discovery?.stop()
+        discovery = nil
+    }
+
+    func add(discovered f: PCDiscovery.Found) {
+        guard let ip = f.address else { return }
+        newIP = ip
+        add()
+    }
+
+    func isListed(_ ip: String?) -> Bool { ip.map { ip in hosts.contains { $0.ip == ip } } ?? false }
 
     init(store: MoonlightStore = MoonlightStore()) {
         self.store = store
@@ -63,7 +100,9 @@ final class MoonlightModel: ObservableObject {
     func add() {
         let ip = newIP.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !ip.isEmpty else { message = "Digite o IP do PC (ex.: 192.168.0.10)."; return }
-        guard !ip.contains(" "), !ip.contains(","), !ip.contains("/") else { message = "IP inválido: \(ip)"; return }
+        guard !ip.contains(" "), !ip.contains(","), !ip.contains("/"), MoonlightStore.splitHostPort(ip) != nil else {
+            message = "Endereço inválido: \(ip). Use o IP (ex.: 192.168.0.10) ou IP:porta (ex.: 192.168.0.10:48989)."; return
+        }
         guard store.addHost(ip) else { message = "Esse PC já está na lista."; return }
         newIP = ""
         message = nil
@@ -78,8 +117,11 @@ final class MoonlightModel: ObservableObject {
         let store = self.store
         Task {
             let status: HostStatus
+            var trust = NvHTTPClient.PinnedTrust.notPinned
             do {
-                let info = try await store.client(for: ip).serverInfo(likelyOnline: false)
+                let client = try store.client(for: ip)
+                let info = try await client.serverInfo(likelyOnline: false)
+                trust = client.lastTrust
                 store.setLastKnownName(ip, info.hostname)
                 status = .online(info)
             } catch {
@@ -87,6 +129,7 @@ final class MoonlightModel: ObservableObject {
             }
             update(ip) {
                 $0.status = status
+                $0.trust = trust
                 if case .online(let s) = status { $0.name = s.hostname }
                 $0.pinnedHere = store.paired(ip)
             }
@@ -142,19 +185,25 @@ final class MoonlightModel: ObservableObject {
 
     func cancelPairing() { pairTask?.cancel() }
 
-    /// Desparear: pede ao PC para esquecer este celular e apaga o certificado fixado aqui.
+    /// Desparear NO PC (revogação remota, como o Moonlight oficial): confere, pede `/unpair` e confere de novo.
+    /// Só apaga o pareamento deste celular quando o PC confirmou que já não reconhece o celular. Se o servidor não
+    /// tem `/unpair` (Apollo/Sunshine), NADA é apagado aqui e o usuário recebe o caminho no painel do PC.
     func unpair(_ ip: String) {
         busy.insert(ip)
         let store = self.store
         Task {
             var text: String
             do {
-                try await store.client(for: ip).unpair()
-                text = "O PC esqueceu este celular."
+                let client = try store.client(for: ip)
+                let outcome = await client.revokeThisClient()
+                text = PairingGuidance.unpairMessage(outcome, deviceName: NvHTTPClient.deviceModel())
+                if PairingGuidance.clearsLocalPairing(outcome) {
+                    try store.forgetCert(ip)
+                    text += " O pareamento também foi apagado deste celular."
+                }
             } catch {
-                text = "O PC não confirmou o despareamento (\(Self.describe(error))). O certificado foi apagado deste celular mesmo assim."
+                text = "Erro: \(Self.describe(error)). Nada foi alterado."
             }
-            do { try store.forgetCert(ip) } catch { text += " Erro ao apagar o certificado: \(error)" }
             busy.remove(ip)
             message = text
             reloadList()
@@ -162,11 +211,26 @@ final class MoonlightModel: ObservableObject {
         }
     }
 
-    /// Remover: tira o PC da lista e apaga o certificado fixado (como o Android). O PC continua lembrando o celular
-    /// até ser despareado lá ou aqui.
-    func remove(_ ip: String) {
-        do { try store.removeHost(ip) } catch { message = "Erro ao remover: \(error)" }
+    /// Apagar o pareamento SÓ neste celular (o PC continua listando o aparelho até ser removido no painel dele).
+    /// Não toca na identidade do celular nem nos outros PCs.
+    func forgetLocally(_ ip: String) {
+        do {
+            try store.forgetCert(ip)
+            message = "Pareamento apagado só neste celular. O PC ainda lista este aparelho; remova-o no painel do Apollo se quiser revogar o acesso."
+        } catch { message = "Erro ao apagar o pareamento: \(Self.describe(error))" }
         reloadList()
+        refresh(ip)
+    }
+
+    /// Remover: tira o PC da lista e apaga o certificado fixado dele (como o Android). Os outros PCs e a identidade
+    /// do celular não mudam. O PC continua lembrando o celular até ser removido no painel dele.
+    func remove(_ ip: String) {
+        do { try store.removeHost(ip) } catch { message = "Erro ao remover: \(Self.describe(error))" }
+        reloadList()
+    }
+
+    func requestRemove(_ h: Host) {
+        if h.pinnedHere { confirmLocalForget = LocalForget(ip: h.ip, alsoRemoveFromList: true) } else { remove(h.ip) }
     }
 
     static func describe(_ error: Error) -> String {
@@ -185,11 +249,30 @@ struct MoonlightHostsView: View {
                 Label("Streaming de vídeo e áudio chega na Fase 6", systemImage: "info.circle")
                 Text("Nesta versão você já pode cadastrar o PC, parear com o Apollo pelo PIN e ver a lista de apps. Ainda não dá para transmitir.")
                     .font(.footnote).foregroundColor(.secondary)
-                Text("A busca automática de PCs na rede (da versão 0.4 do Android) ainda não foi portada: adicione o PC pelo IP.")
-                    .font(.footnote).foregroundColor(.secondary)
+            }
+            Section(header: Text("PCs encontrados na rede"),
+                    footer: Text("Busca automática do Apollo/Sunshine na rede local (Bonjour). Se nada aparecer: o Apollo precisa estar aberto, o celular na mesma rede e a permissão de Rede Local ativada. Pelo cabo (Acesso Pessoal), se o PC não aparecer, adicione pelo IP.")) {
+                if model.discovered.isEmpty {
+                    HStack { ProgressView(); Text("Procurando…").foregroundColor(.secondary) }
+                }
+                ForEach(model.discovered) { f in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(f.serviceName)
+                            Text(f.address ?? "descobrindo o IP…").font(.caption).foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        if model.isListed(f.address) {
+                            Text("na lista").font(.caption).foregroundColor(.secondary)
+                        } else {
+                            Button("Adicionar") { model.add(discovered: f) }.disabled(f.ipv4 == nil)
+                        }
+                    }
+                }
+                if let n = model.discoveryNote { Text(n).font(.footnote).foregroundColor(.orange) }
             }
             Section(header: Text("Adicionar PC pelo IP"),
-                    footer: Text("No PC, veja o IP em Configurações > Rede e Internet > Wi-Fi > Propriedades (Endereço IPv4). O Apollo precisa estar aberto.")) {
+                    footer: Text("No PC, veja o IP em Configurações > Rede e Internet > Wi-Fi > Propriedades (Endereço IPv4). O Apollo precisa estar aberto. Se o Apollo usa outra porta, digite IP:porta.")) {
                 HStack {
                     TextField("ex.: 192.168.0.10", text: $model.newIP)
                         .keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).disableAutocorrection(true)
@@ -209,9 +292,20 @@ struct MoonlightHostsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refreshAll() }
         .toolbar { Button { model.refreshAll() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Atualizar") }
-        .onAppear { model.refreshAll() }
+        .onAppear { model.refreshAll(); model.startDiscovery() }
+        .onDisappear { model.stopDiscovery() }
         .sheet(item: $model.pairing) { p in
             PairingPinView(prompt: p) { model.cancelPairing() }
+        }
+        .alert(item: $model.confirmLocalForget) { f in
+            Alert(title: Text(f.alsoRemoveFromList ? "Remover o PC da lista?" : "Apagar o pareamento só neste celular?"),
+                  message: Text((f.alsoRemoveFromList ? "O pareamento com este PC também será apagado deste celular. " : "")
+                                + "Isso NÃO revoga o acesso no PC: o Apollo continua listando este aparelho até você apagá-lo em "
+                                + "Pareamento por PIN > Gerenciamento de Dispositivos. Os outros PCs não são afetados."),
+                  primaryButton: .destructive(Text(f.alsoRemoveFromList ? "Remover" : "Apagar")) {
+                      if f.alsoRemoveFromList { model.remove(f.ip) } else { model.forgetLocally(f.ip) }
+                  },
+                  secondaryButton: .cancel())
         }
     }
 
@@ -225,12 +319,12 @@ struct MoonlightHostsView: View {
             }
             Text(h.ip).font(.caption).foregroundColor(.secondary)
             if case .online(let s) = h.status {
-                Text("\(s.looksLikeApollo ? "Apollo/Sunshine" : "Servidor GameStream") \(s.appVersion)" + (s.currentGame != 0 ? " · transmitindo" : ""))
+                Text("\(s.looksLikeApollo ? "Apollo" : "Sunshine ou outro servidor GameStream") \(s.appVersion)" + (s.currentGame != 0 ? " · transmitindo" : ""))
                     .font(.caption2).foregroundColor(.secondary)
             }
             if case .offline(let why) = h.status { Text(why).font(.caption2).foregroundColor(.red) }
             if h.pinnedHere, case .online(let s) = h.status, !s.pairStatus {
-                Text("O PC não reconhece mais este celular (Apollo reinstalado ou despareado lá). Pareie de novo.")
+                Text(PairingGuidance.trustWarning(h.trust))
                     .font(.caption2).foregroundColor(.orange)
             }
             HStack(spacing: 12) {
@@ -242,8 +336,13 @@ struct MoonlightHostsView: View {
                 Spacer()
                 Menu {
                     Button("Atualizar") { model.refresh(h.ip) }
-                    if h.pinnedHere || h.pairedOnServer { Button("Desparear") { model.unpair(h.ip) } }
-                    Button("Remover da lista", role: .destructive) { model.remove(h.ip) }
+                    if h.pinnedHere {
+                        Button("Desparear no PC") { model.unpair(h.ip) }
+                        Button("Apagar pareamento só neste celular", role: .destructive) {
+                            model.confirmLocalForget = MoonlightModel.LocalForget(ip: h.ip, alsoRemoveFromList: false)
+                        }
+                    }
+                    Button("Remover da lista", role: .destructive) { model.requestRemove(h) }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
             .buttonStyle(.borderless)

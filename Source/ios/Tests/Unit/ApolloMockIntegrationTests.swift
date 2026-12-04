@@ -246,6 +246,140 @@ final class ApolloMockIntegrationTests: XCTestCase {
     }
 }
 
+/// Revisão da Fase 3, item 7 e B13 (contra o servidor SIMULADO; o comportamento real do Apollo está no teste físico).
+final class UnpairAndCertificateReviewTests: XCTestCase {
+    private var mock: MockApolloServer!
+    private var defaults: UserDefaults!
+    private var suite: String!
+    private var secrets: InMemorySecretStore!
+    private let ip = "127.0.0.1"
+
+    override func setUpWithError() throws {
+        mock = try MockApolloServer(certPEM: try TestResources.testKey("server.crt.pem"), keyDER: try TestResources.testKey("server.key.der"))
+        try mock.start()
+        suite = "stormvr.review.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)
+        secrets = InMemorySecretStore()
+    }
+
+    override func tearDown() {
+        mock?.stop()
+        defaults?.removePersistentDomain(forName: suite)
+    }
+
+    private func store() -> MoonlightStore { MoonlightStore(defaults: defaults, secrets: secrets) }
+
+    private func client(_ s: MoonlightStore, _ host: String? = nil) throws -> NvHTTPClient {
+        let h = host ?? ip
+        return NvHTTPClient(host: ip, httpPort: Int(mock.httpPort), uniqueId: s.uniqueId(), identity: try s.identity(),
+                            pinnedServerCertDER: s.cert(h))
+    }
+
+    private func pairNow(_ s: MoonlightStore, as host: String? = nil) async throws {
+        mock.pin = "4821"
+        let c = try client(s, host)
+        let info = try await c.serverInfo()
+        let r = try await PairingManager(http: c, identity: try s.identity()).pair(serverInfo: info, pin: "4821")
+        XCTAssertEqual(r.state, .paired)
+        try s.saveCert(host ?? ip, der: try XCTUnwrap(r.serverCertDER))
+    }
+
+    /// Apollo real: `/unpair` dá 404. O app NÃO pode dizer que despareou, NÃO apaga o pareamento local e orienta o painel.
+    func testApolloWithoutUnpairKeepsLocalPairingAndGuidesToThePanel() async throws {
+        mock.supportsUnpair = false
+        let s = store()
+        try await pairNow(s)
+        let outcome = try await client(s).revokeThisClient()
+        XCTAssertEqual(outcome, .unsupportedByServer)
+        XCTAssertFalse(PairingGuidance.clearsLocalPairing(outcome))
+        XCTAssertEqual(mock.paired.count, 1, "o PC continua reconhecendo o celular")
+        XCTAssertTrue(s.paired(ip), "nada é apagado neste celular sem confirmação do PC")
+        let msg = PairingGuidance.unpairMessage(outcome, deviceName: "iPhone12,8")
+        XCTAssertTrue(msg.contains("Gerenciamento de Dispositivos"), msg)
+        XCTAssertTrue(msg.contains("iPhone12,8"), msg)
+        XCTAssertFalse(msg.contains("Endereço não encontrado"), msg)
+        let still = try await client(s).serverInfo().pairStatus
+        XCTAssertTrue(still)
+    }
+
+    /// Servidor com `/unpair`: revogação confirmada pelo serverinfo HTTPS depois do pedido (como o Moonlight oficial).
+    func testUnpairIsConfirmedByTheServerBeforeClearingLocalPairing() async throws {
+        let s = store()
+        try await pairNow(s)
+        let outcome = try await client(s).revokeThisClient()
+        XCTAssertEqual(outcome, .revoked)
+        XCTAssertTrue(mock.paired.isEmpty)
+        XCTAssertTrue(PairingGuidance.clearsLocalPairing(outcome))
+    }
+
+    /// "O PC não reconhece mais este celular": aparelho apagado no painel → 401 no HTTPS, com o MESMO certificado do PC.
+    func testDeviceRemovedInPanelIsDistinguishedFromCertificateChange() async throws {
+        let s = store()
+        try await pairNow(s)
+        mock.removeClientsInPanel()
+        let c = try client(s)
+        let paired = try await c.serverInfo().pairStatus
+        XCTAssertFalse(paired)
+        XCTAssertEqual(c.lastTrust, .clientNotRecognized)
+        XCTAssertTrue(PairingGuidance.trustWarning(c.lastTrust).contains("painel"))
+        let outcome = try await client(s).revokeThisClient()
+        XCTAssertEqual(outcome, .notPairedOnServer)
+    }
+
+    /// B13: certificado do PC trocado. Detectado, NÃO aceito, nada é revogado, o certificado antigo fica até um novo
+    /// pareamento por PIN, e outro PC salvo no celular não é afetado.
+    func testServerCertificateChangeIsDetectedNotAcceptedAndOtherHostsKeepTheirPairing() async throws {
+        let s = store()
+        try await pairNow(s)
+        let oldCert = try XCTUnwrap(s.cert(ip))
+        try s.saveCert("10.0.0.99", der: [0x30, 0x03, 0x02, 0x01, 0x01])     // "outro PC" salvo neste celular
+        let identity = try s.identity().certPEM
+
+        try mock.reinstall(certPEM: try TestResources.testKey("server2.crt.pem"), keyDER: try TestResources.testKey("server2.key.der"))
+        let c = try client(s)
+        let paired = try await c.serverInfo().pairStatus
+        XCTAssertFalse(paired)
+        XCTAssertEqual(c.lastTrust, .serverCertificateChanged)
+        XCTAssertTrue(PairingGuidance.trustWarning(c.lastTrust).contains("certificado"))
+        let outcome = try await client(s).revokeThisClient()
+        XCTAssertEqual(outcome, .serverCertificateChanged)
+        XCTAssertFalse(PairingGuidance.clearsLocalPairing(outcome))
+        XCTAssertEqual(s.cert(ip), oldCert, "o certificado novo não é aceito sozinho")
+        do { _ = try await c.appList(); XCTFail("certificado novo aceito sem pareamento") } catch {
+            XCTAssertEqual(error as? NvHTTPError, .certificateMismatch)
+        }
+
+        try await pairNow(s)                                                     // novo pareamento por PIN
+        XCTAssertEqual(s.cert(ip), mock.certDER)
+        XCTAssertNotEqual(s.cert(ip), oldCert)
+        XCTAssertEqual(s.cert("10.0.0.99"), [0x30, 0x03, 0x02, 0x01, 0x01], "outro PC não é afetado")
+        XCTAssertEqual(try s.identity().certPEM, identity, "a identidade do celular não muda")
+        let v = try await client(s).serverInfo().pairStatus
+        XCTAssertTrue(v)
+    }
+
+    /// Apagar o pareamento local de um PC não mexe em outro PC nem na identidade do celular.
+    func testLocalForgetAffectsOnlyThatHost() throws {
+        let s = store()
+        s.addHost("10.0.0.1"); s.addHost("10.0.0.2")
+        try s.saveCert("10.0.0.1", der: [1]); try s.saveCert("10.0.0.2", der: [2])
+        let id = try s.identity().certPEM
+        try s.forgetCert("10.0.0.1")
+        XCTAssertFalse(s.paired("10.0.0.1"))
+        XCTAssertTrue(s.paired("10.0.0.2"))
+        try s.removeHost("10.0.0.2")
+        XCTAssertEqual(s.hosts(), ["10.0.0.1"])
+        XCTAssertEqual(try s.identity().certPEM, id)
+    }
+
+    func testOutcomeWithoutLocalPairing() async throws {
+        let s = store()
+        let o = try await client(s).revokeThisClient()
+        XCTAssertEqual(o, .noLocalPairing)
+        XCTAssertFalse(PairingGuidance.clearsLocalPairing(o))
+    }
+}
+
 /// Persistência do MoonlightStore (sem rede).
 final class MoonlightStoreTests: XCTestCase {
     func testHostsUniqueIdAndCertificates() throws {

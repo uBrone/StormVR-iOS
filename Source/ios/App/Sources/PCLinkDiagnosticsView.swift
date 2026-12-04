@@ -19,7 +19,7 @@ final class PCLinkDiagnosticsModel: ObservableObject {
     @Published var host: String
     @Published var headPort: String
     @Published private(set) var channels: [ChannelView] = PCLink.Channel.allCases.map { ChannelView(channel: $0) }
-    @Published private(set) var log: [String] = []
+    @Published private(set) var log = PCLinkLog(capacity: 400)
     @Published private(set) var running = false
     @Published private(set) var network = "verificando…"
     @Published var problem: String?
@@ -30,18 +30,20 @@ final class PCLinkDiagnosticsModel: ObservableObject {
     private let monitor = NWPathMonitor()
     private var backgroundObserver: NSObjectProtocol?
     private let burstQueue = DispatchQueue(label: "StormVR-PCLink-burst", qos: .userInitiated)
+    private let history = PCLinkSessionHistory()
+    private var sessionStarted: Date?
+    /// Sessão já encerrada e salva no histórico, mas ainda na tela: não se repete como "anterior" no relatório.
+    private var shownRecordStart: Date?
 
     init(settings: StormSettings = StormSettings()) {
         self.settings = settings
         host = settings.host
         headPort = String(settings.port)
         monitor.pathUpdateHandler = { [weak self] path in
-            let text: String
-            if path.status != .satisfied { text = "sem rede" }
-            else if path.usesInterfaceType(.wifi) { text = "Wi-Fi conectado" }
-            else if path.usesInterfaceType(.wiredEthernet) { text = "rede cabeada" }
-            else if path.usesInterfaceType(.cellular) { text = "só dados móveis (o PC precisa estar na mesma rede Wi-Fi)" }
-            else { text = "conectado" }
+            // Todas as interfaces, não só a rota padrão: com o Acesso Pessoal a rota padrão é o celular (dados móveis),
+            // mas o PC está na interface bridge (ver PCLinkDiagnostics.InterfaceKind).
+            let kinds = path.availableInterfaces.map { PCLinkDiagnostics.InterfaceKind(type: $0.type, name: $0.name) }
+            let text = PCLinkDiagnostics.networkSummary(satisfied: path.status == .satisfied, interfaces: kinds)
             Task { @MainActor [weak self] in self?.network = text }
         }
         monitor.start(queue: DispatchQueue(label: "StormVR-PCLink-path"))
@@ -82,18 +84,24 @@ final class PCLinkDiagnosticsModel: ObservableObject {
         settings.port = Int(hp)
         let l = PCLink(config: config)
         l.onEvent = { [weak self] e in
-            let line: String?
+            let m: (at: Date, text: String)?
             switch e {
             case .sent(let c, let info):
                 // Uma linha a cada 60 envios (a contagem completa fica nos contadores).
-                line = (info.seq % 60 == 0) ? PCLinkDiagnostics.logLine(c, e, port: config.port(of: c)) : nil
+                m = (info.seq % 60 == 0) ? PCLinkDiagnostics.logMessage(c, e, port: config.port(of: c)) : nil
             case .state(let c, _), .sendFailed(let c, _), .received(let c, _):
-                line = PCLinkDiagnostics.logLine(c, e, port: config.port(of: c))
+                m = PCLinkDiagnostics.logMessage(c, e, port: config.port(of: c))
             }
-            if let line = line { Task { @MainActor [weak self] in self?.append(line) } }
+            if let m = m { Task { @MainActor [weak self] in self?.append(m.text, at: m.at) } }
         }
         link = l
         for i in channels.indices { channels[i] = ChannelView(channel: channels[i].channel) }
+        log.removeAll()
+        sessionStarted = Date()
+        shownRecordStart = nil
+        if PCLinkDiagnostics.isPersonalHotspotAddress(h) {
+            append("— o IP do PC está na faixa do Acesso Pessoal (172.20.10.x): o PC deve estar ligado ao celular pelo cabo ou pelo Wi-Fi do celular")
+        }
         append("— início: PC \(h), cabeça :\(hp), mãos :\(Kbt.portHand), controles :\(Kbt.portPC)/:\(Kbt.portPCLeft), deviceId \(String(format: "%08X", settings.deviceId)), sessão \(String(format: "%08X", l.session))")
         l.start()
         running = true
@@ -111,6 +119,17 @@ final class PCLinkDiagnosticsModel: ObservableObject {
         refresh(from: l)
         link = nil
         append("— fim: \(reason)")
+        if let st = sessionStarted {
+            history.add(PCLinkSessionRecord(started: st, ended: Date(), reason: reason,
+                                            summary: ["PC \(host) · rede: \(network)"] + channelLines(),
+                                            tail: log.lines))
+            shownRecordStart = st
+            sessionStarted = nil
+        }
+    }
+
+    private func channelLines() -> [String] {
+        channels.flatMap { PCLinkDiagnostics.statusLines($0.channel, $0.status, evidence: evidence($0), declared: $0.userConfirmed) }
     }
 
     private func refresh() { if let l = link { refresh(from: l) } }
@@ -120,9 +139,8 @@ final class PCLinkDiagnosticsModel: ObservableObject {
         for (i, s) in snapshot.enumerated() { channels[i].status = s }
     }
 
-    private func append(_ line: String) {
-        log.append(line)
-        if log.count > 400 { log.removeFirst(log.count - 400) }
+    private func append(_ line: String, at: Date = Date()) {
+        log.append(line, at: at)
     }
 
     /// Rajada de 180 pacotes SINTÉTICOS a ~60 Hz num canal.
@@ -171,13 +189,13 @@ final class PCLinkDiagnosticsModel: ObservableObject {
                    "Aparelho \(DiagnosticsView.machine()) iOS \(UIDevice.current.systemVersion) · rede: \(network)",
                    "PC \(host) · cabeça :\(headPort) · mãos :\(Kbt.portHand) · controles :\(Kbt.portPC)/:\(Kbt.portPCLeft)",
                    "Pacotes de teste são SINTÉTICOS (pose fixa, mãos sem TRACKED, controle parado).", ""]
-        for v in channels {
-            let s = v.status
-            out.append("\(v.channel): estado=\(s.state) enviados=\(s.sent) (\(s.bytesSent) B) erros=\(s.sendErrors) recebidos=\(s.received) comandos=\(s.validCommands) evidência=\(evidence(v))\(v.userConfirmed ? " (declarado pelo usuário)" : "")")
-            if let e = s.lastError { out.append("   último erro: \(e)") }
-        }
+        out.append(contentsOf: channelLines())
         out.append("")
-        out.append(contentsOf: log)
+        out.append("Registro desta sessão (linhas repetidas agrupadas com ×N e horários da primeira–última):")
+        out.append(contentsOf: log.lines)
+        out.append("")
+        out.append("Sessões anteriores (até \(PCLinkSessionHistory.maxSessions), mais recente primeiro):")
+        out.append(contentsOf: PCLinkSessionHistory.reportLines(history.records.filter { $0.started != shownRecordStart }))
         return out.joined(separator: "\n")
     }
 }
@@ -217,13 +235,13 @@ struct PCLinkDiagnosticsView: View {
                 }
             }
             ForEach(model.channels) { v in channelSection(v) }
-            Section(header: Text("Registro (\(model.log.count) linhas)")) {
+            Section(header: Text("Registro (\(model.log.entries.count) linhas)")) {
                 Button(copied ? "Copiado ✓" : "Copiar relatório e registro") {
                     UIPasteboard.general.string = model.report()
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
                 }
-                ForEach(Array(model.log.suffix(80).enumerated()), id: \.offset) { _, line in
+                ForEach(Array(model.log.lines.suffix(80).enumerated()), id: \.offset) { _, line in
                     Text(line).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                 }
             }
@@ -238,7 +256,8 @@ struct PCLinkDiagnosticsView: View {
         let s = v.status
         let ev = model.evidence(v)
         Section(header: Text("\(v.channel.description) · UDP \(model.port(of: v.channel))"), footer: Text(footer(v.channel))) {
-            row("Socket", s.state.description)
+            row("Socket", s.stateDescription)
+            if let r = s.route { row("Rota até o PC", r.description) }
             row("Evidência", ev.description)
             evidenceLadder(ev)
             row("Enviados", "\(s.sent) (\(s.bytesSent) B) · erros \(s.sendErrors)")
@@ -249,7 +268,11 @@ struct PCLinkDiagnosticsView: View {
             if let r = s.lastReceived {
                 row("Última resposta", r.command.map { "KbtCommand \($0.summary)" } ?? "\(r.bytes.count) B inválido: \(r.invalidReason ?? "?")")
             }
-            if let e = s.lastError { row("Erro", e).foregroundColor(.red) }
+            if let e = s.activeError {
+                row("Erro", e).foregroundColor(.red)
+            } else if let e = s.lastError {
+                row("Último erro (resolvido\(s.recoveredAt.map { " às " + PCLinkLog.time($0) } ?? ""))", e).foregroundColor(.secondary)
+            }
             Button(v.bursting ? "Enviando…" : "Enviar rajada de teste (\(PCLinkDiagnostics.burstCount) pacotes)") { model.burst(v.channel) }
                 .disabled(!model.running || v.bursting)
             Button(v.userConfirmed ? "✓ Você confirmou no SteamVR (toque para desfazer)" : "Marcar: confirmei no SteamVR / log do driver") {

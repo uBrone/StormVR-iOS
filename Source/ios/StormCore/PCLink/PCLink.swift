@@ -86,6 +86,10 @@ public final class PCLink {
         public let timeUs: UInt64?
         public let synthetic: Bool
         public let at: Date
+
+        public init(kind: String, size: Int, seq: UInt32, timeUs: UInt64?, synthetic: Bool, at: Date = Date()) {
+            self.kind = kind; self.size = size; self.seq = seq; self.timeUs = timeUs; self.synthetic = synthetic; self.at = at
+        }
     }
 
     /// Datagrama recebido de volta (do driver ou de qualquer remetente na porta).
@@ -110,11 +114,57 @@ public final class PCLink {
         public var bytesSent: UInt64 = 0
         public var received: UInt64 = 0
         public var validCommands: UInt64 = 0
+        /// Erro EM VIGOR: some quando o canal se recupera (envio bem-sucedido ou socket pronto de novo).
+        public var activeError: String?
+        /// Histórico: o último erro visto, mesmo já resolvido (com `lastErrorAt` e `recoveredAt`).
         public var lastError: String?
+        public var lastErrorAt: Date?
+        public var recoveredAt: Date?
+        /// Envios seguidos que falharam (zera no primeiro envio bem-sucedido).
+        public var consecutiveSendErrors: UInt64 = 0
+        /// Interface usada até o PC (Wi-Fi, Acesso Pessoal, dados móveis...), lida do caminho real do socket.
+        public var route: PCLinkDiagnostics.InterfaceKind?
         public var lastSent: SentInfo?
         public var lastReceived: Received?
 
         public init() {}
+
+        public mutating func noteError(_ why: String, at: Date = Date()) {
+            activeError = why
+            lastError = why
+            lastErrorAt = at
+            recoveredAt = nil
+        }
+
+        public mutating func noteSendError(_ why: String, at: Date = Date()) {
+            sendErrors += 1
+            consecutiveSendErrors += 1
+            noteError(why, at: at)
+        }
+
+        public mutating func noteSendSuccess(_ info: SentInfo, bytes: Int, at: Date = Date()) {
+            sent += 1
+            bytesSent += UInt64(bytes)
+            lastSent = info
+            consecutiveSendErrors = 0
+            clearActiveError(at: at)
+        }
+
+        /// Recuperação: o erro deixa de estar em vigor, mas continua no histórico.
+        public mutating func clearActiveError(at: Date = Date()) {
+            guard activeError != nil else { return }
+            activeError = nil
+            recoveredAt = at
+        }
+
+        /// Estado mostrado ao usuário: o socket pode estar "pronto" para o iOS e mesmo assim os envios falharem
+        /// (ex.: Acesso Pessoal desligado → POSIX 49). Nesse caso o estado diz isso.
+        public var stateDescription: String {
+            if state.isReady, consecutiveSendErrors > 0, let e = activeError {
+                return "socket aberto, mas os envios estão falhando (\(consecutiveSendErrors) seguidos): \(e)"
+            }
+            return state.description
+        }
     }
 
     public let config: Config
@@ -185,15 +235,27 @@ public final class PCLink {
             guard let self = self, let conn = conn else { return }
             self.handleState(st, channel: c, conn: conn)
         }
+        conn.pathUpdateHandler = { [weak self, weak conn] path in
+            guard let self = self, let conn = conn, self.connections[c] === conn else { return }
+            self.status[c]?.route = Self.route(of: path)
+        }
         conn.start(queue: queue)
         receive(on: conn, channel: c)
+    }
+
+    /// A interface real até o PC (o caminho do próprio socket, não o "Wi-Fi/dados" genérico do aparelho).
+    static func route(of path: NWPath) -> PCLinkDiagnostics.InterfaceKind? {
+        guard let i = path.availableInterfaces.first else { return nil }
+        return PCLinkDiagnostics.InterfaceKind(type: i.type, name: i.name)
     }
 
     private func handleState(_ st: NWConnection.State, channel c: Channel, conn: NWConnection) {
         guard connections[c] === conn else { return }
         switch st {
         case .setup, .preparing: setState(c, .preparing)
-        case .ready: setState(c, .ready)
+        case .ready:
+            if let p = conn.currentPath { status[c]?.route = Self.route(of: p) }
+            setState(c, .ready)
         case .waiting(let e): setState(c, .waiting(Self.describe(e)))
         case .failed(let e):
             setState(c, .failed(Self.describe(e)))
@@ -223,15 +285,27 @@ public final class PCLink {
                 self.status[c]?.lastReceived = r
                 self.handler?(.received(c, r))
             }
-            if error == nil { self.receive(on: conn, channel: c) }
+            if error == nil {
+                self.receive(on: conn, channel: c)
+            } else {
+                // Um erro de recepção (ex.: ICMP "porta inalcançável" no UDP, rede mudando) não fecha o socket; sem
+                // rearmar, o canal pararia de ouvir o KbtCommand do driver para sempre. Rearma com um pequeno atraso.
+                self.queue.asyncAfter(deadline: .now() + 0.2) { [weak self, weak conn] in
+                    guard let self = self, let conn = conn, self.running, self.connections[c] === conn else { return }
+                    self.receive(on: conn, channel: c)
+                }
+            }
         }
     }
 
     private func setState(_ c: Channel, _ s: SocketState) {
         guard status[c]?.state != s else { return }
         status[c]?.state = s
-        if case .failed(let why) = s { status[c]?.lastError = why }
-        if case .waiting(let why) = s { status[c]?.lastError = why }
+        switch s {
+        case .failed(let why), .waiting(let why): status[c]?.noteError(why)
+        case .ready: status[c]?.clearActiveError()
+        default: break
+        }
         handler?(.state(c, s))
     }
 
@@ -243,6 +317,8 @@ public final class PCLink {
             case .EHOSTUNREACH: return "PC inacessível nesta rede"
             case .ECONNREFUSED: return "porta recusada pelo PC (ICMP)"
             case .EPERM, .EACCES: return "permissão negada (Rede Local desativada para o StormVR?)"
+            case .EADDRNOTAVAIL: return "POSIX 49: sem endereço de rede para chegar ao PC (Wi-Fi ou Acesso Pessoal desligado?)"
+            case .ENETDOWN: return "POSIX 50: rede desativada (a interface até o PC caiu ou ainda não subiu)"
             default: return "POSIX \(code.rawValue): \(e.localizedDescription)"
             }
         case .dns(let code): return "DNS \(code): \(e.localizedDescription) — confira o IP ou a permissão de Rede Local"
@@ -305,13 +381,13 @@ public final class PCLink {
     private func send(_ c: Channel, _ bytes: [UInt8], _ info: SentInfo) {
         guard running, let conn = connections[c] else {
             let why = running ? "socket fechado (reabrindo)" : "link parado"
-            status[c]?.sendErrors += 1; status[c]?.lastError = why
+            status[c]?.noteSendError(why)
             handler?(.sendFailed(c, why))
             return
         }
         guard status[c]?.state == .ready else {
             let why = "socket não pronto: \(status[c]?.state.description ?? "?")"
-            status[c]?.sendErrors += 1; status[c]?.lastError = why
+            status[c]?.noteSendError(why)
             handler?(.sendFailed(c, why))
             return
         }
@@ -319,12 +395,10 @@ public final class PCLink {
             guard let self = self else { return }
             if let error = error {
                 let why = Self.describe(error)
-                self.status[c]?.sendErrors += 1; self.status[c]?.lastError = why
+                self.status[c]?.noteSendError(why)
                 self.handler?(.sendFailed(c, why))
             } else {
-                self.status[c]?.sent += 1
-                self.status[c]?.bytesSent += UInt64(bytes.count)
-                self.status[c]?.lastSent = info
+                self.status[c]?.noteSendSuccess(info, bytes: bytes.count)
                 self.handler?(.sent(c, info))
             }
         })

@@ -27,7 +27,7 @@ public final class MoonlightStore {
     @discardableResult
     public func addHost(_ ip: String) -> Bool {
         let h = ip.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !h.isEmpty, !h.contains(","), !h.contains(" ") else { return false }
+        guard !h.isEmpty, !h.contains(","), !h.contains(" "), Self.splitHostPort(h) != nil else { return false }
         var list = hosts()
         guard !list.contains(h) else { return false }
         list.append(h)
@@ -74,7 +74,33 @@ public final class MoonlightStore {
         return i
     }
 
-    public func client(for ip: String, transport: NvTransport = NWHTTPTransport()) throws -> NvHTTPClient {
-        NvHTTPClient(host: ip, uniqueId: uniqueId(), identity: try identity(), pinnedServerCertDER: cert(ip), transport: transport)
+    /// O endereço cadastrado pode trazer a porta HTTP, como no Moonlight ("192.168.0.10:48989" ou "[fe80::1]:48989").
+    /// Sem porta, 47989. O certificado fixado fica na chave do endereço inteiro: duas instâncias do Apollo no mesmo PC
+    /// (portas diferentes) têm pareamentos separados.
+    public static func splitHostPort(_ address: String) -> (host: String, port: Int)? {
+        let a = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return nil }
+        if a.hasPrefix("[") {
+            guard let close = a.firstIndex(of: "]") else { return nil }
+            let host = String(a[a.index(after: a.startIndex)..<close])
+            let rest = a[a.index(after: close)...]
+            if rest.isEmpty { return (host, NvHTTPClient.defaultHTTPPort) }
+            guard rest.hasPrefix(":"), let p = Int(rest.dropFirst()), (1...65535).contains(p) else { return nil }
+            return (host, p)
+        }
+        let parts = a.split(separator: ":", omittingEmptySubsequences: false)
+        switch parts.count {
+        case 1: return (a, NvHTTPClient.defaultHTTPPort)
+        case 2:
+            guard !parts[0].isEmpty, let p = Int(parts[1]), (1...65535).contains(p) else { return nil }
+            return (String(parts[0]), p)
+        default: return (a, NvHTTPClient.defaultHTTPPort)          // IPv6 sem colchetes: sem porta
+        }
+    }
+
+    public func client(for address: String, transport: NvTransport = NWHTTPTransport()) throws -> NvHTTPClient {
+        guard let hp = Self.splitHostPort(address) else { throw NvHTTPError.unreachable("endereço inválido: \(address)") }
+        return NvHTTPClient(host: hp.host, httpPort: hp.port, uniqueId: uniqueId(), identity: try identity(),
+                            pinnedServerCertDER: cert(address), transport: transport)
     }
 }

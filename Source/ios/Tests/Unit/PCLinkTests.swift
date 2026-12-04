@@ -13,8 +13,10 @@ final class UDPTestReceiver {
     var reply: [UInt8]?
     private(set) var port: UInt16 = 0
 
-    init() throws {
-        listener = try NWListener(using: .udp, on: .any)
+    init(port: UInt16 = 0) throws {
+        let params = NWParameters.udp
+        params.allowLocalEndpointReuse = true
+        listener = try NWListener(using: params, on: port == 0 ? .any : NWEndpoint.Port(rawValue: port)!)
     }
 
     func start() -> Bool {

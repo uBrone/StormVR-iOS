@@ -127,7 +127,10 @@ targets:
         # --- Permissões (mesmas finalidades do AndroidManifest original) ---
         NSCameraUsageDescription: "A câmera traseira é usada para o rastreamento 6DoF (ARKit), para o rastreamento das mãos e para o modo passthrough da sala VR."
         NSMotionUsageDescription: "Os sensores de movimento e o barômetro são usados para rastrear a cabeça (3DoF) e estimar a altura do usuário."
-        NSLocalNetworkUsageDescription: "O StormVR envia a posição da cabeça, das mãos e dos controles para o SteamVR no seu PC e recebe o vídeo do Moonlight/Apollo pela rede local."
+        NSLocalNetworkUsageDescription: "O StormVR procura o seu PC na rede local, envia a posição da cabeça, das mãos e dos controles para o SteamVR e recebe o vídeo do Moonlight/Apollo."
+        # Busca automática de PCs (Apollo/Sunshine anunciam _nvstream._tcp por mDNS, como o GameStream). Só esta chave e a
+        # de Rede Local: o NWBrowser usa o mDNSResponder do sistema e não precisa do entitlement de multicast.
+        NSBonjourServices: ["_nvstream._tcp"]
         NSBluetoothAlwaysUsageDescription: "O Bluetooth conecta os controles StormVR (ESP32) e gamepads."
         # --- Metadados do build (lidos por StormCore.AppInfo) ---
         StormVRGitCommit: $(STORMVR_GIT_COMMIT)

@@ -150,13 +150,15 @@ final class ClientIdentityTests: XCTestCase {
     }
 
     /// Keychain real. Num bundle de testes sem app hospedeiro, o simulador pode negar o Keychain (errSecMissingEntitlement);
-    /// nesse caso o teste é PULADO com o motivo explícito e a verificação fica para o aparelho (PHASE_3_DEVICE_TEST.md).
+    /// nesse caso o teste é PULADO e a mensagem diz só o que aconteceu: este teste NÃO roda no CI. No aparelho, o Keychain
+    /// foi exercitado indiretamente (pareamento que sobrevive a fechar o app), não por este teste (PHASE_3_REVIEW.md, item 6).
     func testKeychainStoreRoundTrip() throws {
         let k = KeychainSecretStore(service: "io.github.stormvr.tests.\(UUID().uuidString)")
         do {
             try k.write("a", [1, 2, 3])
         } catch let e as KeychainError where e.status == errSecMissingEntitlement {
-            throw XCTSkip("Keychain indisponível neste bundle de testes sem app hospedeiro (\(e)). Validado no aparelho.")
+            throw XCTSkip("NÃO EXECUTADO: o Keychain não está disponível neste bundle de testes sem app hospedeiro (\(e)). "
+                          + "Este teste não validou o Keychain; a única evidência é indireta, no aparelho (pareamento persistiu após fechar o app).")
         }
         XCTAssertEqual(try k.read("a"), [1, 2, 3])
         try k.write("a", [4])

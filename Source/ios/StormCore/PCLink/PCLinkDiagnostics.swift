@@ -59,21 +59,8 @@ public enum PCLinkDiagnostics {
 
     /// Uma linha de log para cópia/análise (sem dados sensíveis: só IP do PC, portas e campos do pacote).
     public static func logLine(_ channel: PCLink.Channel, _ event: PCLink.Event, port: UInt16) -> String {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withTime, .withFractionalSeconds, .withColonSeparatorInTime]
-        switch event {
-        case .state(_, let s):
-            return "\(f.string(from: Date())) \(channel) :\(port) estado: \(s)"
-        case .sent(_, let i):
-            let t = i.timeUs.map { " timeUs=\($0)" } ?? ""
-            return "\(f.string(from: i.at)) \(channel) :\(port) ENVIADO \(i.kind) \(i.size)B seq=\(i.seq)\(t)\(i.synthetic ? " [SINTÉTICO]" : "")"
-        case .sendFailed(_, let why):
-            return "\(f.string(from: Date())) \(channel) :\(port) ERRO de envio: \(why)"
-        case .received(_, let r):
-            let hex = r.bytes.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
-            if let c = r.command { return "\(f.string(from: r.at)) \(channel) :\(port) RECEBIDO do driver: KbtCommand \(c.summary) [\(hex)]" }
-            return "\(f.string(from: r.at)) \(channel) :\(port) RECEBIDO \(r.bytes.count)B inválido (\(r.invalidReason ?? "?")) [\(hex)]"
-        }
+        let m = logMessage(channel, event, port: port)
+        return "\(PCLinkLog.time(m.at)) \(m.text)"
     }
 }
 

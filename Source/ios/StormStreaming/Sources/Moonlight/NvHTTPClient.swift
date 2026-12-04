@@ -16,6 +16,22 @@ public final class NvHTTPClient {
     /// Certificado do servidor fixado (DER). Definido pelo pareamento ou carregado do armazenamento.
     public var pinnedServerCertDER: [UInt8]?
 
+    /// O que o último `serverInfo` descobriu sobre o pareamento deste celular com o PC.
+    public enum PinnedTrust: Equatable {
+        /// Sem certificado fixado: o serverinfo foi por HTTP e não diz nada sobre este celular.
+        case notPinned
+        /// HTTPS com o certificado fixado aceito e o celular reconhecido.
+        case verified
+        /// O PC apresentou OUTRO certificado (Apollo reinstalado, configuração apagada ou outro PC no mesmo IP).
+        /// O certificado novo NÃO é aceito; só um pareamento por PIN troca o fixado.
+        case serverCertificateChanged
+        /// O certificado do PC bate, mas o PC respondeu 401: ele não reconhece mais este celular
+        /// (removido no painel do Apollo ou estado do Apollo apagado).
+        case clientNotRecognized
+    }
+
+    public private(set) var lastTrust: PinnedTrust = .notPinned
+
     private let identity: ClientIdentity
     private let transport: NvTransport
 
@@ -93,13 +109,17 @@ public final class NvHTTPClient {
                 try await ensureHttpsPort(likelyOnline: likelyOnline)
                 let resp = try await getString(.https, "serverinfo", connectTimeout: ct, readTimeout: Self.readTimeout)
                 _ = try NvXML(resp).required("appversion")      // lança hostResponse se status_code != 200
+                lastTrust = .verified
                 return resp
             } catch NvHTTPError.certificateMismatch {
+                lastTrust = .serverCertificateChanged
                 return try await getString(.http, "serverinfo", connectTimeout: ct, readTimeout: Self.readTimeout)
             } catch NvHTTPError.hostResponse(let code, _) where code == 401 {
+                lastTrust = .clientNotRecognized
                 return try await getString(.http, "serverinfo", connectTimeout: ct, readTimeout: Self.readTimeout)
             }
         }
+        lastTrust = .notPinned
         return try await getString(.http, "serverinfo", connectTimeout: ct, readTimeout: Self.readTimeout)
     }
 
@@ -136,9 +156,51 @@ public final class NvHTTPClient {
                                    connectTimeout: Self.longConnectTimeout, readTimeout: Self.readTimeout)
     }
 
-    /// `unpair` (HTTP).
+    /// `unpair` (HTTP). O Apollo e o Sunshine atuais NÃO têm esse endpoint (404): lá só o painel do PC revoga um aparelho.
     public func unpair() async throws {
         _ = try await getString(.http, "unpair", connectTimeout: Self.longConnectTimeout, readTimeout: Self.readTimeout)
+    }
+
+    /// Resultado de pedir ao PC para esquecer este celular.
+    public enum UnpairOutcome: Equatable {
+        /// O PC confirmou: depois do `/unpair`, o serverinfo HTTPS já não reconhece o celular.
+        case revoked
+        /// O PC já não reconhecia este celular; não havia o que revogar lá.
+        case notPairedOnServer
+        /// O servidor não tem `/unpair` (HTTP 404: Apollo e Sunshine atuais). Só o painel do PC revoga.
+        case unsupportedByServer
+        /// O `/unpair` respondeu, mas o PC continua reconhecendo o celular.
+        case stillPaired
+        /// O certificado do PC mudou: não há canal confiável para revogar nada.
+        case serverCertificateChanged
+        /// Sem certificado fixado neste celular: não dá para saber se o PC lembra dele.
+        case noLocalPairing
+        /// Falha de rede ou resposta inesperada. Nada mudou.
+        case failed(String)
+    }
+
+    /// Revogação remota como `PcView.doUnpair` do Moonlight oficial: confere o estado, pede `/unpair` e confere de
+    /// novo. Não apaga nada neste celular (isso é decisão de quem chama, conforme o resultado).
+    public func revokeThisClient() async -> UnpairOutcome {
+        guard pinnedServerCertDER != nil else { return .noLocalPairing }
+        do {
+            let before = try await serverInfo()
+            switch lastTrust {
+            case .serverCertificateChanged: return .serverCertificateChanged
+            case .clientNotRecognized: return .notPairedOnServer
+            default: break
+            }
+            guard before.pairStatus else { return .notPairedOnServer }
+            do {
+                try await unpair()
+            } catch NvHTTPError.notFound(_) {
+                return .unsupportedByServer
+            }
+            let after = try await serverInfo()
+            return after.pairStatus ? .stillPaired : .revoked
+        } catch {
+            return .failed((error as? NvHTTPError)?.description ?? "\(error)")
+        }
     }
 
     // MARK: launch / resume / cancel (preparados; o streaming em si é da Fase 6)
