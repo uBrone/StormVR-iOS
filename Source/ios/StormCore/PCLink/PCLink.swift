@@ -113,6 +113,8 @@ public final class PCLink {
         public var lastError: String?
         public var lastSent: SentInfo?
         public var lastReceived: Received?
+
+        public init() {}
     }
 
     public let config: Config
