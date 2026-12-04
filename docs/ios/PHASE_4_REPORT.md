@@ -64,7 +64,7 @@ build inalterados). Nenhum arquivo original, Android, driver, firmware ou protoc
   1 pulado** (o teste do Keychain, P3-5). Os 94 testes anteriores continuam passando (3 deles foram ajustados ao novo
   estado do catálogo e das configurações); 47 testes novos da Fase 4.
 - Novos (`HeadTrackingTests.swift`): HeadMathTests 13, PoseValidationTests 3, HeadTrackingEngineTests 6,
-  PositionTrackerTests 13, CameraArchitectureTests 4, TrackingMetricsTests 4, StereoRendererMathTests 4,
+  PositionTrackerTests 12, CameraArchitectureTests 4, TrackingMetricsTests 4, StereoRendererMathTests 4,
   HeadTrackingTransportTests 1. Esperados montados com um quaternion do próprio teste e raciocínio físico (não com as
   funções testadas).
 - Local: `check_project.py` OK; `originals_manifest.py verify` → **433/433 idênticos**; testes dos scripts 11/11 OK.
