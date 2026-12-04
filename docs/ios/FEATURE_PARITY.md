@@ -1,6 +1,6 @@
 # StormVR — Matriz de equivalência funcional Android → iOS
 
-> Fase 1 (2026-12-03), revisada na Fase 2 (2026-12-03) e na Fase 3 (2026-12-04: protocolo, PCLink, HTTP/pareamento — ver `PHASE_3_REPORT.md`; nenhum item está `DEVICE_VERIFIED`). Na Fase 2 só foram implementados itens de casca (tela inicial parcial, apoio, preferências básicas, diagnóstico e licenças), sem nenhuma validação de compilação ainda; o resto continua `NOT_STARTED`. As funcionalidades sem caminho técnico legítimo no iOS aparecem como `BLOCKED`, com justificativa e alternativa em `LIMITATIONS.md`.
+> Fase 1 (2026-12-03), revisada na Fase 2 (2026-12-03) e na Fase 3 (2026-12-04: protocolo, PCLink, HTTP/pareamento — ver `PHASE_3_REPORT.md`, `PHASE_3_REVIEW.md` e `PHASE_3_REVIEW_DEVICE_RESULTS.md`; Fase 3 **concluída com ressalvas**, referência 3440e0b / build 8 / CI 47335455197 / tag `v0.2.0-ios-phase3`). Na Fase 2 só foram implementados itens de casca (tela inicial parcial, apoio, preferências básicas, diagnóstico e licenças), sem nenhuma validação de compilação ainda; o resto continua `NOT_STARTED`. As funcionalidades sem caminho técnico legítimo no iOS aparecem como `BLOCKED`, com justificativa e alternativa em `LIMITATIONS.md`.
 > Estados: `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `BUILD_VERIFIED` · `DEVICE_VERIFIED` · `BLOCKED`.
 > Viabilidade: **Alta** (equivalente direto), **Média** (equivalente com trabalho ou risco relevante), **Baixa** (só parcial), **Nenhuma**.
 > Caminhos curtos: `vr/` = `Source/android/app/src/main/java/com/stormvr/app/vrroom/`, `app/` = `.../com/stormvr/app/`, `mlc/` = `Source/android/moonlightcore/src/main/`.
@@ -18,6 +18,19 @@
 | StormSaber (F-SAB) | 4 | 3 | 1 | 0 | 0 |
 | Config / diag. (F-SET, F-DIAG) | 3 | 3 | 0 | 0 | 0 |
 | Android-only (F-AND) | 3 | 0 | 0 | 1 | 2 |
+
+## Pendências explícitas do encerramento da Fase 3
+
+Referência estável: commit **3440e0b**, build 8, CI **47335455197**, tag `v0.2.0-ios-phase3`, IPA `artifacts/phase3-final/StormVR-3440e0b-unsigned.ipa` (SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`). **Nenhuma pendência abaixo está resolvida ou validada fisicamente.**
+
+| # | Pendência | Estado (não resolvida, não validada fisicamente) | Referência |
+|---|---|---|---|
+| P3-1 | **R5a:** descoberta Bonjour (`_nvstream._tcp`) pelo Wi-Fi doméstico | PENDING. Validada só pelo Acesso Pessoal USB (R5b). Se falhar, vira limitação; o cadastro por IP continua | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-2 | **R5c:** recuperação automática da busca após `DefunctConnection` (-65569) | BUILD_VERIFIED (CI 47335455197). O erro foi visto no aparelho em c6fd26c, mas não se repetiu no reteste com 3440e0b: **recuperação não observada fisicamente** | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-3 | **Driver v0.4** com o agente instalado e autorização obrigatória (`ctl_require_auth`) | PENDING. Só a configuração padrão foi testada (R8: aceitou sem autorização). O app não contorna nem imita o agente | `LIMITATIONS.md` L-19 |
+| P3-4 | **Sunshine:** validação física | PENDING, prevista para a **Fase 9**. Compatível só pela leitura do código | Fase 9 |
+| P3-5 | **Keychain:** o teste automatizado continua pulado no CI (bundle de testes sem app hospedeiro) | Limitação do ambiente de testes automatizados. No aparelho só há evidência indireta: o pareamento persistiu após atualizar o IPA e fechar o app | `LIMITATIONS.md` L-22 |
+| P3-6 | **TCP na rede Wi-Fi de visitantes:** o UDP chegava ao PC, mas nenhum TCP chegava ao Apollo | Provável restrição externa (isolamento de clientes), **não comprovada** | `LIMITATIONS.md` L-23 |
 
 ## Classificação dos itens (revisão da Fase 2)
 

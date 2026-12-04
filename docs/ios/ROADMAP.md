@@ -66,7 +66,22 @@ Ajuste em relação à ordem sugerida no pedido: a **Fase 3** fica só com proto
 - `IP:porta`;
 - busca mDNS `_nvstream._tcp`.
 
-Código BUILD_VERIFIED (CI 47323308764; correções do roteiro físico em 3440e0b, CI 47335455197). Roteiro físico executado em 2026-12-04 (`PHASE_3_REVIEW_DEVICE_RESULTS.md`): R1–R4, R5b, R6, R7 e R8 DEVICE_VERIFIED; R5a (busca no Wi-Fi de casa) PENDING. Driver v0.4 testado na configuração padrão e restaurado. Sunshine: compatível pelo código, sem teste físico. **A Fase 4 não foi iniciada.**
+Código BUILD_VERIFIED (CI 47323308764; correções do roteiro físico em 3440e0b, CI 47335455197). Roteiro físico executado em 2026-12-04 (`PHASE_3_REVIEW_DEVICE_RESULTS.md`): R1–R4, R5b, R6, R7 e R8 DEVICE_VERIFIED; R5a (busca no Wi-Fi de casa) PENDING. Driver v0.4 testado na configuração padrão e restaurado. Sunshine: compatível pelo código, sem teste físico.
+
+**Encerramento (2026-12-04): Fase 3 CONCLUÍDA COM RESSALVAS** (aprovação do usuário). Referência estável validada fisicamente: commit **3440e0b**, build 8, CI **47335455197**, tag `v0.2.0-ios-phase3`, IPA `artifacts/phase3-final/StormVR-3440e0b-unsigned.ipa` (SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`). Todas as melhorias da revisão (diagnóstico do PCLink, despareamento dividido, `IP:porta`, busca Bonjour, tela de diagnóstico SteamVR) ficam preservadas.
+
+Pendências explícitas da Fase 3. **Nenhuma está resolvida ou validada fisicamente:**
+
+| # | Pendência | Estado (não resolvida, não validada fisicamente) | Referência |
+|---|---|---|---|
+| P3-1 | **R5a:** descoberta Bonjour (`_nvstream._tcp`) pelo Wi-Fi doméstico | PENDING. Validada só pelo Acesso Pessoal USB (R5b). Se falhar, vira limitação; o cadastro por IP continua | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-2 | **R5c:** recuperação automática da busca após `DefunctConnection` (-65569) | BUILD_VERIFIED (CI 47335455197). O erro foi visto no aparelho em c6fd26c, mas não se repetiu no reteste com 3440e0b: **recuperação não observada fisicamente** | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-3 | **Driver v0.4** com o agente instalado e autorização obrigatória (`ctl_require_auth`) | PENDING. Só a configuração padrão foi testada (R8: aceitou sem autorização). O app não contorna nem imita o agente | `LIMITATIONS.md` L-19 |
+| P3-4 | **Sunshine:** validação física | PENDING, prevista para a **Fase 9**. Compatível só pela leitura do código | Fase 9 |
+| P3-5 | **Keychain:** o teste automatizado continua pulado no CI (bundle de testes sem app hospedeiro) | Limitação do ambiente de testes automatizados. No aparelho só há evidência indireta: o pareamento persistiu após atualizar o IPA e fechar o app | `LIMITATIONS.md` L-22 |
+| P3-6 | **TCP na rede Wi-Fi de visitantes:** o UDP chegava ao PC, mas nenhum TCP chegava ao Apollo | Provável restrição externa (isolamento de clientes), **não comprovada** | `LIMITATIONS.md` L-23 |
+
+**A Fase 4 não foi iniciada** e aguarda autorização e instruções específicas do usuário.
 
 ## Fase 4 — Rastreamento da cabeça
 **Entregas**
@@ -127,7 +142,7 @@ Código BUILD_VERIFIED (CI 47323308764; correções do roteiro físico em 3440e0
 
 ## Fase 9 — Integração completa
 **Entregas:** todos os fluxos juntos (sala + mãos + Moonlight + Modo PC + controles); `EXTRA_TRACK_ONLY` (SteamVR jogável via Apollo); persistência completa; diagnóstico.
-**Evidências:** sessão de 30 min jogando um título SteamVR via Apollo com cabeça 6DoF e mãos.
+**Evidências:** sessão de 30 min jogando um título SteamVR via Apollo com cabeça 6DoF e mãos. Inclui a validação física com **Sunshine** (pendência P3-4 da Fase 3).
 **Estimativa:** 4–8 dias.
 
 ## Fase 10 — Testes, otimização e validação física

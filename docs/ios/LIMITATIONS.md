@@ -28,6 +28,8 @@
 | L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4 na configuração padrão: Total, sem autorização (R8, DEVICE_VERIFIED); com o agente instalado: não testado |
 | L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Contornada: busca mDNS do Apollo (`_nvstream._tcp`) + IP manual; broadcast da v0.4 não portado |
 | L-21 | Apollo 0.4.6 e Sunshine não implementam `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | EXTERNAL_LIMITATION: o app não apaga nada no 404 e guia ao painel (Pareamento por PIN > Gerenciamento de Dispositivos); "Apagar só neste celular" é ação separada |
+| L-22 | Teste automatizado do Keychain não roda no CI | Identidade de pareamento (F-ML-02) | Limitação do ambiente de testes; evidência só indireta no aparelho |
+| L-23 | TCP bloqueado entre clientes na rede Wi-Fi de visitantes [I] | Moonlight/Apollo nessa rede (F-ML-*) | Provável restrição externa, não comprovada; o cabo USB e outras redes funcionam |
 
 ---
 
@@ -158,7 +160,7 @@
   - Usa `NSBonjourServices` e a permissão de Rede Local, sem o entitlement de multicast.
   - O IP manual continua, inclusive `IP:porta`.
   - O broadcast/agente da v0.4 **não** foi portado.
-- **Equivalência:** Contornada. Encontra o PC pelo Apollo, não pelo agente da v0.4. BUILD_VERIFIED; validação física PENDING (`PHASE_3_REVIEW.md` R5).
+- **Equivalência:** Contornada. Encontra o PC pelo Apollo, não pelo agente da v0.4. DEVICE_VERIFIED pelo Acesso Pessoal USB com Apple ID gratuito (R5b). **PENDING:** Wi-Fi doméstico (R5a, P3-1) e recuperação automática após -65569 observada no aparelho (R5c, P3-2; só BUILD_VERIFIED).
 
 ### L-21 — Apollo não aceita desparear pelo celular
 - **Evidência (2026-12-04):** Apollo 0.4.6 responde **404** a `GET http://<PC>:47989/unpair` (testado no PC do usuário), enquanto `serverinfo` responde 200. O app Android original faz a mesma chamada (`NvHTTP.unpair`, `NvHTTP.java:809-811`), então o comportamento é o mesmo nos dois.
@@ -169,7 +171,32 @@
   - No 404, **não apaga nada** e mostra o caminho no painel: Pareamento por PIN > Gerenciamento de Dispositivos.
   - "Apagar pareamento só neste celular" é uma ação separada, com confirmação.
   - Não se usam credenciais do painel.
-- **Equivalência:** EXTERNAL_LIMITATION. Tratamento BUILD_VERIFIED; físico PENDING (`PHASE_3_REVIEW.md` R4).
+- **Equivalência:** EXTERNAL_LIMITATION. Tratamento DEVICE_VERIFIED (R4, `PHASE_3_REVIEW_DEVICE_RESULTS.md`).
+
+### L-22 — Teste do Keychain fora do CI
+- **Causa:** o bundle de testes roda sem app hospedeiro no simulador do CI, e o acesso ao Keychain falha nesse ambiente. O teste é pulado, com a mensagem "NÃO EXECUTADO".
+- **Evidência no aparelho:** só indireta. O pareamento persistiu depois de atualizar o IPA e de fechar o app.
+- **Estado:** limitação do ambiente de testes automatizados. **Não** está validada por teste dedicado (P3-5).
+
+### L-23 — TCP na rede Wi-Fi de visitantes [I]
+- **Observação (2026-12-04):** na rede de visitantes, o UDP do iPhone chegava ao driver, mas o Moonlight para o Apollo dava "Tempo esgotado: sem conexão em 3s". Um monitor de conexões no PC não viu nenhum TCP do iPhone. No PC, o Apollo escutava em 0.0.0.0 e o firewall liberava a entrada.
+- **Inferência:** a rede isola clientes para TCP. **Não comprovada**, porque não há acesso ao roteador (P3-6).
+- **Alternativa:** Acesso Pessoal por cabo USB (DEVICE_VERIFIED) ou outra rede Wi-Fi.
+
+---
+
+## Pendências explícitas do encerramento da Fase 3
+
+Referência estável: commit **3440e0b**, build 8, CI **47335455197**, tag `v0.2.0-ios-phase3`, IPA `artifacts/phase3-final/StormVR-3440e0b-unsigned.ipa` (SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`). **Nenhuma pendência abaixo está resolvida ou validada fisicamente.**
+
+| # | Pendência | Estado (não resolvida, não validada fisicamente) | Referência |
+|---|---|---|---|
+| P3-1 | **R5a:** descoberta Bonjour (`_nvstream._tcp`) pelo Wi-Fi doméstico | PENDING. Validada só pelo Acesso Pessoal USB (R5b). Se falhar, vira limitação; o cadastro por IP continua | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-2 | **R5c:** recuperação automática da busca após `DefunctConnection` (-65569) | BUILD_VERIFIED (CI 47335455197). O erro foi visto no aparelho em c6fd26c, mas não se repetiu no reteste com 3440e0b: **recuperação não observada fisicamente** | `PHASE_3_REVIEW_DEVICE_RESULTS.md` R5 |
+| P3-3 | **Driver v0.4** com o agente instalado e autorização obrigatória (`ctl_require_auth`) | PENDING. Só a configuração padrão foi testada (R8: aceitou sem autorização). O app não contorna nem imita o agente | L-19 |
+| P3-4 | **Sunshine:** validação física | PENDING, prevista para a **Fase 9**. Compatível só pela leitura do código | Fase 9 |
+| P3-5 | **Keychain:** o teste automatizado continua pulado no CI (bundle de testes sem app hospedeiro) | Limitação do ambiente de testes automatizados. No aparelho só há evidência indireta: o pareamento persistiu após atualizar o IPA e fechar o app | L-22 |
+| P3-6 | **TCP na rede Wi-Fi de visitantes:** o UDP chegava ao PC, mas nenhum TCP chegava ao Apollo | Provável restrição externa (isolamento de clientes), **não comprovada** | L-23 |
 
 ---
 
