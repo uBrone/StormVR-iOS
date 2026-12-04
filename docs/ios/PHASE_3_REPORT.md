@@ -58,11 +58,17 @@ Executado pelo usuário: iPhone SE 2020 (`iPhone12,8`, iOS 18.6.2), app `f30a0c5
 | A2 Mãos | 180 enviados (16.560 B), 0 erros | `Maos rastreadas: recebendo de <iPhone>` e depois `SEM PACOTES` | **DEVICE_VERIFIED** |
 | A3 Controle direito | 180 enviados, **KbtCommand SET_MODE canal=AUTO** recebido em 20 ms (`4B 42 54 31 02 00 00 00`) | `Controle <iPhone> (celular) ocupa a mao DIREITA`, `Controle direito conectado`, `Canal do ESP32 (direito): Auto` | **DEVICE_VERIFIED** |
 | A4 Controle esquerdo | 180 enviados, KbtCommand SET_MODE recebido **no socket da 5558** | `… ocupa a mao ESQUERDA`, `Controle esquerdo conectado` | **DEVICE_VERIFIED** |
-| A5–A8 | não executados | — | pendente |
+| A5 Nova sessão | cada "Abrir conexão" gerou sessão nova (`7A45129D`, `412FC99D`, `072EE86B`…) e a contagem recomeçou | o driver aceitou a sessão nova pelo cabo (linhas `recebendo de` após reabrir) | **DEVICE_VERIFIED** |
+| A6 Queda de rede | Acesso Pessoal desligado: **180 erros** `POSIX 49 (Can't assign requested address)`, contados como erros e não como enviados; ao religar, os envios voltaram sozinhos, sem reabrir | a rajada pós-retorno saiu ~4 s **antes** de o Windows terminar de reconectar o cabo (eventos NetworkProfile 07:14:32–33) e não chegou; recepção após a volta **não confirmada** | parcial |
+| A7 Segundo plano | "— fim: app em segundo plano" (2×), os 4 canais "encerrado", rajada em curso interrompida (155/180) | — | **DEVICE_VERIFIED** |
+| A8 IP errado | rodadas feitas sem querer para um IP inexistente: só "pacote enviado", nunca "confirmado pelo driver" | nada no log | **DEVICE_VERIFIED** |
+
+**Caminho alternativo validado:** o PC ligado ao **Acesso Pessoal do iPhone pelo cabo USB** (PC `172.20.10.2`, iPhone `172.20.10.1`, sem dados móveis) — A1–A4 repetidos e confirmados no `vrserver.txt` e por `KbtCommand`. Numa rede Wi-Fi de visitantes o teste não foi feito (isolamento de clientes provável; não marcar rede pública como privada).
 
 Observações:
 - O driver identificou o iPhone como **celular** (não ESP32), como esperado pelos campos `rssi = 0`/`gyro = 0`.
 - Na abertura, os 4 sockets ficaram ~3,4 s em "aguardando rede: POSIX 50 (Network is down)" e depois em "socket preparado" — compatível com o pedido de permissão de Rede Local do iOS em andamento **[I]**. A tela continuou mostrando esse "último erro" depois da recuperação: melhoria de texto anotada para o próximo lote (sem build só para isso).
+- **Melhorias anotadas para o próximo lote (sem build só para isso):** (1) o indicador de rede diz "só dados móveis (o PC precisa estar na mesma rede Wi-Fi)" mesmo com o PC no Acesso Pessoal pelo cabo, que funciona — texto errado; (2) erros repetidos devem ser agrupados no registro (180 linhas iguais no A6); (3) limpar o "último erro" depois da recuperação; (4) mostrar a falha no estado do canal durante a queda (ficou "socket preparado"); (5) o relatório copiado só traz os contadores da última sessão; (6) a mensagem do teste de Keychain pulado diz "Validado no aparelho" antes de isso ocorrer.
 - Com um monitor só, o driver usa o monitor principal como tela do "headset" (comportamento documentado no `LEIA-ME.txt` do driver); o teste foi feito lendo o log depois.
 
 ## 7. Limitações conhecidas desta fase
