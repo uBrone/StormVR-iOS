@@ -95,6 +95,10 @@ formato de vídeo mais leve com 60 qps. Porte do pipeline da Sala VR (`PositionT
 | Volta com salto > 25 cm | salto absorvido (a pose continua de onde estava), contado em "relocalizações absorvidas" |
 | Falha do ARKit / sem permissão da câmera | mensagem e fallback; nunca posição inventada |
 
+No SteamVR, o fallback faz a cabeça ir para a origem (o driver ignora a posição em pacotes sem `POS`) e voltar quando a
+posição retorna: um pulo visível, igual ao Android. Confirmado no aparelho (S5); o usuário decidiu manter assim
+(`PHASE_4_DEVICE_RESULTS.md`, L-25).
+
 ## 6. Diferenças em relação ao Android (todas documentadas)
 1. Suavização da posição por constante de tempo (`1 − 0,5^(dt·60)`), equivalente aos 50% por quadro de 60 Hz do Android,
    porque aqui a posição é amostrada a 100 Hz junto com a rotação.

@@ -195,7 +195,8 @@
 ### L-25 — Protocolo sem "pose inválida" (Fase 4)
 - **Causa:** `KbtHeadPacket` (protocol.h, original, não alterado) não tem campo de validade; o driver mantém a última pose por `head_hold` (5 s).
 - **Impacto:** quando o ARKit perde o rastreamento, o app não pode marcar a posição como inválida; ele envia flags 0 (só rotação), exatamente como o Android. Ao parar o envio, o SteamVR ainda mostra a última pose por até 5 s.
-- **Alternativa:** nenhuma sem alterar o protocolo (fora do escopo; exigiria autorização).
+- **Confirmado no aparelho (Fase 4, S5):** ao tapar e destapar a câmera, a cabeça pula para a origem e volta no SteamVR (o driver usa `usePos = false` sem `POS`). O Android tem o mesmo comportamento.
+- **Alternativa:** nenhuma sem alterar o protocolo ou o driver (fora do escopo; exigiria autorização). Segurar a última posição como 6DoF violaria "não apresentar dado antigo como 6DoF". **Decisão do usuário (2026-12-04): manter como está (opção 1).**
 
 ---
 
