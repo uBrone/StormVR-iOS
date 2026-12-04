@@ -32,9 +32,9 @@ Build: CI 47323308764, commit c6fd26c. Resultado: 92 testes no simulador, 0 falh
 
 Teste: `testDeviceRemovedInPanelIsDistinguishedFromCertificateChange`.
 
-## Acréscimos que não existem no código publicado (decisão de escopo pendente)
+## Acréscimos que não existem no código publicado (APROVADOS em 2026-12-04)
 
-Para avaliar se respeitam o escopo do projeto. Qualquer um pode ser desligado ou revertido.
+Os quatro foram aprovados. A tela de diagnóstico SteamVR permanece na versão final.
 
 1. **Busca automática de PCs por Bonjour (`_nvstream._tcp`).**
    - O código publicado só tem cadastro por IP, que continua.

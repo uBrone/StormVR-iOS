@@ -355,6 +355,10 @@ Ajuste feito: o rótulo agora diz "Apollo" quando detecta as extensões do Apoll
 
 ## 15. Roteiro físico (o que você precisa executar)
 
+> **Versão completa e atualizada: `PHASE_3_REVIEW_DEVICE_TEST.md`.** Ela traz os passos de Windows e iPhone, o R5 em Wi-Fi **e** USB, o R8 com backup e restauração verificados por hash, e as notas de verificação do rearme UDP e da assinatura gratuita. O resumo abaixo foi mantido como histórico; em caso de diferença, vale o documento novo.
+
+**Escopo aprovado (2026-12-04):** busca Bonjour, `IP:porta`, despareamento dividido e tela de diagnóstico SteamVR, que permanece na versão final. Sunshine continua PENDING, sem validação física.
+
 Instale o IPA novo pelo Sideloadly, como antes. Em cada item, cole o relatório copiado ou descreva o que viu.
 
 **R1 — Rede pelo cabo (item 1):**
