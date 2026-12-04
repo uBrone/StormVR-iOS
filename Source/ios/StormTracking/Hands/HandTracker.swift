@@ -1,6 +1,8 @@
+import CoreGraphics
 import CoreVideo
 import Foundation
 import MediaPipeTasksVision
+import VideoToolbox
 
 /// Rastreamento REAL das mãos com o MediaPipe HandLandmarker (port de HandTracker.kt).
 ///
@@ -57,8 +59,10 @@ public final class HandTracker: CameraFrameConsumer {
         public var imageSize = "—"
         public var swapVotes = 3
         /// Pontos 2D (0..1, imagem em pé) das mãos aceitas no último quadro, para a tela.
-        public var overlay: [(slot: Int, points: [SIMD2<Float>])] = []
+        public var overlay: [HandOverlay] = []
         public var overlayAspect: Double = 16.0 / 9.0
+        /// A imagem que o MediaPipe recebeu (em pé, já reduzida), atualizada ~3 vezes por segundo, para a tela.
+        public var preview: CGImage?
     }
 
     public let config: Config
@@ -108,7 +112,7 @@ public final class HandTracker: CameraFrameConsumer {
     public func stop() {
         cond.lock(); running = false; cond.broadcast(); cond.unlock()
         thread = nil
-        lock.lock(); ready = false; latestFrame = nil; diag.overlay = []; lock.unlock()
+        lock.lock(); ready = false; latestFrame = nil; diag.overlay = []; diag.preview = nil; lock.unlock()
     }
 
     // MARK: CameraFrameConsumer (fila da câmera)
@@ -193,7 +197,7 @@ public final class HandTracker: CameraFrameConsumer {
         lock.lock(); diag.delegate = usingGpu ? "GPU" : "CPU"; diag.stage = "pronto"; ready = true; lock.unlock()
         onEvent?("mãos: modelo pronto (\(usingGpu ? "GPU" : "CPU"), até \(hands) mão\(hands > 1 ? "s" : ""))")
 
-        var lastProc = 0.0, lastTsMs = 0, consecutiveErrors = 0
+        var lastProc = 0.0, lastTsMs = 0, consecutiveErrors = 0, lastPreview = 0.0
         var benchSum = 0.0, benchN = 0, benchPhase = 0, avg0 = 0.0, emaMs = 0.0
         var switchTo: Bool? = nil        // true = GPU, false = CPU
         while true {
@@ -237,6 +241,12 @@ public final class HandTracker: CameraFrameConsumer {
                 let ghost = Float(j.width) / Float(Self.fullWidth)
                 let g = HandFrameGeometry(width: j.width, height: j.height, camera: cam, ghostScale: ghost)
                 let now = ProcessInfo.processInfo.systemUptime
+                if ProcessInfo.processInfo.systemUptime - lastPreview > 0.33 {
+                    lastPreview = ProcessInfo.processInfo.systemUptime
+                    var img: CGImage?
+                    VTCreateCGImageFromCVPixelBuffer(pb, options: nil, imageOut: &img)
+                    lock.lock(); diag.preview = img; lock.unlock()
+                }
                 let frame = stateProcessor.process(found, geometry: g, pose: j.pose, handScale: config.clampedScale,
                                                    wantHands: hands, now: now, t0: t0, submitted: j.submitted)
                 let ms = (now - start) * 1000
@@ -255,6 +265,7 @@ public final class HandTracker: CameraFrameConsumer {
                 fpsCount += 1
                 if now - fpsWindow >= 1 { diag.procFps = fpsCount; fpsCount = 0; fpsWindow = now }
                 lock.unlock()
+                for e in frame.events { onEvent?("mãos: \(e)") }
                 benchSum += ms; benchN += 1
                 if benchN >= 40 {
                     let avg = benchSum / Double(benchN)

@@ -189,8 +189,20 @@ public struct HandsFrame {
     public var latency: Double
     /// Instante da publicação (s, `systemUptime`). Android `arrivalNs`.
     public var arrival: Double
-    /// Pontos 2D (imagem em pé, 0..1) de cada mão aceita, com a mão (0/1), só para o diagnóstico.
-    public var overlay: [(slot: Int, points: [SIMD2<Float>])]
+    /// Mãos aceitas neste quadro (pontos 2D e números), só para o diagnóstico.
+    public var overlay: [HandOverlay]
+    /// Mudanças deste quadro (mão apareceu/perdida, pinça, rótulo), para o registro.
+    public var events: [String] = []
+}
+
+/// Diagnóstico de uma mão aceita num quadro.
+public struct HandOverlay: Equatable {
+    public var slot: Int                    // 0 = esquerda, 1 = direita (já corrigido)
+    public var points: [SIMD2<Float>]       // imagem em pé, 0..1
+    public var label: String                // rótulo cru do MediaPipe ("Left"/"Right")
+    public var score: Float                 // confiança do rótulo
+    public var depth: Float                 // distância estimada pela escala (m)
+    public var ratio: Float                 // razão da pinça deste quadro (antes do filtro)
 }
 
 /// Constantes do original (HandTracker.kt companion e process).
@@ -386,13 +398,17 @@ public struct HandProcessor {
         }
 
         var seen = [false, false]
-        var overlay: [(slot: Int, points: [SIMD2<Float>])] = []
+        var overlay: [HandOverlay] = []
+        var events: [String] = []
+        let wasValid = (0..<2).map { active[$0] && conf[$0] >= 2 }
+        let wasPinch = (0..<2).map { wasValid[$0] && pinchState[$0] }        // pinça "publicada" (mão válida)
+        let swapBefore = swapVotes >= 0
         for i in dets.indices {
             let h = slot[i]
             if h < 0 { continue }
             seen[h] = true
             var d = dets[i]
-            overlay.append((h, d.image))
+            overlay.append(HandOverlay(slot: h, points: d.image, label: d.label, score: d.score, depth: d.depth, ratio: d.ratio))
             if !active[h] {
                 filters[h].reset(); pinchState[h] = false; vel[h] = [0, 0, 0]
                 ratioOut[h] = 1; closingS[h] = false; rvF[h] = 0
@@ -448,10 +464,20 @@ public struct HandProcessor {
         }
 
         let valid = (0..<2).map { active[$0] && conf[$0] >= 2 }
+        let names = ["esquerda", "direita"]
+        for h in 0..<2 {
+            if valid[h] != wasValid[h] { events.append("mão \(names[h]) \(valid[h] ? "apareceu" : "perdida")") }
+            if valid[h] && pinchState[h] != wasPinch[h] {           // só a pinça publicada (como `pinch` do HandsFrame)
+                events.append("mão \(names[h]): pinça \(pinchState[h] ? "LIGOU" : "soltou") (razão " + String(format: "%.2f", ratioOut[h]) + ")")
+            }
+        }
+        if (swapVotes >= 0) != swapBefore {
+            events.append("rótulo do MediaPipe agora considerado \(swapVotes >= 0 ? "invertido" : "direto") (votos \(swapVotes))")
+        }
         return HandsFrame(valid: valid, pts: prevPts, vel: vel,
                           pinch: (0..<2).map { valid[$0] && pinchState[$0] }, ratio: ratioOut,
                           closing: (0..<2).map { valid[$0] && closingS[$0] },
-                          latency: min(max(now - submitted, 0), 0.4), arrival: now, overlay: overlay)
+                          latency: min(max(now - submitted, 0), 0.4), arrival: now, overlay: overlay, events: events)
     }
 }
 

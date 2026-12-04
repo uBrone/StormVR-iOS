@@ -180,8 +180,11 @@ final class HandProcessorTests: XCTestCase {
         let f = run(&p, [pinch], at: 1.033)
         XCTAssertEqual(f.pinch[0], true)
         XCTAssertEqual(f.ratio[0], 0.09, accuracy: 1e-4)                    // 0,7·0 + 0,3·(0,7·0 + 0,3·1)
+        XCTAssertEqual(f.events, ["mão esquerda apareceu", "mão esquerda: pinça LIGOU (razão 0.09)"])
+        XCTAssertEqual(f.overlay.first?.depth ?? 0, 0.4, accuracy: 1e-4)
         let g = run(&p, [open], at: 1.066)                                 // abriu rápido: solta no 1º quadro
         XCTAssertEqual(g.pinch[0], false)
+        XCTAssertEqual(g.events, ["mão esquerda: pinça soltou (razão 0.69)"])
         XCTAssertEqual(g.valid[0], true)
     }
 

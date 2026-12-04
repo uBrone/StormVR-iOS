@@ -218,6 +218,9 @@ final class HeadTrackingModel: ObservableObject {
         out.append(String(format: "mãos: %ld/%ld qps (processadas/câmera) · %.0f ms por quadro (média %.0f) · atraso da câmera %.0f ms", d.procFps, d.camFps, d.lastMs, d.avgMs, d.cameraLatencyMs))
         out.append("mãos: entregues \(d.submitted) · processadas \(d.processed) · substituídas (só o mais recente) \(d.dropped) · erros \(d.errors) · detectadas no último \(d.lastHands) · votos do rótulo \(d.swapVotes)")
         out.append("mão esquerda: \(Self.handState(s.handsOutput, 0)) · mão direita: \(Self.handState(s.handsOutput, 1))")
+        for o in d.overlay {
+            out.append("  detalhe \(o.slot == 0 ? "esquerda" : "direita"): rótulo \(o.label.isEmpty ? "—" : o.label) " + String(format: "%.0f%% · %.0f cm · pinça %.2f", o.score * 100, o.depth * 100, o.ratio))
+        }
         if let l = s.handLink {
             out.append("socket das mãos (5557): " + "\(l.stateDescription) enviados=\(l.sent) erros=\(l.sendErrors)" + String(format: " · %.0f pacotes/s", s.handSendHz))
         }
@@ -317,11 +320,16 @@ struct HeadTrackingView: View {
                 }
             }
             if let s = model.snap, s.hands != nil {
-                Section(header: Text("Mãos"), footer: Text("Pontos detectados na imagem da câmera (vista em pé). Esquerda em azul, direita em laranja. A posição 3D é estimada pelo tamanho da mão, como no Android.")) {
+                Section(header: Text("Mãos"), footer: Text("Imagem que o MediaPipe recebe (em pé) com os pontos detectados: esquerda em azul, direita em laranja. Rótulo = o que o MediaPipe disse (ele vem trocado com a câmera traseira e o app corrige); distância estimada pelo tamanho da mão; pinça: liga abaixo de 0,40 e solta acima de ~0,46–0,58. Mudanças vão para o registro.")) {
                     HandOverlayView(session: model.session)
                         .frame(height: 200)
                     row("Esquerda / direita", "\(HeadTrackingModel.handState(s.handsOutput, 0)) / \(HeadTrackingModel.handState(s.handsOutput, 1))")
                     if let d = s.hands {
+                        ForEach(d.overlay.indices, id: \.self) { i in
+                            let o = d.overlay[i]
+                            row(o.slot == 0 ? "Esquerda (detalhe)" : "Direita (detalhe)",
+                                "rótulo \(o.label.isEmpty ? "—" : o.label) " + String(format: "%.0f%% · %.0f cm · pinça %.2f", o.score * 100, o.depth * 100, o.ratio))
+                        }
                         row("MediaPipe", "\(d.stage) · \(d.delegate)\(d.halfResolution ? " ½res" : "")")
                         row("Quadros/s (mãos/câmera)", "\(d.procFps) / \(d.camFps)")
                         row("Tempo por quadro", String(format: "%.0f ms (média %.0f)", d.lastMs, d.avgMs))
@@ -444,6 +452,9 @@ private struct HandOverlayView: View {
                 if h > size.height { h = size.height; w = h * aspect }
                 let rect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
                 ctx.fill(Path(rect), with: .color(.black))
+                if let img = d?.preview {
+                    ctx.draw(Image(decorative: img, scale: 1), in: rect)        // o que o MediaPipe recebeu
+                }
                 for hand in d?.overlay ?? [] where hand.points.count >= 21 {
                     let color: Color = hand.slot == 0 ? .blue : .orange
                     func pt(_ i: Int) -> CGPoint {
