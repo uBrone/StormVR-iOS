@@ -30,6 +30,8 @@
 | L-21 | Apollo 0.4.6 e Sunshine não implementam `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | EXTERNAL_LIMITATION: o app não apaga nada no 404 e guia ao painel (Pareamento por PIN > Gerenciamento de Dispositivos); "Apagar só neste celular" é ação separada |
 | L-22 | Teste automatizado do Keychain não roda no CI | Identidade de pareamento (F-ML-02) | Limitação do ambiente de testes; evidência só indireta no aparelho |
 | L-23 | TCP bloqueado entre clientes na rede Wi-Fi de visitantes [I] | Moonlight/Apollo nessa rede (F-ML-*) | Provável restrição externa, não comprovada; o cabo USB e outras redes funcionam |
+| L-24 | Latência ponta a ponta da cabeça não medida | F-PC-01, F-PC-03 | Só a latência LOCAL (sensor → socket) é medida; ponta a ponta exige instrumento externo (câmera rápida ou fotodiodo) |
+| L-25 | Protocolo sem bandeira de "pose inválida" | F-PC-03 | Total: sem posição medida o app envia flags 0 (3DoF), como o Android; o driver segura a última pose 5 s (`head_hold`) após o fim do envio |
 
 ---
 
@@ -182,6 +184,18 @@
 - **Observação (2026-12-04):** na rede de visitantes, o UDP do iPhone chegava ao driver, mas o Moonlight para o Apollo dava "Tempo esgotado: sem conexão em 3s". Um monitor de conexões no PC não viu nenhum TCP do iPhone. No PC, o Apollo escutava em 0.0.0.0 e o firewall liberava a entrada.
 - **Inferência:** a rede isola clientes para TCP. **Não comprovada**, porque não há acesso ao roteador (P3-6).
 - **Alternativa:** Acesso Pessoal por cabo USB (DEVICE_VERIFIED) ou outra rede Wi-Fi.
+
+---
+
+### L-24 — Latência ponta a ponta da cabeça (Fase 4)
+- **Causa:** medir do movimento real até o fóton na tela do PC/headset exige um instrumento externo (câmera de alta velocidade filmando celular e tela, ou fotodiodo). O app só enxerga o próprio lado.
+- **Impacto:** a tela e o relatório mostram só a latência LOCAL (instante da amostra do sensor → pacote entregue ao socket). Não há afirmação sobre a latência total.
+- **Alternativa:** metodologia externa numa fase de validação (Fase 10).
+
+### L-25 — Protocolo sem "pose inválida" (Fase 4)
+- **Causa:** `KbtHeadPacket` (protocol.h, original, não alterado) não tem campo de validade; o driver mantém a última pose por `head_hold` (5 s).
+- **Impacto:** quando o ARKit perde o rastreamento, o app não pode marcar a posição como inválida; ele envia flags 0 (só rotação), exatamente como o Android. Ao parar o envio, o SteamVR ainda mostra a última pose por até 5 s.
+- **Alternativa:** nenhuma sem alterar o protocolo (fora do escopo; exigiria autorização).
 
 ---
 

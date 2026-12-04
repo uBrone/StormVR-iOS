@@ -177,6 +177,11 @@ Toda a matemática (`HandTracker.process`, `HandPrior`, `OneEuro`, máquina de p
 - Não é possível abrir uma `AVCaptureSession` na mesma câmera enquanto o ARKit roda. Portanto o ARKit **é** a fonte da câmera, e não há conflito.
 - O passthrough (modo "Câmera") usa o mesmo `capturedImage`, via `CVMetalTextureCache` (planos Y e CbCr) e um shader de conversão, equivalente à textura OES do original.
 
+**Fase 4 (implementado, sem inferência):** `StormTracking/Camera/` já tem o dono único da câmera (`CameraOwnership`),
+o quadro sem cópia com timestamp, intrínsecos e orientação (`CameraFrame`) e a entrega só a consumidores livres
+(`CameraFrameHub`). Para as mãos em 3DoF sem ARKit, a Fase 5 adiciona uma `AVCaptureSession` como outra fonte de
+`CameraFrame` e usa a orientação do giroscópio (`HeadTrackingEngine.reference`). Ver `HEAD_TRACKING.md` §8.
+
 ## 5. Modos "ARCore" e "NoARCore"
 - **Original (código publicado):** só existe o modo ARCore. Sem ARCore, não há mãos. **Binário v0.4:** há um modo de mãos sem ARCore, sem fonte publicado (V04-01).
 - **iOS, paridade:** modo ARKit (mãos, 6DoF e passthrough).

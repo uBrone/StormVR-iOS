@@ -106,6 +106,10 @@ ARSession (delegate queue)
 ```
 
 ### 4.2 Cabeça → PC
+**Implementado na Fase 4** (ver `HEAD_TRACKING.md`): `HeadTrackingSession` (CoreMotion 100 Hz em fila própria
+`StormVR-HeadMotion` + `ARCameraSource` na fila `StormVR-ARKit`) → `HeadTrackingEngine` (orientação `M·Rz(heading0)·R·C`,
+`PositionTracker`, validação, `timeUs` monotônico) → `PCLink.sendHead` (só o socket 5556). Sem fila de poses; sem
+previsão de rotação no app (o driver prevê). `CameraFrameHub`/`CameraOwnership` preparam a Fase 5. Diagrama original:
 ```
 CMMotionManager (100-200 Hz) ─► HeadPoseEstimator ─► thread "HeadSampler" (headHz, padrão 120)
                                   └─ viewToHeadQuat, recentro, sem predição

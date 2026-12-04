@@ -39,12 +39,12 @@ private enum T {
         return (v.x + 2 * q.w * t.x + 2 * tt.x, v.y + 2 * q.w * t.y + 2 * tt.y, v.z + 2 * q.w * t.z + 2 * tt.z)
     }
 
-    /// Ângulo (graus) entre duas rotações, ignorando o sinal.
+    /// Ângulo (graus) entre duas rotações, ignorando o sinal. Usa `2·atan2(|v|, |w|)` do quaternion relativo, preciso
+    /// perto de zero (com `acos` do produto escalar, ângulos abaixo de ~1,7e-6° não são representáveis em Double).
     static func angle(_ a: Q, _ b: Quat) -> Double {
-        let na = (a.w * a.w + a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-        let nb = (b.w * b.w + b.x * b.x + b.y * b.y + b.z * b.z).squareRoot()
-        let d = abs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z) / (na * nb)
-        return 2 * acos(min(1, d)) * 180 / .pi
+        let r = mul(conj(a), (b.w, b.x, b.y, b.z))
+        let v = (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot()
+        return 2 * atan2(v, abs(r.w)) * 180 / .pi
     }
 
     static func quat(_ a: Q) -> Quat { Quat(w: a.w, x: a.x, y: a.y, z: a.z) }

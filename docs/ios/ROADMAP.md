@@ -81,7 +81,7 @@ Pendências explícitas da Fase 3. **Nenhuma está resolvida ou validada fisicam
 | P3-5 | **Keychain:** o teste automatizado continua pulado no CI (bundle de testes sem app hospedeiro) | Limitação do ambiente de testes automatizados. No aparelho só há evidência indireta: o pareamento persistiu após atualizar o IPA e fechar o app | `LIMITATIONS.md` L-22 |
 | P3-6 | **TCP na rede Wi-Fi de visitantes:** o UDP chegava ao PC, mas nenhum TCP chegava ao Apollo | Provável restrição externa (isolamento de clientes), **não comprovada** | `LIMITATIONS.md` L-23 |
 
-**A Fase 4 não foi iniciada** e aguarda autorização e instruções específicas do usuário.
+**A Fase 4 foi autorizada pelo usuário em 2026-12-04** e está em andamento (ver abaixo). As pendências P3-1..P3-6 continuam abertas.
 
 ## Fase 4 — Rastreamento da cabeça
 **Entregas**
@@ -93,6 +93,11 @@ Pendências explícitas da Fase 3. **Nenhuma está resolvida ou validada fisicam
 **Evidências:** testes das conversões (vetores tirados do Kotlin); no aparelho, HMD no SteamVR em 3DoF e 6DoF, recentro e extras.
 **Estimativa:** 4–7 dias. Lógica de cabeça em `VrRenderer` (cerca de 400 linhas relevantes) + `HeadTracker`/`HeadExtras`/`PoseSender`, mais o mapeamento de eixos em paisagem.
 **Riscos:** R7.
+
+**Estado (2026-12-04):** IMPLEMENTED — 3DoF (CoreMotion), 6DoF (ARKit), recentro, validação e envio pelo `PCLink`,
+hub de câmera para a Fase 5, renderizador estéreo de diagnóstico, tela de rastreamento e testes (`HEAD_TRACKING.md`,
+`PHASE_4_REPORT.md`). Extras de inclinação/barômetro (flags 2) ficaram para a Fase 8. **A Fase 4 só será considerada
+concluída após a validação física do usuário** (`PHASE_4_DEVICE_TEST.md`); a Fase 5 não começa sem autorização.
 
 ## Fase 5 — Rastreamento das mãos
 **Entregas**

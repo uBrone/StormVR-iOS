@@ -280,7 +280,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - iOS: tela dedicada que envia STH1 em primeiro plano (`isIdleTimerDisabled`) a 120 Hz, com heartbeat de 25 ms.
 - Viabilidade: Média, porque sem segundo plano o app precisa ficar aberto (ver `LIMITATIONS.md` L-05).
 - Aceitação: o SteamVR mostra o HMD girando; recentro pelo `recenterCount`.
-- Impl.: IN_PROGRESS (Fase 3: pacote STH1 e envio UDP prontos — BUILD_VERIFIED (Fase 3, CI 47261096669) no `PCLink`; a fonte da pose real entra na Fase 4) · Valid.: NOT_STARTED
+- Impl.: IMPLEMENTED (Fase 4: CoreMotion `.xArbitraryZVertical` → conversões do `HeadTracker.kt` → STH1 pelo `PCLink`, só a porta 5556, recentro no app; `HEAD_TRACKING.md`) · Valid.: PENDING (`PHASE_4_DEVICE_TEST.md` §1)
 
 **F-PC-02 — "Modo PC" na sala VR (cabeça + mãos)**
 - Originais: `vr/PcLink.kt`; `VrRoomActivity.kt:1174`.
@@ -293,7 +293,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Dependências: F-VR-06, F-ML-12.
 - Viabilidade: Alta.
 - Aceitação: jogo SteamVR jogável com a imagem via Apollo e pose 6DoF [D].
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 4: pose 6DoF da cabeça pelo ARKit com fallback 3DoF explícito — IMPLEMENTED; mãos na Fase 5; Moonlight na tela na Fase 6) · Valid.: PENDING (`PHASE_4_DEVICE_TEST.md` §2)
 
 **F-PC-04 — Identidade (`deviceId`, `session`, `seq`, `timeUs` monotônico)**
 - Originais: `app/Prefs.kt` (deviceId), `PoseSender`, `PcLink`.
