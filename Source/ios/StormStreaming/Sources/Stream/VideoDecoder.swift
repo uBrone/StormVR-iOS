@@ -95,7 +95,7 @@ public final class StreamVideoDecoder {
 
     public static var hevcSupported: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) }
     public static var av1Supported: Bool {
-        if #available(iOS 17.0, *) { return VTIsHardwareDecodeSupported(0x6176_3031)        // 'av01' }
+        if #available(iOS 17.0, *) { return VTIsHardwareDecodeSupported(0x6176_3031) }     // 'av01'
         return false
     }
 
