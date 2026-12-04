@@ -24,6 +24,8 @@ public final class HeadTrackingSession {
         public var useAccelerometer: Bool
         /// Mãos pela câmera (Fase 5). nil = só a cabeça.
         public var hands: Hands?
+        /// Liga a câmera mesmo sem mãos (passthrough da Sala VR): os quadros saem pelo `cameraHub`.
+        public var cameraAlways = false
 
         public struct Hands: Equatable {
             public var tracker: HandTracker.Config
@@ -84,6 +86,7 @@ public final class HeadTrackingSession {
     public var onEvent: ((String) -> Void)?
 
     private let motion = CMMotionManager()
+    private let altimeter = CMAltimeter()
     private let motionQueue: OperationQueue
     private var ar: ARCameraSource?
     private var av: AVCameraSource?
@@ -135,6 +138,13 @@ public final class HeadTrackingSession {
             if let why = src.start() { return why }
             lock.lock(); ar = src; lock.unlock()
         }
+        if config.hands == nil && config.cameraAlways && config.mode == .threeDoF {
+            let cam = AVCameraSource()             // passthrough em 3DoF sem mãos: a mesma fonte das mãos, sem consumidor de IA
+            cam.landscape = config.landscape
+            cam.onEvent = { [weak self] e in self?.onEvent?(e) }
+            if let why = cam.start() { stopSources(); return why }
+            lock.lock(); av = cam; lock.unlock()
+        }
         if let hc = config.hands {
             let t = HandTracker(config: hc.tracker)
             let eng = engine
@@ -177,6 +187,7 @@ public final class HeadTrackingSession {
         lock.unlock()
         motion.stopDeviceMotionUpdates()
         motionQueue.cancelAllOperations()
+        altimeter.stopRelativeAltitudeUpdates()
         stopSources()
         link.stop()
         if was { onEvent?("fim: \(reason)") }
@@ -197,7 +208,18 @@ public final class HeadTrackingSession {
     /// Mãos previstas mais recentes (mesmo referencial da cena da cabeça), barato para ler a cada quadro de desenho.
     public var latestHands: HandsOutput { lock.lock(); defer { lock.unlock() }; return lastHandsOutput }
 
-    public var cameraHub: CameraFrameHub? { lock.lock(); defer { lock.unlock() }; return ar?.hub }
+    public var cameraHub: CameraFrameHub? { lock.lock(); defer { lock.unlock() }; return ar?.hub ?? av?.hub }
+
+    /// Extras do 3DoF (HeadExtras.kt): inclinar e barômetro. O barômetro só roda com a opção ligada.
+    public func setExtras(leanOn: Bool, leanCm: Int, baroOn: Bool, baroGain: Float, send: Bool) {
+        engine.setExtras(leanOn: leanOn, leanCm: leanCm, baroOn: baroOn, baroGain: baroGain, send: send)
+        altimeter.stopRelativeAltitudeUpdates()
+        guard baroOn, CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        let eng = engine
+        altimeter.startRelativeAltitudeUpdates(to: motionQueue) { d, _ in
+            if let d = d { eng.ingestAltitude(d.relativeAltitude.doubleValue) }
+        }
+    }
 
     public var snapshot: Snapshot {
         let now = ProcessInfo.processInfo.systemUptime
@@ -238,6 +260,7 @@ public final class HeadTrackingSession {
         guard due, isRunning else { return }
         guard link.status(of: .head).state.isReady else {
             lock.lock(); notReadySkipped &+= 1; lock.unlock()
+            sendHandsIfDue(now: now)         // sem PC: as mãos continuam atualizando para a Sala VR
             return
         }
         link.sendHead(quat: pose.kbtQuat, pos: pose.kbtPos, flags: pose.flags, trackingMode: pose.trackingMode,

@@ -68,10 +68,12 @@ public struct HeadPose: Equatable {
     public var position: Vec3?
     public var timeUs: UInt64
     public var recenterCount: UInt32
+    /// `position` são os extras do 3DoF (lado, altura, 0), não uma posição medida (PcLink.kt: KBT_HEAD_F_EXTRA).
+    public var extra = false
 
-    /// Campos do pacote, como PcLink.kt: `flags = posOk ? F_POS : 0`, `trackingMode = posOk ? 1 : 0`.
-    public var flags: UInt16 { position == nil ? 0 : Kbt.HeadFlag.pos }
-    public var trackingMode: UInt8 { position == nil ? 0 : 1 }
+    /// Campos do pacote, como PcLink.kt: `flags = posOk ? F_POS : (exOn ? F_EXTRA : 0)`, `trackingMode = posOk ? 1 : 0`.
+    public var flags: UInt16 { position == nil ? 0 : (extra ? Kbt.HeadFlag.extra : Kbt.HeadFlag.pos) }
+    public var trackingMode: UInt8 { position == nil || extra ? 0 : 1 }
 
     public var kbtQuat: KbtQuat { KbtQuat(w: Float(quat.w), x: Float(quat.x), y: Float(quat.y), z: Float(quat.z)) }
     public var kbtPos: KbtVec3 {
@@ -200,6 +202,8 @@ public final class HeadTrackingEngine {
     private var sceneCamera = Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])      // câmera NATIVA → cena (giroscópio)
     private var imageRotation: Int
     private var headScene = Vec3.zero
+    private var extras = HeadExtras()
+    private var extrasSend = true
     private var mismatchSamples = 0
     /// Amostras seguidas (100 Hz) com a gravidade do lado oposto ao escolhido para avisar (~1,5 s).
     public static let mismatchAfter = 150
@@ -213,6 +217,21 @@ public final class HeadTrackingEngine {
     }
 
     public var snapshot: Snapshot { lock.lock(); defer { lock.unlock() }; return snap }
+
+    /// Extras do 3DoF (inclinar/barômetro). `send` = enviar também ao SteamVR (`extrassteam`).
+    public func setExtras(leanOn: Bool, leanCm: Int, baroOn: Bool, baroGain: Float, send: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        extras.leanOn = leanOn; extras.leanMaxM = Float(min(max(leanCm, 2), 60)) / 100
+        extras.baroOn = baroOn; extras.baroGain = min(max(baroGain, 0.3), 3)
+        extrasSend = send
+        if !leanOn { extras.updateLean(w: 1, x: 0, y: 0, z: 0) }
+        if !baroOn { extras.ingestAltitude(0) }
+    }
+
+    /// Altitude relativa do barômetro (m).
+    public func ingestAltitude(_ a: Double) { lock.lock(); extras.ingestAltitude(Float(a)); lock.unlock() }
+
+    public var extrasValue: (lean: Float, drop: Float) { lock.lock(); defer { lock.unlock() }; return (extras.lean, extras.drop) }
 
     /// Pedido de recentralizar (botão). Vale na próxima amostra em que a cabeça não aponta para cima/baixo.
     public func requestRecenter() {
@@ -251,6 +270,7 @@ public final class HeadTrackingEngine {
             heading0 = h
             recenterCount &+= 1
             position.recenter()
+            extras.recenter()
             recenterRequested = false
         }
         lastImuForward = HeadFrames.imuForward(deviceToWorld: r)
@@ -273,8 +293,19 @@ public final class HeadTrackingEngine {
         sceneCamera = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(.topLeft)   // eixos nativos da câmera traseira
         imageRotation = HeadFrames.uprightRotation(gravity: s.gravity, current: imageRotation)
         headScene = checkedPos.map { Vec3($0.x, -$0.z, $0.y) } ?? .zero      // SteamVR → cena (inverso de (x, z, −y))
+        var sendPos = checkedPos
+        var isExtra = false
+        if mode == .threeDoF && extras.active {
+            // VrRenderer.updateHead: inclinou = vai para o lado (perpendicular ao olhar); barômetro = agachou
+            extras.updateLean(w: Float(hq.w), x: Float(hq.x), y: Float(hq.y), z: Float(hq.z))
+            let g = sceneEye * Vec3(0, 0, -1)
+            let o = extras.sceneOffset(gazeX: Float(g.x), gazeY: Float(g.y))
+            headScene = Vec3(Double(o.x), Double(o.y), Double(o.z))
+            if extrasSend { sendPos = Vec3(Double(extras.lean), Double(extras.drop), 0); isExtra = true }
+        }
         let t = clock.next(fromUptimeSeconds: s.timestamp, fallback: KbtClock.nowUs())
-        let pose = HeadPose(quat: hq, position: checkedPos, timeUs: t, recenterCount: recenterCount)
+        var pose = HeadPose(quat: hq, position: sendPos, timeUs: t, recenterCount: recenterCount)
+        pose.extra = isExtra
         snap.lastPose = pose
         snap.yawPitchRoll = HeadFrames.yawPitchRollDegrees(hq)
         snap.heading0Degrees = heading0 * 180 / .pi

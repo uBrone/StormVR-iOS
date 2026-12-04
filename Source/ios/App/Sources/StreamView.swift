@@ -138,12 +138,15 @@ final class StreamModel: ObservableObject {
     let session: StreamSession
     let mouse: StreamMouse
     private let sink = NativeInputSink()
+    let pad: StreamPad
+    private let gamepad = GamepadReader()
     private var timer: Timer?
     private var lastShown: UInt64 = 0
     private var lastTick = ProcessInfo.processInfo.systemUptime
 
     init(client: NvHTTPClient, app: NvApp, store: MoonlightStore) {
         self.store = store
+        pad = StreamPad(enabled: store.padToPc)
         let cfg = StreamSession.Config(store: store)
         session = StreamSession(client: client, app: app, config: cfg)
         mouseMode = store.mouseMode
@@ -159,6 +162,12 @@ final class StreamModel: ObservableObject {
         }
         session.onLog = { [weak self] m in DispatchQueue.main.async { self?.append(m) } }
         session.onState = { [weak self] s in DispatchQueue.main.async { self?.apply(s) } }
+        pad.keys = sink
+        pad.onToggle = { [weak self] on in
+            self?.store.padToPc = on
+            self?.status = on ? "Gamepad → PC (Xbox 360)" : "Gamepad → desligado"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.streaming == true { self?.status = "" } }
+        }
     }
 
     private func append(_ m: String) {
@@ -181,6 +190,8 @@ final class StreamModel: ObservableObject {
 
     func start() {
         session.start()
+        let p = pad
+        gamepad.start { [weak self] s in if self?.streaming == true { p.update(s, now: ProcessInfo.processInfo.systemUptime) } }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
@@ -205,7 +216,17 @@ final class StreamModel: ObservableObject {
 
     static let mouseNames = ["Mouse: ABSOLUTO (o dedo é o cursor)", "Mouse: TOUCHPAD (arrastar move o cursor)", "Mouse: TOQUE nativo (multitoque no PC)"]
 
+    func togglePad() {
+        pad.setEnabled(!pad.enabled)
+    }
+
+    private func releaseInputs() {
+        pad.release()
+        gamepad.stop()
+    }
+
     func leave() {
+        releaseInputs()
         timer?.invalidate()
         let s = session
         DispatchQueue.global(qos: .userInitiated).async { s.stop() }
@@ -213,6 +234,7 @@ final class StreamModel: ObservableObject {
 
     /// "Encerrar sessão": desconecta e pede ao PC para fechar o app (`quitApp`), sem prender a tela.
     func endSessionInBackground() {
+        releaseInputs()
         timer?.invalidate()
         let s = session
         Task.detached(priority: .userInitiated) { await s.endSession() }
@@ -291,6 +313,7 @@ struct StreamScreen: View {
                 },
                 .default(Text("⏏ Só sair (o PC continua rodando)")) { presentation.wrappedValue.dismiss() },
                 .default(Text(StreamModel.mouseNames[model.mouseMode] + " — trocar")) { model.cycleMouse() },
+                .default(Text("Gamepad → PC: " + (model.pad.enabled ? "LIGADO" : "desligado") + " (Start 2x alterna)")) { model.togglePad() },
                 .default(Text(model.showStats ? "Esconder estatísticas" : "Mostrar estatísticas")) { model.showStats.toggle() },
                 .default(Text("Copiar relatório")) { UIPasteboard.general.string = model.report },
                 .cancel(Text("Fechar")),

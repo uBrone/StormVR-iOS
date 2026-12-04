@@ -114,6 +114,14 @@ public final class MoonlightStore {
     /// 0 = absoluto, 1 = touchpad, 2 = toque nativo.
     public var mouseMode: Int { get { min(max(int("mousemode", 0), 0), 2) } set { defaults.set(newValue, forKey: "mousemode") } }
 
+    /// Gamepad → Xbox 360 no PC durante a transmissão (`padtopc`, padrão ligado; Start 2x alterna).
+    public var padToPc: Bool { get { bool("padtopc", true) } set { defaults.set(newValue, forKey: "padtopc") } }
+
+    /// Telona da Sala VR: "mesmo modo nos dois" (`ptrsame`, padrão true) e modo de cada controle (`ptrmode0/1`: 0 mouse, 1 toque).
+    public var ptrSame: Bool { get { bool("ptrsame", true) } set { defaults.set(newValue, forKey: "ptrsame") } }
+    public func ptrMode(_ k: Int) -> Int { min(max(int("ptrmode\(k == 0 ? 0 : 1)", 0), 0), 1) }
+    public func setPtrMode(_ k: Int, _ m: Int) { defaults.set(m, forKey: "ptrmode\(k == 0 ? 0 : 1)") }
+
     private func int(_ k: String, _ def: Int) -> Int { defaults.object(forKey: k) == nil ? def : defaults.integer(forKey: k) }
     private func bool(_ k: String, _ def: Bool) -> Bool { defaults.object(forKey: k) == nil ? def : defaults.bool(forKey: k) }
 

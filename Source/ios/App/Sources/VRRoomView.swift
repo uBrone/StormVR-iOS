@@ -1,3 +1,4 @@
+import GameController
 import MetalKit
 import StormCore
 import StormRender
@@ -7,94 +8,193 @@ import SwiftUI
 import UIKit
 import simd
 
-/// Ajustes ópticos e da tela (SharedPreferences "vrroom" do Android: ipd, sep, fov, k1, k2; tela: chaves "ios.*").
+/// Ajustes da Sala VR (SharedPreferences "vrroom" do Android: mesmas chaves; a tela usa "ios.*" para largura/distância).
 struct VRPrefs {
     private let d = UserDefaults(suiteName: "vrroom") ?? .standard
-    func load() -> (VROptics, VRScreen, Bool) {
-        var o = VROptics()
-        if d.object(forKey: "ipd") != nil { o.ipdMm = d.float(forKey: "ipd") }
-        if d.object(forKey: "sep") != nil { o.sepMm = d.float(forKey: "sep") }
-        if d.object(forKey: "fov") != nil { o.fovDeg = d.float(forKey: "fov") }
-        o.k1 = d.float(forKey: "k1"); o.k2 = d.float(forKey: "k2")
-        o.clamp()
-        var s = VRScreen()
-        if d.object(forKey: "ios.width") != nil { s.width = min(max(d.float(forKey: "ios.width"), 1), 8) }
-        if d.object(forKey: "ios.dist") != nil { s.distance = min(max(d.float(forKey: "ios.dist"), 1), 8) }
-        if d.object(forKey: "ios.curved") != nil { s.curved = d.bool(forKey: "ios.curved") }
-        return (o, s, d.bool(forKey: "fsfill"))
+    struct Values {
+        var optics = VROptics()
+        var screen = VRScreen()
+        var fsFill = false, sbs = false, dwell = false, lite = false, passthrough = false
+        var tolPct: Float = 50
+        var clickFreezeMs: Double = 120
     }
-    func save(_ o: VROptics, _ s: VRScreen) {
-        d.set(o.ipdMm, forKey: "ipd"); d.set(o.sepMm, forKey: "sep"); d.set(o.fovDeg, forKey: "fov")
-        d.set(o.k1, forKey: "k1"); d.set(o.k2, forKey: "k2")
-        d.set(s.width, forKey: "ios.width"); d.set(s.distance, forKey: "ios.dist"); d.set(s.curved, forKey: "ios.curved")
+    private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
+    func load() -> Values {
+        var v = Values()
+        v.optics.ipdMm = f("ipd", 64); v.optics.sepMm = f("sep", 0); v.optics.fovDeg = f("fov", 90)
+        v.optics.k1 = f("k1", 0); v.optics.k2 = f("k2", 0); v.optics.clamp()
+        v.screen.width = min(max(f("ios.width", 3.6), 1.2), 7.5)
+        v.screen.distance = min(max(f("ios.dist", 3), 1.5), 4.5)
+        v.screen.curved = d.object(forKey: "ios.curved") == nil ? true : d.bool(forKey: "ios.curved")
+        v.screen.az = min(max(f("scraz", 0), -180), 180); v.screen.el = min(max(f("screl", 0), -80), 80)
+        v.screen.yaw = min(max(f("scryaw", 0), -180), 180); v.screen.pitch = min(max(f("scrpitch", 0), -180), 180)
+        v.screen.roll = min(max(f("scrroll", 0), -180), 180)
+        v.fsFill = d.bool(forKey: "fsfill"); v.sbs = d.bool(forKey: "sbs"); v.dwell = d.bool(forKey: "dwell")
+        v.lite = d.bool(forKey: "ios.lite"); v.passthrough = d.bool(forKey: "ios.passthrough")
+        v.tolPct = Float(d.object(forKey: "tol") == nil ? 50 : min(max(d.integer(forKey: "tol"), 0), 100))
+        v.clickFreezeMs = Double(d.object(forKey: "clickfreeze") == nil ? 120 : min(max(d.integer(forKey: "clickfreeze"), 0), 400))
+        return v
+    }
+    func save(_ v: Values) {
+        d.set(v.optics.ipdMm, forKey: "ipd"); d.set(v.optics.sepMm, forKey: "sep"); d.set(v.optics.fovDeg, forKey: "fov")
+        d.set(v.optics.k1, forKey: "k1"); d.set(v.optics.k2, forKey: "k2")
+        d.set(v.screen.width, forKey: "ios.width"); d.set(v.screen.distance, forKey: "ios.dist"); d.set(v.screen.curved, forKey: "ios.curved")
+        d.set(v.screen.az, forKey: "scraz"); d.set(v.screen.el, forKey: "screl")
+        d.set(v.screen.yaw, forKey: "scryaw"); d.set(v.screen.pitch, forKey: "scrpitch"); d.set(v.screen.roll, forKey: "scrroll")
+        d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
+        d.set(v.lite, forKey: "ios.lite"); d.set(v.passthrough, forKey: "ios.passthrough")
+        d.set(Int(v.tolPct), forKey: "tol"); d.set(Int(v.clickFreezeMs), forKey: "clickfreeze")
     }
 }
 
-/// Uma sessão VR completa: rastreamento (cabeça + mãos, envio ao SteamVR), transmissão (vídeo + áudio + entrada) e
-/// desenho. Um dono só para tudo: começa junto e termina junto (sem câmera, socket ou stream sobrando).
+/// Ponte das ações da sala para a entrada do PC (sem isolamento de ator: chamada na thread principal pelo desenho).
+final class VRRoomBridge: VRRoomSink {
+    let input: VRScreenInput
+    var onToolbar: ((VRToolbarLayout.Button) -> Void)?
+    init(input: VRScreenInput) { self.input = input }
+    func pointerDown(_ k: Int, u: Float, v: Float) { input.pointerDown(k, u: u, v: v) }
+    func pointerMove(_ k: Int, u: Float, v: Float) { input.pointerMove(k, u: u, v: v) }
+    func pointerUp(_ k: Int, u: Float, v: Float) { input.pointerUp(k, u: u, v: v) }
+    func hover(u: Float, v: Float) { input.hover(u: u, v: v) }
+    func scroll(up: Bool) { input.scroll(up: up) }
+    func typeText(_ s: String) { input.text(s) }
+    func virtualKey(_ vk: Int) { input.vk(vk) }
+    func toolbar(_ b: VRToolbarLayout.Button) { onToolbar?(b) }
+}
+
+/// Quadros da câmera para o passthrough (consumidor da câmera compartilhada: sem segunda captura).
+final class VRPassthroughFeed: CameraFrameConsumer {
+    weak var renderer: VRRenderer?
+    var isBusy: Bool { false }
+    func consume(_ frame: CameraFrame) { renderer?.setCamera(frame.pixelBuffer, flip180: frame.orientation == .down) }
+}
+
+/// Gamepad lido a cada quadro (tabela única do Android: `padButton`; duplo Start alterna o modo PC).
+final class VRGamepad {
+    private(set) var cur = PadState()
+    private(set) var prev = PadState()
+    var connected: Bool { GamepadReader.connected }
+    func poll() { prev = cur; cur = GamepadReader.read() }
+    var moonlightButtons: Int32 { cur.moonlightButtons }
+}
+
+/// Uma sessão VR completa: rastreamento (cabeça + mãos, envio ao SteamVR), transmissão (vídeo + áudio + entrada),
+/// interação da sala e desenho. Um dono só para tudo: começa junto e termina junto (sem câmera, socket ou stream sobrando).
 @MainActor
 final class VRSessionModel: ObservableObject {
     enum Kind { case room, pc }
 
     @Published var status = "Conectando…"
     @Published var menu = false
-    @Published var optics: VROptics
-    @Published var screen: VRScreen
+    @Published var prefsV: VRPrefs.Values
     @Published var info = ""
     @Published var fullscreen = false
-    private var stopped = false
+    @Published var padToPC = false
+    @Published var toast: String?
 
     let kind: Kind
-    let mtkView = MTKView(frame: .zero)
+    let mtkView = VRTouchMTKView(frame: .zero, device: nil)
+    let room = VRRoomController()
     private(set) var renderer: VRRenderer?
     let stream: StreamSession
     private(set) var tracking: HeadTrackingSession?
     private let settings = StormSettings()
+    private let store: MoonlightStore
     private let sink = NativeInputSink()
-    private var pointers = [VRPointer(), VRPointer()]
+    let screenInput: VRScreenInput
+    private let bridge: VRRoomBridge
+    private let feed = VRPassthroughFeed()
+    private let pad = VRGamepad()
     private var timer: Timer?
     private let prefs = VRPrefs()
+    private var stopped = false
+    private var lastFrame = ProcessInfo.processInfo.systemUptime
+    private var lastStart = 0.0
+    private var hatNext = 0.0
     let landscape: HeadsetLandscape
 
     init(kind: Kind, client: NvHTTPClient, app: NvApp, store: MoonlightStore) {
         self.kind = kind
+        self.store = store
         let p = VRPrefs().load()
-        optics = p.0; screen = p.1
+        prefsV = p
         landscape = HeadsetLandscape(rawValue: StormSettings().orientation) ?? .default
         stream = StreamSession(client: client, app: app, config: .init(store: store))
-        renderer = VRRenderer(view: mtkView)
+        screenInput = VRScreenInput(streamWidth: store.width, streamHeight: store.height)
+        screenInput.ptrSame = store.ptrSame
+        screenInput.ptrMode = [store.ptrMode(0), store.ptrMode(1)]
+        bridge = VRRoomBridge(input: screenInput)
+        screenInput.sink = sink; screenInput.keys = sink
+        room.sink = bridge
+        renderer = VRRenderer(view: mtkView, room: room)
         renderer?.mode = kind == .pc ? .fullscreen : .room
         fullscreen = kind == .pc
-        renderer?.optics = optics; renderer?.screen = screen; renderer?.fullscreenFill = p.2
+        feed.renderer = renderer
         let scale = Float(UIScreen.main.nativeScale)
         renderer?.pixelsPerMm = 163 * scale / 25.4                    // ~163 pt por polegada nos iPhones (aproximação)
         mtkView.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+        applyPrefs()
         let r = renderer
         stream.onFrame = { pb in r?.setVideo(pb) }
         stream.onState = { [weak self] s in DispatchQueue.main.async { self?.apply(s) } }
-        let host = client.host
-        let trackHost = settings.host.trimmingCharacters(in: .whitespaces).isEmpty ? host : settings.host
+        screenInput.onMessage = { [weak self] m in DispatchQueue.main.async { self?.toast = m } }
+        bridge.onToolbar = { [weak self] b in self?.toolbarAction(b) }
+        room.onPadAction = { [weak self] b in self?.padAction(b) }
+        tracking = makeTracking()
+        renderer?.inputProvider = { [weak self] in self?.frame() ?? VRFrameInput() }
+    }
+
+    private func makeTracking() -> HeadTrackingSession {
+        let trackHost = settings.host.trimmingCharacters(in: .whitespaces).isEmpty ? stream.client.host : settings.host
         let hands: HeadTrackingSession.Config.Hands? = settings.handsOn
             ? .init(tracker: .init(maxHands: settings.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
                     sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch)
             : nil
-        tracking = HeadTrackingSession(config: .init(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
-                                                     mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
-                                                     rateHz: settings.rateHz, hands: hands))
-        renderer?.inputProvider = { [weak self] in self?.frameInput() ?? VRFrameInput() }
+        var c = HeadTrackingSession.Config(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
+                                           mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
+                                           rateHz: settings.rateHz, hands: hands)
+        c.cameraAlways = kind == .room && prefsV.passthrough
+        return HeadTrackingSession(config: c)
+    }
+
+    private func startTracking() {
+        guard let t = tracking else { return }
+        if let e = t.start() { status = "Rastreamento: \(e)" }
+        t.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: settings.extrasToSteam)
+        t.cameraHub?.add(feed)
+        updateToggles()
+    }
+
+    /// Opções que precisam de outra configuração de câmera (6DoF, mãos, 2 mãos, câmera) recriam o rastreamento.
+    private func restartTracking() {
+        tracking?.stop(reason: "mudança de opção na Sala VR")
+        tracking = makeTracking()
+        startTracking()
+    }
+
+    private func updateToggles() {
+        var t = Set<VRToolbarLayout.Button>()
+        if settings.sixDof { t.insert(.dof) }
+        if settings.handsOn { t.insert(.hands) }
+        if settings.twoHands { t.insert(.twoHands) }
+        if prefsV.lite { t.insert(.lite) }
+        if prefsV.passthrough { t.insert(.camera) }
+        room.toggles = t
     }
 
     private func apply(_ s: StreamSession.State) {
         switch s {
         case .starting(let m): status = m
         case .streaming: status = ""
-        case .ended(let code, let m): status = "Transmissão encerrada" + (code != 0 ? " (erro \(code))" : "") + (m.isEmpty ? "" : "\n\(m)")
+        case .ended(let code, let m):
+            screenInput.releaseAll()
+            status = "Transmissão encerrada" + (code != 0 ? " (erro \(code))" : "") + (m.isEmpty ? "" : "\n\(m)")
         case .idle: break
         }
     }
 
     func start() {
-        if let t = tracking, let e = t.start() { status = "Rastreamento: \(e)" }
+        startTracking()
         stream.start()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
     }
@@ -103,13 +203,22 @@ final class VRSessionModel: ObservableObject {
         guard let r = renderer else { return }
         let s = stream.stats
         let t = tracking?.snapshot
+        let hands = t?.hands.map { "\($0.procFps) qps" } ?? "desligadas"
         info = String(format: "tela %.0f qps · GPU %.1f ms · vídeo %llu · %@ %@ · cabeça %.0f Hz · mãos %@",
-                      r.fps, r.lastGpuMs, r.videoFrames, s.video.codec, s.video.size, t?.sendHz ?? 0,
-                      t?.hands.map { "\($0.procFps) qps" } ?? "desligadas")
+                      r.fps, r.lastGpuMs, r.videoFrames, s.video.codec, s.video.size, t?.sendHz ?? 0, hands)
+        let ex = tracking?.engine.extrasValue
+        r.statusLines = (String(format: "%.0f qps · GPU %.1f ms · %@ %@ · RTT %@ ms", r.fps, r.lastGpuMs, s.video.codec, s.video.size,
+                                s.rttMs.map { "\($0)" } ?? "—"),
+                         "\(settings.sixDof ? "6DoF" : "3DoF") · mãos \(hands)\(padToPC ? " · gamepad → PC" : "")"
+                         + (ex.map { $0.lean != 0 || $0.drop != 0 ? String(format: " · lado %.2f m, altura %.2f m", $0.lean, $0.drop) : "" } ?? ""))
+        if toast != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.toast = nil } }
     }
 
-    /// Lido a cada quadro de desenho (thread principal): pose do olho, mãos e cursor; manda o mouse ao PC.
-    private func frameInput() -> VRFrameInput {
+    /// Um quadro (antes do desenho, na thread principal): cabeça, mãos, gamepad → sala → entrada do PC.
+    private func frame() -> VRFrameInput {
+        let now = ProcessInfo.processInfo.systemUptime
+        let dt = Float(min(max(now - lastFrame, 0.001), 0.1))
+        lastFrame = now
         var f = VRFrameInput()
         guard let t = tracking else { return f }
         let e = t.engine.eyeInScene
@@ -118,40 +227,146 @@ final class VRSessionModel: ObservableObject {
                                             SIMD3(Float(m[3]), Float(m[4]), Float(m[5])),
                                             SIMD3(Float(m[6]), Float(m[7]), Float(m[8]))])
         f.head = SIMD3(Float(e.position.x), Float(e.position.y), Float(e.position.z))
-        guard kind == .room else { return f }
-        let h = t.latestHands
-        let now = ProcessInfo.processInfo.systemUptime
-        let w = stream.config.width, hgt = stream.config.height
-        for i in 0..<2 {
-            f.handValid[i] = h.valid[i]; f.handPinch[i] = h.pinch[i]; f.handPts[i] = h.pts[i]
-            var uv: SIMD2<Float>?
-            if h.valid[i], let p = VRHandCursor.pinchPoint(h.pts[i]), let hit = VRHandCursor.hit(eye: f.head, pinch: p, screen: screen) {
-                f.cursor[i] = hit
-                uv = screen.uv(hit)
-            }
-            for a in pointers[i].update(uv: uv, pinch: h.valid[i] && h.pinch[i], now: now, width: w, height: hgt) {
-                switch a {
-                case .move(let x, let y): sink.mousePosition(x: Int16(clamping: x), y: Int16(clamping: y), width: Int16(clamping: w), height: Int16(clamping: hgt))
-                case .down: sink.mouseButton(down: true, button: StreamMouse.buttonLeft)
-                case .up: sink.mouseButton(down: false, button: StreamMouse.buttonLeft)
-                }
-            }
+        pad.poll()
+        if kind == .pc || fullscreen {
+            var inp = VRRoomInput()
+            handlePad(&inp, now: now, dt: dt)
+            screenInput.step(dt: dt)
+            return f
         }
+        let h = t.latestHands
+        f.handValid = h.valid; f.handPinch = h.pinch; f.handRatio = h.ratio; f.handPts = h.pts
+        var inp = VRRoomInput()
+        inp.head = f.head
+        inp.gaze = -f.eyeToScene.columns.2
+        inp.handsOn = settings.handsOn
+        inp.handState = settings.handsOn ? (h.valid[0] || h.valid[1] ? 3 : 2) : 0
+        inp.handValid = h.valid; inp.handPinch = h.pinch; inp.handClosing = h.closing; inp.handRatio = h.ratio; inp.handPts = h.pts
+        inp.now = now; inp.dt = dt
+        handlePad(&inp, now: now, dt: dt)
+        room.update(inp)
+        screenInput.step(dt: dt)
         return f
+    }
+
+    // MARK: gamepad
+
+    private func handlePad(_ inp: inout VRRoomInput, now: Double, dt: Float) {
+        let c = pad.cur, p = pad.prev
+        guard pad.connected else { return }
+        if c.start && !p.start {                                     // Start duas vezes: gamepad ↔ PC (Xbox 360)
+            if now - lastStart < 0.45 {
+                lastStart = 0
+                if padToPC { padToPC = false; screenInput.pad(buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0) }
+                else if stream.currentState == .streaming { padToPC = true }
+                toast = padToPC ? "Gamepad → PC (Xbox 360)" : "Gamepad → laser da Sala 3D"
+                return
+            }
+            lastStart = now
+        }
+        if padToPC { sendPadToPC(); inp.padToPC = true; return }
+        inp.l2 = c.l2; inp.r2 = c.r2
+        inp.lx = c.lx; inp.ly = c.ly; inp.rx = c.rx; inp.ry = c.ry
+        func edge(_ a: Bool, _ b: Bool, _ k: VRRoomController.PadButton) {
+            if a { room.padButton(k, down: true, first: !b, now: now) }
+        }
+        edge(c.a, p.a, .a); edge(c.b, p.b, .b); edge(c.x, p.x, .x); edge(c.y, p.y, .y)
+        edge(c.start, p.start, .start); edge(c.select, p.select, .select)
+        if c.l1 && !p.l1 { room.padButton(.l1, down: true, first: true, now: now) }
+        if c.r1 && !p.r1 { room.padButton(.r1, down: true, first: true, now: now) }
+        if (c.ls && !p.ls) || (c.rs && !p.rs) { room.padButton(.thumb, down: true, first: true, now: now) }
+        let dx: Float = c.left ? -1 : (c.right ? 1 : 0), dy: Float = c.up ? -1 : (c.down ? 1 : 0)
+        let changed = (c.left != p.left) || (c.right != p.right) || (c.up != p.up) || (c.down != p.down)
+        var step = changed && (dx != 0 || dy != 0)
+        if step { hatNext = now + 0.35 } else if (dx != 0 || dy != 0) && now >= hatNext { step = true; hatNext = now + 0.11 }
+        room.dpad(dx: dx, dy: dy, dt: dt, step: step)
+    }
+
+    private func sendPadToPC() {
+        let c = pad.cur
+        if c != pad.prev || c.l2 > 0 || c.r2 > 0 {
+            screenInput.pad(buttons: pad.moonlightButtons, lt: c.l2, rt: c.r2, lx: c.lx, ly: c.ly, rx: c.rx, ry: c.ry)
+        }
+    }
+
+    private func padAction(_ b: VRRoomController.PadButton) {
+        switch b {
+        case .y: recenter()
+        case .start: renderer?.stereo.toggle()
+        case .select: exitRequested = true
+        default: break                                               // Voltar/Recarregar são do navegador (não portado)
+        }
+    }
+
+    @Published var exitRequested = false
+
+    // MARK: barra de ferramentas
+
+    private func toolbarAction(_ b: VRToolbarLayout.Button) {
+        switch b {
+        case .dof: settings.sixDof.toggle(); restartTracking()
+        case .hands: settings.handsOn.toggle(); restartTracking()
+        case .twoHands: settings.twoHands.toggle(); restartTracking()
+        case .camera: syncFromRoom(); prefsV.passthrough.toggle(); applySettings(); restartTracking()
+        case .lite: syncFromRoom(); prefsV.lite.toggle(); applySettings()
+        case .center: recenter()
+        case .exit: exitRequested = true
+        default: break
+        }
+        updateToggles()
     }
 
     func recenter() { tracking?.recenter() }
 
-    func applySettings() {
-        optics.clamp()
-        renderer?.optics = optics; renderer?.screen = screen
-        prefs.save(optics, screen)
+    private func applyPrefs() {
+        guard let r = renderer else { return }
+        r.optics = prefsV.optics
+        r.fullscreenFill = prefsV.fsFill
+        r.sbs = prefsV.sbs
+        r.passthrough = prefsV.passthrough && kind == .room
+        room.screen = prefsV.screen
+        room.dwell = prefsV.dwell
+        room.tolPct = prefsV.tolPct
+        room.clickFreezeMs = prefsV.clickFreezeMs
+        // modo leve: 70 % da resolução (applyLite)
+        mtkView.contentScaleFactor = UIScreen.main.nativeScale * (prefsV.lite ? 0.7 : 1)
     }
+
+    /// Aplica e salva os ajustes do menu (antes de abrir o menu, `syncFromRoom` traz a tela movida pelas mãos).
+    func applySettings() {
+        prefsV.optics.clamp()
+        applyPrefs()
+        prefs.save(prefsV)
+    }
+
+    func syncFromRoom() { prefsV.screen = room.screen }
 
     func toggleMode() {
         guard let r = renderer else { return }
+        room.releaseTouches(); screenInput.releaseAll()
         r.mode = r.mode == .room ? .fullscreen : .room
         fullscreen = r.mode == .fullscreen
+    }
+
+    func setPtrMode(_ m: Int) {
+        store.ptrSame = true; store.setPtrMode(0, m)
+        screenInput.ptrSame = true; screenInput.ptrMode = [m, m]
+    }
+
+    // MARK: toque direto (tela cheia)
+
+    /// Tela cheia: o dedo vira toque na imagem, com a mesma conversão de proporção do desenho (`forwardFullscreenTouch`).
+    func fullscreenTouch(_ k: Int, phase: Int, x: CGFloat, y: CGFloat, size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        var sx: CGFloat = 1, sy: CGFloat = 1
+        let va = CGFloat(store.width) / CGFloat(max(store.height, 1))
+        if !prefsV.fsFill { let sa = size.width / size.height; if sa > va { sx = va / sa } else { sy = sa / va } }
+        let u = Float((x / size.width - 0.5) / sx + 0.5), v = Float((y / size.height - 0.5) / sy + 0.5)
+        switch phase {
+        case 0: screenInput.pointerDown(k, u: u, v: v)
+        case 1: screenInput.pointerMove(k, u: u, v: v)
+        default: screenInput.pointerUp(k, u: u, v: v)
+        }
     }
 
     func stop(endOnPC: Bool) {
@@ -159,29 +374,51 @@ final class VRSessionModel: ObservableObject {
         stopped = true
         timer?.invalidate()
         mtkView.isPaused = true
+        room.releaseTouches()
+        screenInput.releaseAll()
+        tracking?.cameraHub?.remove(feed)
         tracking?.stop(reason: "saiu da sessão VR")
         let s = stream
         Task.detached(priority: .userInitiated) { if endOnPC { await s.endSession() } else { s.stop() } }
     }
 }
 
-struct VRMetalView: UIViewRepresentable {
-    let view: MTKView
-    let onTap: () -> Void
-    func makeUIView(context: Context) -> MTKView {
-        view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap)))
-        return view
+/// View do Metal com toques: na sala, um toque abre o menu; em tela cheia, os dedos viram toque na imagem do PC.
+final class VRTouchMTKView: MTKView {
+    var onTap: (() -> Void)?
+    var onTouch: ((Int, Int, CGPoint) -> Void)?          // dedo (0/1), fase (0 encostou, 1 moveu, 2 soltou), ponto
+    var direct = false
+    private var ids: [ObjectIdentifier: Int] = [:]
+    override init(frame: CGRect, device: MTLDevice?) { super.init(frame: frame, device: device); isMultipleTouchEnabled = true }
+    required init(coder: NSCoder) { super.init(coder: coder); isMultipleTouchEnabled = true }
+    private func slot(_ t: UITouch) -> Int? {
+        if let i = ids[ObjectIdentifier(t)] { return i }
+        guard let free = [0, 1].first(where: { !ids.values.contains($0) }) else { return nil }
+        ids[ObjectIdentifier(t)] = free
+        return free
     }
-    func updateUIView(_ uiView: MTKView, context: Context) { context.coordinator.onTap = onTap }
-    func makeCoordinator() -> Coordinator { Coordinator(onTap: onTap) }
-    final class Coordinator: NSObject {
-        var onTap: () -> Void
-        init(onTap: @escaping () -> Void) { self.onTap = onTap }
-        @objc func tap() { onTap() }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard direct else { if touches.count == 1 { onTap?() }; return }
+        for t in touches { if let k = slot(t) { onTouch?(k, 0, t.location(in: self)) } }
     }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard direct else { return }
+        for t in touches { if let k = ids[ObjectIdentifier(t)] { onTouch?(k, 1, t.location(in: self)) } }
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard direct else { return }
+        for t in touches { if let k = ids.removeValue(forKey: ObjectIdentifier(t)) { onTouch?(k, 2, t.location(in: self)) } }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
 }
 
-/// Sala VR (telona com o PC, mãos e cursor) ou Modo PC (SteamVR: o vídeo do driver em tela cheia + rastreamento).
+struct VRMetalView: UIViewRepresentable {
+    let view: VRTouchMTKView
+    func makeUIView(context: Context) -> VRTouchMTKView { view }
+    func updateUIView(_ uiView: VRTouchMTKView, context: Context) {}
+}
+
+/// Sala VR (telona com o PC, mãos, teclado, barra) ou Modo PC (SteamVR: o vídeo do driver em tela cheia + rastreamento).
 struct VRRoomScreen: View {
     @StateObject private var model: VRSessionModel
     @Environment(\.presentationMode) private var presentation
@@ -191,22 +428,38 @@ struct VRRoomScreen: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            VRMetalView(view: model.mtkView) { model.menu.toggle() }.ignoresSafeArea()
+            VRMetalView(view: model.mtkView).ignoresSafeArea()
             if !model.status.isEmpty {
                 Text(model.status).foregroundColor(.white).multilineTextAlignment(.center)
                     .padding(10).background(Color.black.opacity(0.6)).cornerRadius(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if model.menu { menu }
+            if let t = model.toast {
+                Text(t).font(.footnote).foregroundColor(.white).padding(8).background(Color.black.opacity(0.7)).cornerRadius(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 20)
+            }
+            if model.fullscreen && !model.menu {
+                Button { model.syncFromRoom(); model.menu = true } label: { Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
+                    .padding(12)
+            }
+            if model.menu { menu.frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .statusBar(hidden: true)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             OrientationLock.set(OrientationLock.mask(for: model.landscape))
+            let v = model.mtkView
+            v.onTap = { if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
+            v.onTouch = { [weak v] k, ph, p in model.fullscreenTouch(k, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
+            v.direct = model.fullscreen
             model.start()
         }
+        .onChange(of: model.fullscreen) { f in model.mtkView.direct = f }
+        .onChange(of: model.exitRequested) { e in if e { presentation.wrappedValue.dismiss() } }
         .onDisappear {
+            model.syncFromRoom(); model.applySettings()
             model.stop(endOnPC: false)
             UIApplication.shared.isIdleTimerDisabled = false
             OrientationLock.set(.portrait)
@@ -219,36 +472,53 @@ struct VRRoomScreen: View {
     private var menu: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(model.kind == .pc ? "Modo PC (SteamVR)" : "Sala VR").font(.headline)
+                HStack {
+                    Text(model.kind == .pc ? "Modo PC (SteamVR)" : "Sala VR").font(.headline)
+                    Spacer()
+                    Button("Fechar") { model.menu = false }
+                }
                 Text(model.info).font(.system(size: 11, design: .monospaced))
                 HStack {
                     Button("Recentralizar") { model.recenter(); model.menu = false }
                     Spacer()
-                    Button(model.fullscreen ? "Ver a sala" : "Tela cheia") { model.toggleMode() }
+                    Button(model.fullscreen ? "Ver a sala" : "Tela cheia") { model.toggleMode(); model.menu = false }
                     Spacer()
                     Button("Sair") { presentation.wrappedValue.dismiss() }
                     Spacer()
                     Button("Encerrar sessão") { model.stop(endOnPC: true); presentation.wrappedValue.dismiss() }.foregroundColor(.red)
                 }
-                slider("IPD", $model.optics.ipdMm, 50...80, "%.0f mm")
-                slider("Campo de visão", $model.optics.fovDeg, 60...120, "%.0f°")
-                slider("Lente k1", $model.optics.k1, 0...0.8, "%.2f")
-                slider("Lente k2", $model.optics.k2, 0...1, "%.2f")
-                slider("Distância entre as imagens", $model.optics.sepMm, -20...20, "%.1f mm")
+                Picker("Telona", selection: Binding(get: { model.screenInput.modeOf(0) }, set: { model.setPtrMode($0) })) {
+                    Text("Mouse").tag(0); Text("Toque").tag(1)
+                }.pickerStyle(.segmented)
+                slider("IPD", $model.prefsV.optics.ipdMm, 50...80, "%.0f mm")
+                slider("Campo de visão", $model.prefsV.optics.fovDeg, 60...120, "%.0f°")
+                slider("Lente k1", $model.prefsV.optics.k1, 0...0.8, "%.2f")
+                slider("Lente k2", $model.prefsV.optics.k2, 0...1, "%.2f")
+                slider("Distância entre as imagens", $model.prefsV.optics.sepMm, -20...20, "%.1f mm")
                 if model.kind == .room {
-                    slider("Distância da tela", $model.screen.distance, 1...8, "%.1f m")
-                    slider("Largura da tela", $model.screen.width, 1...8, "%.1f m")
-                    Toggle("Tela curva", isOn: $model.screen.curved).onChange(of: model.screen.curved) { _ in model.applySettings() }
-                } else {
-                    Text("No Modo PC a imagem já vem do SteamVR com os dois olhos e a lente do driver: estes ajustes valem só para a Sala VR. A lente do SteamVR se ajusta no painel do driver (hmd_k1, hmd_k2, hmd_sep).")
+                    slider("Distância da tela", $model.prefsV.screen.distance, 1.5...4.5, "%.1f m")
+                    slider("Largura da tela", $model.prefsV.screen.width, 1.2...7.5, "%.1f m")
+                    slider("Tolerância do clique", $model.prefsV.tolPct, 0...100, "%.0f %%")
+                    toggle("Tela curva", $model.prefsV.screen.curved)
+                    toggle("Clicar olhando (1,2 s)", $model.prefsV.dwell)
+                    toggle("Conteúdo 3D lado a lado", $model.prefsV.sbs)
+                    Button("Tela de volta à frente") {
+                        model.prefsV.screen.az = 0; model.prefsV.screen.el = 0; model.prefsV.screen.yaw = 0
+                        model.prefsV.screen.pitch = 0; model.prefsV.screen.roll = 0; model.applySettings()
+                    }
+                }
+                toggle("Esticar em tela cheia", $model.prefsV.fsFill)
+                if model.kind == .pc {
+                    Text("No Modo PC a imagem já vem do SteamVR com os dois olhos e a lente do driver: os ajustes ópticos valem só para a Sala VR. A lente do SteamVR se ajusta no painel do driver (hmd_k1, hmd_k2, hmd_sep).")
                         .font(.footnote)
                 }
-                Text("Toque na tela para esconder este menu.").font(.footnote).foregroundColor(.secondary)
+                Text("Na sala: aponte com a pinça (cursor = bolinha entre os dedos), pince para clicar e segure para arrastar. Cantos = redimensionar; barra embaixo = mover a tela; barra de ferramentas: Teclado, Menu (mais opções), Centrar, Sair. Gamepad: gatilhos clicam, analógicos apontam, L1/R1 rolam, Start duas vezes = gamepad no PC.")
+                    .font(.footnote).foregroundColor(.secondary)
             }
             .padding(16)
         }
-        .frame(maxWidth: 560, maxHeight: 340)
-        .background(Color(.systemBackground).opacity(0.92)).cornerRadius(12)
+        .frame(maxWidth: 600, maxHeight: 360)
+        .background(Color(.systemBackground).opacity(0.94)).cornerRadius(12)
     }
 
     private func slider(_ title: String, _ v: Binding<Float>, _ r: ClosedRange<Float>, _ fmt: String) -> some View {
@@ -256,5 +526,9 @@ struct VRRoomScreen: View {
             Text("\(title): \(String(format: fmt, v.wrappedValue))").font(.subheadline)
             Slider(value: v, in: r, onEditingChanged: { editing in if !editing { model.applySettings() } })
         }
+    }
+
+    private func toggle(_ title: String, _ v: Binding<Bool>) -> some View {
+        Toggle(title, isOn: v).onChange(of: v.wrappedValue) { _ in model.applySettings() }
     }
 }

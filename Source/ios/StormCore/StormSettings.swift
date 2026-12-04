@@ -89,6 +89,22 @@ public final class StormSettings {
         set { defaults.set(newValue, forKey: Key.handsOn) }
     }
 
+    // Extras do 3DoF (Prefs.kt: leanon, leancm, baroon, barogain, extrassteam)
+    public var leanOn: Bool { get { defaults.bool(forKey: "leanon") } set { defaults.set(newValue, forKey: "leanon") } }
+    public var leanCm: Int {
+        get { defaults.object(forKey: "leancm") == nil ? 20 : min(max(defaults.integer(forKey: "leancm"), 2), 60) }
+        set { defaults.set(min(max(newValue, 2), 60), forKey: "leancm") }
+    }
+    public var baroOn: Bool { get { defaults.bool(forKey: "baroon") } set { defaults.set(newValue, forKey: "baroon") } }
+    public var baroGain: Float {
+        get { defaults.object(forKey: "barogain") == nil ? 1 : min(max(defaults.float(forKey: "barogain"), 0.3), 3) }
+        set { defaults.set(min(max(newValue, 0.3), 3), forKey: "barogain") }
+    }
+    public var extrasToSteam: Bool {
+        get { defaults.object(forKey: "extrassteam") == nil ? true : defaults.bool(forKey: "extrassteam") }
+        set { defaults.set(newValue, forKey: "extrassteam") }
+    }
+
     /// Padrão do Android: uma mão (`twoHands = false`).
     public var twoHands: Bool {
         get { defaults.bool(forKey: Key.twoHands) }

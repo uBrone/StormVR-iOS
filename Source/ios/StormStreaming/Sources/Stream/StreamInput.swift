@@ -11,8 +11,24 @@ public protocol StreamInputSink: AnyObject {
     func touch(type: UInt8, id: UInt32, x: Float, y: Float, pressure: Float) -> Int32
 }
 
-public final class NativeInputSink: StreamInputSink {
+/// Teclado, texto e gamepad (TvApps.kt: `sendVk`, `sendText`, `sendPad`).
+public protocol StreamKeySink: AnyObject {
+    func key(code: Int16, down: Bool, modifiers: Int32)
+    func text(_ s: String)
+    func controller(buttons: Int32, lt: UInt8, rt: UInt8, lx: Int16, ly: Int16, rx: Int16, ry: Int16)
+}
+
+public final class NativeInputSink: StreamInputSink, StreamKeySink {
     public init() {}
+    public func key(code: Int16, down: Bool, modifiers: Int32) { _ = storm_input_key(code, down ? 1 : 0, modifiers) }
+    public func text(_ s: String) {
+        let b = Array(s.utf8)
+        b.withUnsafeBufferPointer { p in p.baseAddress.map { _ = $0.withMemoryRebound(to: CChar.self, capacity: b.count) { storm_input_text($0, UInt32(b.count)) } } }
+    }
+    /// Controle 0, máscara 1 (um controle presente), como `sendControllerInput(0, 1, ...)` do Android.
+    public func controller(buttons: Int32, lt: UInt8, rt: UInt8, lx: Int16, ly: Int16, rx: Int16, ry: Int16) {
+        _ = storm_input_controller(0, 1, buttons, lt, rt, lx, ly, rx, ry)
+    }
     public func mouseMove(dx: Int16, dy: Int16) { _ = storm_input_mouse_move(dx, dy) }
     public func mousePosition(x: Int16, y: Int16, width: Int16, height: Int16) { _ = storm_input_mouse_position(x, y, width, height) }
     public func mouseButton(down: Bool, button: Int32) { _ = storm_input_mouse_button(down ? 1 : 0, button) }

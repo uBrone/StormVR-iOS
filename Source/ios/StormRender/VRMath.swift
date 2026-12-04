@@ -61,23 +61,70 @@ public enum VRMath {
     }
 }
 
-/// A telona da Sala VR (VrState: `surfPoint`, `intersectSurface`, `updateGeom`), plana ou curva. Sem órbita/giro da
-/// tela por enquanto (scrAz/scrEl/... = 0, o padrão do Android).
+/// Retângulo de um painel (VrState.Geom): na superfície (cx = arco s, cz = altura) ou, no teclado, no mundo.
+public struct VRGeom: Equatable {
+    public var cx: Float = 0, cy: Float = 0, cz: Float = 0, w: Float = 1, h: Float = 1
+    public init(cx: Float = 0, cy: Float = 0, cz: Float = 0, w: Float = 1, h: Float = 1) { self.cx = cx; self.cy = cy; self.cz = cz; self.w = w; self.h = h }
+    public func contains(s: Float, z: Float) -> Bool { abs(s - cx) <= w / 2 && abs(z - cz) <= h / 2 }
+}
+
+/// A telona da Sala VR (VrState: `surfPoint`, `intersectSurface`, `screenXf`, `updateGeom`), plana ou curva, com
+/// órbita em volta do usuário (azimute/elevação) e giro sobre o próprio centro (yaw/pitch/roll), em graus.
 public struct VRScreen: Equatable {
-    public static let texW: Float = 1600, texH: Float = 900          // proporção do display virtual (16:9)
+    public static let texW: Float = 1600, texH: Float = 900          // display virtual (16:9)
+    public static let tbW: Float = 3000, tbH: Float = 120             // barra de ferramentas
     public var width: Float = 3.6          // m
     public var distance: Float = 3.0       // m à frente
     public var wx: Float = 0               // centro (coordenada de arco)
     public var wz: Float = 0.5             // altura do centro em relação aos olhos
     public var curved = true
+    public var az: Float = 0, el: Float = 0, yaw: Float = 0, pitch: Float = 0, roll: Float = 0
     public init() {}
 
     public var height: Float { width * Self.texH / Self.texW }
     /// Curvatura K = 1/R (0 = plano): R = 1,25 × distância.
     public var curveK: Float { curved ? 1 / (distance * 1.25) : 0 }
+    public var isIdentity: Bool { az == 0 && el == 0 && yaw == 0 && pitch == 0 && roll == 0 }
+
+    // ---- painéis sobre a superfície (updateGeom)
+    public var win: VRGeom { VRGeom(cx: wx, cy: distance, cz: wz, w: width, h: height) }
+    public var tb: VRGeom {
+        let tbH = width * Self.tbH / Self.tbW, gap = width * 0.012
+        return VRGeom(cx: wx, cy: distance, cz: wz - height / 2 - gap - tbH / 2, w: width, h: tbH)
+    }
+    public var bar: VRGeom {
+        let t = tb, gap = width * 0.012, barH = width * 0.022
+        return VRGeom(cx: wx, cy: distance, cz: t.cz - t.h / 2 - gap - barH / 2, w: width * 0.25, h: barH)
+    }
+    public var handle: Float { width * 0.045 }
+    public func cornerS(_ i: Int) -> Float { wx + (i % 2 == 0 ? -1 : 1) * (width / 2 + handle * 0.35) }
+    public func cornerZ(_ i: Int) -> Float { wz + (i < 2 ? 1 : -1) * (height / 2 + handle * 0.35) }
+
+    static func rx(_ a: Float) -> simd_float3x3 { let c = cos(a), s = sin(a); return simd_float3x3(rows: [SIMD3(1, 0, 0), SIMD3(0, c, -s), SIMD3(0, s, c)]) }
+    static func ry(_ a: Float) -> simd_float3x3 { let c = cos(a), s = sin(a); return simd_float3x3(rows: [SIMD3(c, 0, s), SIMD3(0, 1, 0), SIMD3(-s, 0, c)]) }
+    static func rz(_ a: Float) -> simd_float3x3 { let c = cos(a), s = sin(a); return simd_float3x3(rows: [SIMD3(c, -s, 0), SIMD3(s, c, 0), SIMD3(0, 0, 1)]) }
+
+    /// mundo = A·local + b: p' = O·(C + Rs·(p − C)), C = centro da tela, Rs = yaw·pitch·roll, O = órbita (az, el).
+    public var transform: (a: simd_float3x3, b: SIMD3<Float>) {
+        let d = Float.pi / 180
+        let rs = Self.rz(yaw * d) * Self.rx(pitch * d) * Self.ry(roll * d)
+        let o = Self.rz(-az * d) * Self.rx(el * d)
+        let c = SIMD3(wx, distance, wz)
+        return (o * rs, o * (c - rs * c))
+    }
+
+    /// Centro da tela já com órbita/giro.
+    public var center: SIMD3<Float> { let t = transform; return t.a * SIMD3(wx, distance, wz) + t.b }
 
     /// Ponto da superfície na coordenada (s = arco, z = altura), `depth` m em direção ao usuário.
     public func point(s: Float, z: Float, depth: Float = 0) -> SIMD3<Float> {
+        let p = localPoint(s: s, z: z, depth: depth)
+        if isIdentity { return p }
+        let t = transform
+        return t.a * p + t.b
+    }
+
+    func localPoint(s: Float, z: Float, depth: Float) -> SIMD3<Float> {
         let k = curveK
         if k < 1e-4 { return SIMD3(s, distance - depth, z) }
         let phi = (s - wx) * k
@@ -86,6 +133,12 @@ public struct VRScreen: Equatable {
 
     /// Interseção de um raio com a superfície: (s, z) ou nil.
     public func intersect(origin o: SIMD3<Float>, direction d: SIMD3<Float>) -> SIMD2<Float>? {
+        if isIdentity { return intersectLocal(o, d) }
+        let t = transform, at = t.a.transpose
+        return intersectLocal(at * (o - t.b), at * d)
+    }
+
+    func intersectLocal(_ o: SIMD3<Float>, _ d: SIMD3<Float>) -> SIMD2<Float>? {
         let k = curveK
         if k < 1e-4 {
             if d.y < 0.05 { return nil }
