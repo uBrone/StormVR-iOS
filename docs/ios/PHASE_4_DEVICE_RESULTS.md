@@ -17,7 +17,7 @@ com a validação final do usuário.
 | S5 câmera tapada | "pouca textura ou pouca luz" → **FALLBACK 3DoF** exibido → normal ao destapar; 0 relocalizações absorvidas | DEVICE_VERIFIED |
 | S5 continuidade da posição no SteamVR | **pulo** visto no SteamVR (ver abaixo); decisão do usuário: manter (opção 1) | Comportamento do driver original, documentado (L-25) |
 | C1 envio | 100 Hz, 0 erros nas 3 sessões (4 643, 6 417 e 8 098 pacotes); 0 rejeitadas, 0 atrasadas, 0 `timeUs` corrigidos | DEVICE_VERIFIED |
-| C1 envio pelo **Wi-Fi doméstico** (PC 192.168.25.26, rota "Wi-Fi") | 3DoF, 2 min 19 s: 13 879 pacotes a 100 Hz, 0 erros, CPU 22%, 48 MB, latência local 2,4 ms | DEVICE_VERIFIED |
+| C1 envio pelo **Wi-Fi doméstico** (PC <IP-do-PC-no-Wi-Fi>, rota "Wi-Fi") | 3DoF, 2 min 19 s: 13 879 pacotes a 100 Hz, 0 erros, CPU 22%, 48 MB, latência local 2,4 ms | DEVICE_VERIFIED |
 | Desempenho (números medidos, sem metas) | 3DoF: CPU 16%, 46 MB, latência local 2,7 ms; 6DoF: CPU 55–64%, 114–116 MB, latência local 1,1–1,2 ms, atraso da câmera 36–37 ms; térmico normal (sessões de ~1 min) | medido |
 | S6–S9, C2, C3, V1–V2 | não executados ainda | PENDING |
 | E1–E3 estabilidade 5/15 min | não executados ainda | PENDING |
