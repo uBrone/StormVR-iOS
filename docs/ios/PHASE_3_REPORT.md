@@ -49,6 +49,22 @@ Pelas strings do binário público (sem executar nem descompilar): o driver v0.4
 - Arquivo: **`C:\Projetos\StormVR-iOS\artifacts\StormVR-f30a0c5a07db-unsigned.ipa`** (25.234.527 bytes; SHA-256 `3bf913a07996574ff0cb64030892c7ca75115e62df974f5761843d720fed3660`).
 - Sem assinatura: o Sideloadly assina com o seu Apple ID na instalação. Verificação automática do IPA no CI (`ipa-verification.json`): arm64, `iphoneos`, iOS mínimo 15.0, permissões de câmera, movimento e Rede Local presentes → OK.
 
+## 6.1 Resultado no aparelho — Parte A (SteamVR), 2026-12-04
+Executado pelo usuário: iPhone SE 2020 (`iPhone12,8`, iOS 18.6.2), app `f30a0c5`, Wi-Fi doméstico; PC Windows 11 com SteamVR 2.19.6 e o driver **compilado do fonte publicado** (`Source/pc_driver/package/stormvr`, instalado com `install.bat`; **não** é o driver v0.4, então o agente de autorização não participou).
+
+| Passo | App (relatório copiado) | `vrserver.txt` (driver) | Resultado |
+|---|---|---|---|
+| A1 Cabeça | 180 enviados (10.800 B), 0 erros | `Pose da cabeca: recebendo de <iPhone>` e, ~5 s depois do fim, `SEM PACOTES` (o `head_hold` de 5 s) | **DEVICE_VERIFIED** |
+| A2 Mãos | 180 enviados (16.560 B), 0 erros | `Maos rastreadas: recebendo de <iPhone>` e depois `SEM PACOTES` | **DEVICE_VERIFIED** |
+| A3 Controle direito | 180 enviados, **KbtCommand SET_MODE canal=AUTO** recebido em 20 ms (`4B 42 54 31 02 00 00 00`) | `Controle <iPhone> (celular) ocupa a mao DIREITA`, `Controle direito conectado`, `Canal do ESP32 (direito): Auto` | **DEVICE_VERIFIED** |
+| A4 Controle esquerdo | 180 enviados, KbtCommand SET_MODE recebido **no socket da 5558** | `… ocupa a mao ESQUERDA`, `Controle esquerdo conectado` | **DEVICE_VERIFIED** |
+| A5–A8 | não executados | — | pendente |
+
+Observações:
+- O driver identificou o iPhone como **celular** (não ESP32), como esperado pelos campos `rssi = 0`/`gyro = 0`.
+- Na abertura, os 4 sockets ficaram ~3,4 s em "aguardando rede: POSIX 50 (Network is down)" e depois em "socket preparado" — compatível com o pedido de permissão de Rede Local do iOS em andamento **[I]**. A tela continuou mostrando esse "último erro" depois da recuperação: melhoria de texto anotada para o próximo lote (sem build só para isso).
+- Com um monitor só, o driver usa o monitor principal como tela do "headset" (comportamento documentado no `LEIA-ME.txt` do driver); o teste foi feito lendo o log depois.
+
 ## 7. Limitações conhecidas desta fase
 - Compatibilidade com Apollo e SteamVR **real** ainda não comprovada; os testes automatizados usam um servidor Apollo **simulado** e um receptor UDP local (rotulados como tal).
 - Sunshine não está no roteiro desta fase.

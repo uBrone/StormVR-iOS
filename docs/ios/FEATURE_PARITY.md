@@ -558,7 +558,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 
 **F-PC-DIAG — Teste de conexão com o SteamVR** *(ferramenta de diagnóstico da Fase 3, não é funcionalidade do original)*
 - iOS: `PCLinkDiagnosticsView` — pacotes **sintéticos** rotulados nos 4 canais; níveis de evidência separados; reação a mudança de rede e ao segundo plano.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669) · Valid.: pendente (`PHASE_3_DEVICE_TEST.md` Parte A)
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669) · Valid.: **DEVICE_VERIFIED** para A1–A4 (cabeça, mãos e os 2 controles chegaram ao driver do fonte publicado; log do `vrserver.txt` e `KbtCommand` — `PHASE_3_REPORT.md` §6.1); A5–A8 pendentes; driver v0.4 não testado
 
 **F-DIAG-02 — Tela de licenças de terceiros** *(obrigação legal, não é funcionalidade do original)*
 - Viabilidade: Alta.
