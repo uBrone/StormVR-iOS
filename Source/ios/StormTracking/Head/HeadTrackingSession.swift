@@ -138,7 +138,7 @@ public final class HeadTrackingSession {
         if let hc = config.hands {
             let t = HandTracker(config: hc.tracker)
             let eng = engine
-            t.poseProvider = { f in eng.handPose(cameraToWorld: f.cameraToWorld) }
+            t.poseProvider = { f in eng.handFrame(cameraToWorld: f.cameraToWorld) }
             t.onEvent = { [weak self] e in self?.onEvent?(e) }
             if config.mode == .sixDoF, let src = ar {
                 src.hub.add(t)                     // 6DoF: os MESMOS quadros do ARKit (sem segunda captura)

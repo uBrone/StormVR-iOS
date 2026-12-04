@@ -66,8 +66,9 @@ public final class HandTracker: CameraFrameConsumer {
     }
 
     public let config: Config
-    /// Pose olho → cena para cada quadro (vem do `HeadTrackingEngine.handPose`).
-    public var poseProvider: ((CameraFrame) -> ScenePose)?
+    /// Pose olho → cena e giro da imagem para cada quadro (vem do `HeadTrackingEngine.handFrame`). Sem ele: pose
+    /// identidade e o giro do lado escolhido (`CameraFrame.orientation`).
+    public var poseProvider: ((CameraFrame) -> (pose: ScenePose, rotation: Int))?
     public var onEvent: ((String) -> Void)?
 
     private let lock = NSLock()
@@ -126,7 +127,7 @@ public final class HandTracker: CameraFrameConsumer {
         lock.lock(); let autoHalf = halfAuto; lock.unlock()
         let half = config.lite || autoHalf
         let target = half ? Self.fullWidth / 2 : Self.fullWidth
-        let pose = poseProvider?(frame) ?? .identity
+        let pr = poseProvider?(frame) ?? (ScenePose.identity, frame.orientation == .down ? 180 : 0)
         cond.lock()
         guard running else { cond.unlock(); return }
         let idx = pending >= 0 ? pending : (processing == 0 ? 1 : 0)
@@ -136,8 +137,8 @@ public final class HandTracker: CameraFrameConsumer {
             if let k = frame.intrinsics {
                 j.camera = HandCameraModel(fx: k.columns.0.x, fy: k.columns.1.y, cx: k.columns.2.x, cy: k.columns.2.y)
             }
-            j.rotation = frame.orientation == .down ? 180 : 0
-            j.pose = pose
+            j.rotation = pr.rotation
+            j.pose = pr.pose
             j.timestamp = frame.timestamp
             j.submitted = now
             let replaced = pending >= 0
@@ -238,8 +239,8 @@ public final class HandTracker: CameraFrameConsumer {
                 let res = try lm.detect(videoFrame: image, timestampInMilliseconds: ts)
                 let found = Self.landmarks(from: res)
                 let cam = j.inferenceCamera
-                let ghost = Float(j.width) / Float(Self.fullWidth)
-                let g = HandFrameGeometry(width: j.width, height: j.height, camera: cam, ghostScale: ghost)
+                let ghost = Float(max(j.width, j.height)) / Float(Self.fullWidth)
+                let g = HandFrameGeometry(width: j.outputWidth, height: j.outputHeight, camera: cam, ghostScale: ghost)
                 let now = ProcessInfo.processInfo.systemUptime
                 if ProcessInfo.processInfo.systemUptime - lastPreview > 0.33 {
                     lastPreview = ProcessInfo.processInfo.systemUptime
@@ -258,8 +259,8 @@ public final class HandTracker: CameraFrameConsumer {
                 diag.lastMs = ms; diag.avgMs = emaMs
                 diag.lastHands = res.landmarks.count
                 diag.overlay = frame.overlay
-                diag.overlayAspect = Double(j.width) / Double(max(j.height, 1))
-                diag.imageSize = "\(j.width)×\(j.height)\(j.rotation == 180 ? " (girada 180°)" : "")"
+                diag.overlayAspect = Double(j.outputWidth) / Double(max(j.outputHeight, 1))
+                diag.imageSize = "\(j.outputWidth)×\(j.outputHeight)\(j.rotation != 0 ? " (girada \(j.rotation)°)" : "")"
                 diag.halfResolution = halfAuto || config.lite
                 diag.swapVotes = stateProcessor.swapVotes
                 fpsCount += 1

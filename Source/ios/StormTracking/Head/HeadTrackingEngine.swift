@@ -197,6 +197,8 @@ public final class HeadTrackingEngine {
     private var lastAccelTime = 0.0
     private var snap = Snapshot()
     private var sceneEye = Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    private var sceneCamera = Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])      // câmera NATIVA → cena (giroscópio)
+    private var imageRotation: Int
     private var headScene = Vec3.zero
     private var mismatchSamples = 0
     /// Amostras seguidas (100 Hz) com a gravidade do lado oposto ao escolhido para avisar (~1,5 s).
@@ -205,6 +207,7 @@ public final class HeadTrackingEngine {
     public init(mode: HeadTrackingMode, landscape: HeadsetLandscape = .default, useAccelerometer: Bool = true) {
         self.mode = mode
         self.landscape = landscape
+        imageRotation = landscape == .topLeft ? 0 : 180
         position.useAccelerometer = useAccelerometer
         snap.mode = mode; snap.landscape = landscape
     }
@@ -267,6 +270,8 @@ public final class HeadTrackingEngine {
         guard let checkedPos = PoseValidator.position(pos) else { snap.rejectedPoses &+= 1; return nil }
 
         sceneEye = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(landscape)
+        sceneCamera = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(.topLeft)   // eixos nativos da câmera traseira
+        imageRotation = HeadFrames.uprightRotation(gravity: s.gravity, current: imageRotation)
         headScene = checkedPos.map { Vec3($0.x, -$0.z, $0.y) } ?? .zero      // SteamVR → cena (inverso de (x, z, −y))
         let t = clock.next(fromUptimeSeconds: s.timestamp, fallback: KbtClock.nowUs())
         let pose = HeadPose(quat: hq, position: checkedPos, timeUs: t, recenterCount: recenterCount)
@@ -316,8 +321,14 @@ public final class HeadTrackingEngine {
     ///   `VrRenderer.eyeToSceneFromAr` (eixos do AR → cena, giro `heading0 − yawOff`, origem `raw0`), com o mesmo
     ///   deslocamento de relocalização absorvido da posição da cabeça (`rebase`), para mãos e cabeça não se separarem.
     /// - Senão (3DoF, ou AR perdido): pela rotação do giroscópio e a posição atual da cabeça, como `invert(view)`.
-    public func handPose(cameraToWorld m: simd_float4x4?) -> ScenePose {
+    public func handPose(cameraToWorld m: simd_float4x4?) -> ScenePose { handFrame(cameraToWorld: m).pose }
+
+    /// Pose olho → cena e o giro da imagem (0/90/180/270) para um quadro: a imagem vai ao MediaPipe em pé pela
+    /// GRAVIDADE (no headset = o lado escolhido; na mão, em pé), e o "olho" é a câmera dessa imagem em pé.
+    public func handFrame(cameraToWorld m: simd_float4x4?) -> (pose: ScenePose, rotation: Int) {
         lock.lock(); defer { lock.unlock() }
+        let rot = imageRotation
+        let upright = HeadFrames.uprightCameraInNative(rotation: rot)
         if mode == .sixDoF, let m = m, position.haveRaw0 {
             let a = Mat3.rotZ(heading0 - position.yawOff)
             let arToRaw = Mat3([1, 0, 0, 0, 0, -1, 0, 1, 0])          // (x, y, z) → (x, −z, y): HeadFrames.arRaw
@@ -325,9 +336,9 @@ public final class HeadTrackingEngine {
                                    Vec3(Double(m.columns.1.x), Double(m.columns.1.y), Double(m.columns.1.z)),
                                    Vec3(Double(m.columns.2.x), Double(m.columns.2.y), Double(m.columns.2.z)))
             let t = HeadFrames.arRaw(Vec3(Double(m.columns.3.x), Double(m.columns.3.y), Double(m.columns.3.z))) + position.rebase - position.raw0
-            return ScenePose(rotation: a * arToRaw * cam * HeadFrames.uprightCameraInNative(landscape), translation: a * t)
+            return (ScenePose(rotation: a * arToRaw * cam * upright, translation: a * t), rot)
         }
-        return ScenePose(rotation: sceneEye, translation: headScene)
+        return (ScenePose(rotation: sceneCamera * upright, translation: headScene), rot)
     }
 
     public var reference: (heading0: Double, recenterCount: UInt32) {

@@ -192,7 +192,33 @@ public enum HeadFrames {
     /// Câmera traseira "em pé" (como a imagem vai ao MediaPipe) expressa nos eixos nativos da câmera (ARKit/AVFoundation:
     /// paisagem com o topo do celular à esquerda, que é `headInDevice(.topLeft)`). Topo à direita = imagem girada 180°.
     public static func uprightCameraInNative(_ l: HeadsetLandscape) -> Mat3 {
-        l == .topLeft ? Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1]) : Mat3([-1, 0, 0, 0, -1, 0, 0, 0, 1])
+        uprightCameraInNative(rotation: l == .topLeft ? 0 : 180)
+    }
+
+    /// Mesmo, para a imagem girada `rotation` graus no sentido horário (0/90/180/270), com a regra de pixels do
+    /// Android (`HandTracker.convert`): 90° → (x', y') = (H − v, u); 270° → (v, W − u). Colunas = eixos x, y, z do olho
+    /// "em pé" nos eixos GL da câmera nativa (x = +u, y = −v).
+    public static func uprightCameraInNative(rotation: Int) -> Mat3 {
+        switch rotation {
+        case 90: return Mat3.columns(Vec3(0, 1, 0), Vec3(-1, 0, 0), Vec3(0, 0, 1))
+        case 180: return Mat3([-1, 0, 0, 0, -1, 0, 0, 0, 1])
+        case 270: return Mat3.columns(Vec3(0, -1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1))
+        default: return Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])
+        }
+    }
+
+    /// Giro (0/90/180/270, horário) que deixa a imagem da câmera traseira em pé, pela gravidade no referencial do
+    /// aparelho (g). Eixos da imagem nativa: x = −y do aparelho, y (cima) = +x do aparelho. Só troca quando outra
+    /// orientação domina com folga (|componente| > 0,75) e o celular não está deitado; senão mantém `current`.
+    public static func uprightRotation(gravity g: Vec3, current: Int) -> Int {
+        guard g.isFinite else { return current }
+        let upX = g.y, upY = -g.x                         // "cima" (−gravidade) nos eixos da imagem nativa
+        let n = (upX * upX + upY * upY).squareRoot()
+        guard n > 0.5 else { return current }
+        let ux = upX / n, uy = upY / n
+        let scores: [(Int, Double)] = [(0, uy), (90, -ux), (180, -uy), (270, ux)]
+        let best = scores.max { $0.1 < $1.1 }!
+        return best.1 > 0.75 ? best.0 : current
     }
 
     /// Cena (x direita, y frente, z cima) → SteamVR: (x, y, z) → (x, z, −y) (VrRenderer.publishHeadPose).

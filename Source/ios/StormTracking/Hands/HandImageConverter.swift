@@ -13,8 +13,11 @@ public final class HandFrameJob {
     private(set) var cbcr: UnsafeMutableRawPointer?
     private var yCap = 0
     private var cCap = 0
-    /// Rotação horária (0/180) para deixar a imagem em pé.
+    /// Rotação horária (0/90/180/270) para deixar a imagem em pé.
     public var rotation = 0
+    /// Tamanho da imagem que vai ao MediaPipe (depois de girar).
+    public var outputWidth: Int { rotation == 90 || rotation == 270 ? height : width }
+    public var outputHeight: Int { rotation == 90 || rotation == 270 ? width : height }
     /// Intrínsecos da imagem NATIVA (antes de reduzir e girar) e o tamanho dela.
     public var camera = HandCameraModel(fx: 0, fy: 0, cx: 0, cy: 0)
     public var nativeWidth = 0
@@ -119,23 +122,29 @@ final class HandImageConverter {
     func convert(_ j: HandFrameJob) -> CVPixelBuffer? {
         guard j.width > 0, j.height > 0, let yp = j.y, let cp = j.cbcr, prepare(fullRange: j.fullRange) else { return nil }
         let w = j.width, h = j.height
-        guard let out = buffer(width: w, height: h) else { return nil }
+        guard let out = buffer(width: j.outputWidth, height: j.outputHeight) else { return nil }
         CVPixelBufferLockBaseAddress(out, [])
         defer { CVPixelBufferUnlockBaseAddress(out, []) }
         guard let base = CVPixelBufferGetBaseAddress(out) else { return nil }
         var srcY = vImage_Buffer(data: yp, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: w)
         var srcC = vImage_Buffer(data: cp, height: vImagePixelCount(h / 2), width: vImagePixelCount(w / 2), rowBytes: w)
-        var dst = vImage_Buffer(data: base, height: vImagePixelCount(h), width: vImagePixelCount(w),
+        var dst = vImage_Buffer(data: base, height: vImagePixelCount(j.outputHeight), width: vImagePixelCount(j.outputWidth),
                                 rowBytes: CVPixelBufferGetBytesPerRow(out))
         let bgra: [UInt8] = [3, 2, 1, 0]          // ARGB → BGRA
-        if j.rotation == 180 {
+        if j.rotation != 0 {
             let need = w * h * 4
             if need > tempCap { free(temp); temp = malloc(need); tempCap = need }
             var tmp = vImage_Buffer(data: temp, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: w * 4)
             guard vImageConvert_420Yp8_CbCr8ToARGB8888(&srcY, &srcC, &tmp, &info, bgra, 255, vImage_Flags(kvImageNoFlags)) == kvImageNoError
             else { return nil }
             var black: [UInt8] = [0, 0, 0, 255]
-            guard vImageRotate90_ARGB8888(&tmp, &dst, UInt8(kRotate180DegreesClockwise), &black, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+            let c: Int
+            switch j.rotation {
+            case 90: c = kRotate90DegreesClockwise
+            case 270: c = kRotate270DegreesClockwise
+            default: c = kRotate180DegreesClockwise
+            }
+            guard vImageRotate90_ARGB8888(&tmp, &dst, UInt8(c), &black, vImage_Flags(kvImageNoFlags)) == kvImageNoError
             else { return nil }
         } else {
             guard vImageConvert_420Yp8_CbCr8ToARGB8888(&srcY, &srcC, &dst, &info, bgra, 255, vImage_Flags(kvImageNoFlags)) == kvImageNoError

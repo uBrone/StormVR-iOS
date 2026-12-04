@@ -112,6 +112,31 @@ final class HandMathTests: XCTestCase {
         XCTAssertEqual(native.scaled(0.5), HandCameraModel(fx: 250, fy: 255, cx: 165, cy: 85))
     }
 
+    func testImageRotated90And270RecoverTheSameNativePoint() {
+        // regra de pixels do Android: 90° → (H − v, u); 270° → (v, W − u)
+        let native = HandCameraModel(fx: 500, fy: 510, cx: 330, cy: 170)
+        let W: Float = 640, H: Float = 360
+        let pn = SIMD3<Float>(0.05, -0.02, -0.4)
+        let z = -pn.z
+        let u = native.cx + native.fx * pn.x / z, v = native.cy + native.fy * (-pn.y) / z
+        for (rot, px) in [(90, (H - v, u)), (270, (v, W - u))] {
+            let cam = native.rotated(rot, w: W, h: H)
+            let pose = ScenePose(rotation: HeadFrames.uprightCameraInNative(rotation: rot), translation: .zero)
+            let p = HandProcessor.backProject(u: px.0, v: px.1, z: z, camera: cam, pose: pose)
+            XCTAssertEqual(p.0, pn.x, accuracy: 1e-5, "\(rot)"); XCTAssertEqual(p.1, pn.y, accuracy: 1e-5, "\(rot)")
+            XCTAssertEqual(p.2, pn.z, accuracy: 1e-5, "\(rot)")
+        }
+    }
+
+    func testUprightRotationFollowsGravityWithHysteresis() {
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(-1, 0, 0), current: 180), 0)    // headset, topo à esquerda
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(1, 0, 0), current: 0), 180)     // headset, topo à direita
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(0, -1, 0), current: 0), 90)     // na mão, em pé
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(0, 1, 0), current: 0), 270)     // em pé, de cabeça para baixo
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(0, 0, -1), current: 90), 90)    // deitado na mesa: mantém
+        XCTAssertEqual(HeadFrames.uprightRotation(gravity: Vec3(-0.7, -0.7, 0), current: 90), 90) // a 45°: mantém
+    }
+
     func testPinchRatioOpenAndClosedAndTinyGhost() throws {
         let open = try XCTUnwrap(HandProcessor.pinchRatio(Synth.hand(depth: 0.4, u0: 300, v0: 250), width: Synth.W, height: Synth.H, ghostScale: 1))
         // polegar-indicador 8,06 cm ÷ pulso-médio 8,56 cm, em 3D e em 2D (mão paralela à imagem)
@@ -350,6 +375,23 @@ final class HandImageTests: XCTestCase {
         // (0,0) girado = nativo (63, 31): 63·2 + 100 = 226
         XCTAssertEqual(Int(bgra(out, x: 0, y: 0)[0]), 226, accuracy: 1)
         XCTAssertEqual(Int(bgra(out, x: 63, y: 31)[0]), 0, accuracy: 1)
+    }
+
+    func testRotation90SwapsSizeAndFollowsThePixelRule() throws {
+        // 90° horário: nativo (u, v) → (H − 1 − v, u)
+        let src = try ycbcr(width: 64, height: 32) { c, r in UInt8(c * 2 + (r == 31 ? 100 : 0)) }
+        let job = HandFrameJob()
+        XCTAssertTrue(job.copy(from: src, targetWidth: 64))
+        job.rotation = 90
+        XCTAssertEqual(job.outputWidth, 32); XCTAssertEqual(job.outputHeight, 64)
+        let out = try XCTUnwrap(HandImageConverter().convert(job))
+        XCTAssertEqual(CVPixelBufferGetWidth(out), 32); XCTAssertEqual(CVPixelBufferGetHeight(out), 64)
+        XCTAssertEqual(Int(bgra(out, x: 0, y: 0)[0]), 100, accuracy: 1)        // nativo (0, 31)
+        XCTAssertEqual(Int(bgra(out, x: 31, y: 63)[0]), 126, accuracy: 1)      // nativo (63, 0)
+        job.rotation = 270                                                       // (v, W − 1 − u)
+        let out2 = try XCTUnwrap(HandImageConverter().convert(job))
+        XCTAssertEqual(Int(bgra(out2, x: 31, y: 0)[0]), 226, accuracy: 1)      // nativo (63, 31)
+        XCTAssertEqual(Int(bgra(out2, x: 0, y: 63)[0]), 0, accuracy: 1)        // nativo (0, 0)
     }
 
     func testOnlyBiplanarYCbCrIsAccepted() {

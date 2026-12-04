@@ -222,6 +222,6 @@ Código em `Source/ios/StormTracking/Hands/` e `Camera/AVCameraSource.swift`; li
 | Envio | KBH1 pela 5557 no mesmo `PCLink` da cabeça, ≤ 60/s, depois do pacote da cabeça | `PcLink.handLoop` |
 | Diagnóstico | desenho 2D dos 21 pontos, qps, ms por quadro, atraso da câmera, delegate, socket | painel dentro do VR (`info()`) |
 
-Diferenças assumidas: imagem 640×360 (L-26); `twoHands` e "mãos ligadas" guardados no aparelho (no Android ficam só
+Diferenças assumidas: o giro da imagem para o MediaPipe (0/90/180/270) vem da GRAVIDADE, com folga, e não do lado escolhido no headset (no headset dá o mesmo resultado do Android, que usa a rotação da tela; na mão, em pé, a imagem continua em pé — antes chegava virada 90° e o reconhecimento piorava); imagem 640×360 (L-26); `twoHands` e "mãos ligadas" guardados no aparelho (no Android ficam só
 na sessão); a previsão das mãos roda no laço de envio (~100 Hz) e não no de render; não portados nesta fase: cursor,
 arrastar/zoom, toque no teclado e mãos em 3D (Sala VR, Fase 7), controle de pontos (F-HT-09).
