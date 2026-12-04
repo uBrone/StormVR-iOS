@@ -211,10 +211,11 @@ final class StreamModel: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { s.stop() }
     }
 
-    func endSession() async {
+    /// "Encerrar sessão": desconecta e pede ao PC para fechar o app (`quitApp`), sem prender a tela.
+    func endSessionInBackground() {
         timer?.invalidate()
-        status = "Encerrando a sessão no PC…"
-        await session.endSession()
+        let s = session
+        Task.detached(priority: .userInitiated) { await s.endSession() }
     }
 
     var report: String {
@@ -224,7 +225,7 @@ final class StreamModel: ObservableObject {
                    "app \(session.app.appName) · \(session.config.width)×\(session.config.height) @ \(session.config.fps) · \(session.config.bitrateKbps) kbps · áudio no PC \(session.config.localAudio ? "sim" : "não")",
                    "rede: \(s.streamingRemotely == 0 ? "local" : (s.streamingRemotely == 1 ? "remota" : "automática")) · pacote \(s.packetSize) B · formatos oferecidos \(s.formats)",
                    "vídeo: \(s.video.codec) \(s.video.size) · recebidos \(s.video.received) · decodificados \(s.video.decoded) · mostrados \(shown) · \(String(format: "%.0f", fps)) qps na tela",
-                   String(format: "decodificação: %.1f ms (média %.1f) · erros %llu · pedidos de IDR %llu", s.video.lastDecodeMs, s.video.avgDecodeMs, s.video.errors, s.video.idrRequests),
+                   String(format: "decodificação: %.1f ms (média %.1f) · erros %llu · IDR pedidos pelo decodificador %llu · IDR enviados ao PC %llu", s.video.lastDecodeMs, s.video.avgDecodeMs, s.video.errors, s.video.idrRequests, s.idrSent),
                    String(format: "latência LOCAL: PC (captura→envio) %.1f ms · chegada→decodificador %.1f ms · RTT %@", s.hostLatencyMs, s.networkLatencyMs,
                           s.rttMs.map { "\($0) ± \(s.rttVarMs ?? 0) ms" } ?? "—"),
                    String(format: "áudio: buffer %.0f ms · descartados %llu quadros · faltas %llu", s.audioBufferedMs, s.audioDropped, s.audioUnderruns),
@@ -285,7 +286,8 @@ struct StreamScreen: View {
         .actionSheet(isPresented: $menu) {
             ActionSheet(title: Text("Moonlight"), buttons: [
                 .destructive(Text("■ Encerrar sessão (fecha o app no PC)")) {
-                    Task { await model.endSession(); presentation.wrappedValue.dismiss() }
+                    model.endSessionInBackground()          // sai na hora; o pedido ao PC segue em segundo plano
+                    presentation.wrappedValue.dismiss()
                 },
                 .default(Text("⏏ Só sair (o PC continua rodando)")) { presentation.wrappedValue.dismiss() },
                 .default(Text(StreamModel.mouseNames[model.mouseMode] + " — trocar")) { model.cycleMouse() },

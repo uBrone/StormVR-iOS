@@ -9,6 +9,9 @@ public final class PCMRing {
     public let capacity: Int            // em quadros (amostras por canal)
     public var maxFrames: Int
     public var targetFrames: Int
+    /// Reserva antes de tocar (e de novo depois de esvaziar): evita tocar aos pedaços quando a rede oscila.
+    public var primeFrames: Int
+    private var primed = false
     private var buf: [Float]
     private var head = 0                // índice de leitura, em quadros
     private var count = 0
@@ -16,8 +19,8 @@ public final class PCMRing {
     public private(set) var dropped: UInt64 = 0          // quadros descartados por excesso
     public private(set) var underruns: UInt64 = 0        // leituras com falta (completadas com silêncio)
 
-    public init(channels: Int, capacity: Int, maxFrames: Int, targetFrames: Int) {
-        self.channels = channels; self.capacity = capacity
+    public init(channels: Int, capacity: Int, maxFrames: Int, targetFrames: Int, primeFrames: Int = 0) {
+        self.channels = channels; self.capacity = capacity; self.primeFrames = primeFrames
         self.maxFrames = min(maxFrames, capacity); self.targetFrames = min(targetFrames, maxFrames)
         buf = [Float](repeating: 0, count: channels * capacity)
     }
@@ -45,14 +48,16 @@ public final class PCMRing {
     @discardableResult
     public func read(into out: [UnsafeMutablePointer<Float>], frames: Int) -> Int {
         lock.lock(); defer { lock.unlock() }
-        let n = min(frames, count)
+        if !primed && count >= max(primeFrames, 1) { primed = true }
+        let n = primed ? min(frames, count) : 0
+        if primed && count <= frames { primed = primeFrames == 0 }     // esvaziou: volta a juntar a reserva
         for f in 0..<n {
             let r = (head + f) % capacity
             for c in 0..<min(channels, out.count) { out[c][f] = buf[r * channels + c] }
         }
         if n < frames {
             for c in 0..<out.count { for f in n..<frames { out[c][f] = 0 } }
-            if count == 0 || n < frames { underruns &+= 1 }
+            underruns &+= 1
         }
         head = (head + n) % capacity; count -= n
         return n
@@ -73,14 +78,15 @@ public final class StreamAudioPlayer {
     public func start(sampleRate: Int, channels: Int, samplesPerFrame: Int) -> Int32 {
         stop()
         self.sampleRate = sampleRate; self.channels = channels
-        // ~20 ms de alvo, no máximo ~60 ms acumulados; capacidade de 0,5 s
-        let r = PCMRing(channels: channels, capacity: sampleRate / 2, maxFrames: sampleRate * 60 / 1000,
-                        targetFrames: max(samplesPerFrame * 2, sampleRate * 20 / 1000))
+        // reserva de ~40 ms antes de tocar (e depois de esvaziar), alvo ~40 ms, teto ~120 ms; capacidade de 0,5 s
+        let r = PCMRing(channels: channels, capacity: sampleRate / 2, maxFrames: sampleRate * 120 / 1000,
+                        targetFrames: max(samplesPerFrame * 4, sampleRate * 40 / 1000),
+                        primeFrames: max(samplesPerFrame * 4, sampleRate * 40 / 1000))
         ring = r
         do {
             let s = AVAudioSession.sharedInstance()
             try s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try? s.setPreferredIOBufferDuration(0.005)
+            try? s.setPreferredIOBufferDuration(0.01)
             try s.setActive(true)
             let e = AVAudioEngine()
             guard let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(sampleRate),

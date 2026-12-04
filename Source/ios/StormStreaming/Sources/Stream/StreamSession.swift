@@ -91,6 +91,7 @@ public final class StreamSession {
         public var streamingRemotely: Int32 = 2
         public var packetSize: Int32 = 1392
         public var formats = ""
+        public var idrSent: UInt64 = 0            // pedidos de quadro completo enviados (keep-alive + recuperação)
         public init() {}
     }
 
@@ -239,7 +240,12 @@ public final class StreamSession {
         }
         cb.log = { c, m in
             guard let m = m else { return }
-            Unmanaged<StreamSession>.fromOpaque(c!).takeUnretainedValue().log("core: " + String(cString: m))
+            let s = Unmanaged<StreamSession>.fromOpaque(c!).takeUnretainedValue()
+            let text = String(cString: m)
+            if text.hasPrefix("IDR frame request sent") {          // keep-alive a cada 1,2 s: só conta
+                s.lock.lock(); s.info.idrSent &+= 1; s.lock.unlock(); return
+            }
+            s.log("core: " + text)
         }
         cb.videoSetup = { c, fmt, w, h, fps in
             let s = Unmanaged<StreamSession>.fromOpaque(c!).takeUnretainedValue()
@@ -385,7 +391,12 @@ public final class StreamSession {
     /// "Encerrar sessão": desconecta e manda o PC fechar o app (`endSession` → `quitApp`).
     public func endSession() async {
         stop()
-        _ = try? await client.cancel()
+        do {
+            let ok = try await client.cancel()
+            log(ok ? "PC: app encerrado" : "PC: não encerrou o app (cancel=0)")
+        } catch {
+            log("PC: falha ao encerrar o app: \((error as? NvHTTPError)?.description ?? error.localizedDescription)")
+        }
     }
 }
 

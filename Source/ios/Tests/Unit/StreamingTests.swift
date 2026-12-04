@@ -138,6 +138,21 @@ final class PCMRingTests: XCTestCase {
         XCTAssertEqual(r.underruns, 1)
     }
 
+    func testPrimingWaitsForReserveAndRefillsAfterEmptying() {
+        let r = PCMRing(channels: 1, capacity: 64, maxFrames: 64, targetFrames: 32, primeFrames: 4)
+        var out = [Float](repeating: 9, count: 2)
+        let one: [Int16] = [16384, 16384, 16384]
+        one.withUnsafeBufferPointer { r.write($0.baseAddress!, frames: 3) }
+        XCTAssertEqual(out.withUnsafeMutableBufferPointer { r.read(into: [$0.baseAddress!], frames: 2) }, 0)   // 3 < 4: silêncio
+        XCTAssertEqual(out, [0, 0])
+        one.withUnsafeBufferPointer { r.write($0.baseAddress!, frames: 1) }                                       // 4: toca
+        XCTAssertEqual(out.withUnsafeMutableBufferPointer { r.read(into: [$0.baseAddress!], frames: 2) }, 2)
+        XCTAssertEqual(out, [0.5, 0.5])
+        XCTAssertEqual(out.withUnsafeMutableBufferPointer { r.read(into: [$0.baseAddress!], frames: 2) }, 2)  // esvaziou
+        one.withUnsafeBufferPointer { r.write($0.baseAddress!, frames: 2) }                                       // 2 < 4: espera
+        XCTAssertEqual(out.withUnsafeMutableBufferPointer { r.read(into: [$0.baseAddress!], frames: 2) }, 0)
+    }
+
     func testExcessIsDroppedDownToTarget() {
         let r = PCMRing(channels: 1, capacity: 100, maxFrames: 10, targetFrames: 4)
         let pcm = (0..<12).map { Int16($0 * 1000) }

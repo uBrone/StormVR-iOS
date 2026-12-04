@@ -42,6 +42,15 @@ SHA-256 `086ec6eab99f1fa11166eef3c2f433aa12b88d3c03a2528083ae3e24963b53a3`; `ver
 | P6-4 | Gamepad → PC (`MoonPad`) e mapeamento |
 | P6-5 | Toque nativo no Apollo; rolagem e arrastar no touchpad |
 
+| P6-6 | Picotes no áudio (build 19: "faltas 172"). Corrigido no build seguinte com reserva de ~40 ms; reconfirmar |
+| P6-7 | "Encerrar sessão" não fez nada visível (build 19). Agora sai na hora e o pedido ao PC vai em segundo plano; reconfirmar |
+
+**Resultado físico parcial (2026-12-04, build 19, b631e09, iPhone SE 2):** Desktop e Big Picture transmitidos; HEVC
+1920×1080, 543/543 quadros decodificados, 0 erros, 3,5 ms por quadro; latências locais: PC 1,6 ms, chegada→
+decodificador 2,7 ms, RTT 7 ms; áudio no celular e no PC ("Áudio também no PC" ligado, padrão do Android); mouse
+absoluto e touchpad funcionando; "Só sair" funcionando. ~13 qps com o Desktop parado (o Apollo só envia quando a
+imagem muda). Problemas: P6-6 e P6-7.
+
 Roteiro: **Moonlight** → PC pareado → toque em **Desktop**.
 1. Vídeo aparece em paisagem; áudio sai no celular.
 2. Mouse absoluto: tocar move e clica; menu ■ → trocar para touchpad e testar mover/clicar/2 dedos.
