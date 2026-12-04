@@ -26,8 +26,8 @@
 | L-17 | Taxa de atualização do barômetro | F-VR-07 | Parcial |
 | L-18 | Sem acesso ao endereço MAC/ao `requestMtu` em BLE | F-CTL-01 | Total |
 | L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4: clique "Sim" no PC |
-| L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Pendente: IP manual (paridade com o código publicado) |
-| L-21 | Apollo 0.4.6 não implementa `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | Parcial: o celular apaga o certificado; o PC só esquece pelo painel do Apollo |
+| L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Contornada: busca mDNS do Apollo (`_nvstream._tcp`) + IP manual; broadcast da v0.4 não portado |
+| L-21 | Apollo 0.4.6 e Sunshine não implementam `/unpair` (HTTP 404) | F-ML-02 (desparear pelo celular) | EXTERNAL_LIMITATION: o app não apaga nada no 404 e guia ao painel (Pareamento por PIN > Gerenciamento de Dispositivos); "Apagar só neste celular" é ação separada |
 
 ---
 
@@ -152,15 +152,23 @@
 
 ### L-20 — Busca automática de PCs da v0.4
 - **Causa:** o APK v0.4 tem `net/Discovery` e `moonlight/PcDiscovery` (busca automática por broadcast UDP), mas o código-fonte não foi publicado (`AUDIT.md` §19). Além disso, receber broadcast/multicast no iOS exige o entitlement `com.apple.developer.networking.multicast` (L-06), que o sideload com conta gratuita não concede.
-- **Situação na Fase 3:** os PCs são adicionados **pelo IP** (exatamente como no código publicado, `MoonlightActivity.kt:45-52`). A tela do Moonlight diz isso ao usuário.
-- **Alternativa futura (extra opcional):** mDNS `_nvstream._tcp` com `NWBrowser` (o Apollo anuncia esse serviço), que não exige o entitlement de multicast, só `NSBonjourServices` e a permissão de Rede Local.
-- **Equivalência:** Pendente (documentado; não implementado).
+- **Situação (revisão da Fase 3):**
+  - Implementada a busca mDNS `_nvstream._tcp` com `NWBrowser` (`PCDiscovery.swift`). O Apollo e o Sunshine anunciam esse serviço [V].
+  - Usa `NSBonjourServices` e a permissão de Rede Local, sem o entitlement de multicast.
+  - O IP manual continua, inclusive `IP:porta`.
+  - O broadcast/agente da v0.4 **não** foi portado.
+- **Equivalência:** Contornada. Encontra o PC pelo Apollo, não pelo agente da v0.4. BUILD_VERIFIED; validação física PENDING (`PHASE_3_REVIEW.md` R5).
 
 ### L-21 — Apollo não aceita desparear pelo celular
 - **Evidência (2026-12-04):** Apollo 0.4.6 responde **404** a `GET http://<PC>:47989/unpair` (testado no PC do usuário), enquanto `serverinfo` responde 200. O app Android original faz a mesma chamada (`NvHTTP.unpair`, `NvHTTP.java:809-811`), então o comportamento é o mesmo nos dois.
 - **Consequência:** "Desparear" no celular apaga o certificado fixado aqui, mas o Apollo continua lembrando do aparelho até ele ser removido no painel web (`https://localhost:47990`).
-- **Tratamento:** o app avisa que o PC não confirmou; a mensagem passará a orientar a remoção no painel (melhoria anotada no `PHASE_3_REPORT.md`). Nenhum contorno.
-- **Equivalência:** Parcial (idêntica ao Android).
+- **Causa [V]:** o Apollo 0.4.6 e o Sunshine atual não têm a rota `unpair` para o cliente; só a API administrativa do painel (`/api/clients/unpair`, com login). O Moonlight oficial também recebe 404 e não despareia (`PcView.doUnpair`).
+- **Tratamento (revisão da Fase 3):**
+  - "Desparear no PC" confere o estado antes e depois.
+  - No 404, **não apaga nada** e mostra o caminho no painel: Pareamento por PIN > Gerenciamento de Dispositivos.
+  - "Apagar pareamento só neste celular" é uma ação separada, com confirmação.
+  - Não se usam credenciais do painel.
+- **Equivalência:** EXTERNAL_LIMITATION. Tratamento BUILD_VERIFIED; físico PENDING (`PHASE_3_REVIEW.md` R4).
 
 ---
 

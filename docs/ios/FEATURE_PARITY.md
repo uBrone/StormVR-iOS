@@ -294,7 +294,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `app/moonlight/MoonlightActivity.kt:45-52`, `MoonlightStore.java:20-34`.
 - Viabilidade: Alta.
 - Aceitação: adicionar e remover hosts; persistência.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: adicionar/remover por IP, suite `stormvr_moonlight`, persistência) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B1, B7, B12)
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: adicionar/remover por IP, suite `stormvr_moonlight`, persistência; revisão: `IP:porta` como o Moonlight, certificado por endereço, "Remover" com confirmação quando há pareamento — CI 47323308764) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B1, B7, B12); `IP:porta` PENDING (R6 de `PHASE_3_REVIEW.md`)
 
 **F-ML-02 — Pareamento por PIN (cert RSA-2048, SHA-256/SHA-1, pinning)**
 - Originais: `mlc/java/com/limelight/nvstream/http/PairingManager.java:187-316`; `binding/crypto/AndroidCryptoProvider.java`; `NvHTTP.java:138-175`.
@@ -302,14 +302,14 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Média.
 - Riscos: R4.
 - Aceitação: parear com Apollo **e** Sunshine reais; o certificado fixado sobrevive ao reinício.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: PIN, SHA-256/SHA-1, identidade no Keychain, certificado fixado, restauração em falha; testado contra servidor simulado e vetores do Java) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B2–B5, B8, B9, B11); B10: o Apollo não implementa `/unpair` (L-21); B13 pendente; Sunshine não testado
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: PIN, SHA-256/SHA-1, identidade no Keychain, certificado fixado, restauração em falha; testado contra servidor simulado e vetores do Java) · Valid.: **DEVICE_VERIFIED** com Apollo 0.4.6 (B2–B5, B8, B9, B11); B10: o Apollo não implementa `/unpair` (L-21). Revisão (`PHASE_3_REVIEW.md` itens 7–9, CI 47323308764): "Desparear no PC" confere antes/depois como o Moonlight oficial e, no 404, não apaga nada e orienta o painel; "Apagar só neste celular" separado; aviso distingue certificado do PC trocado de aparelho apagado no painel — BUILD_VERIFIED, físico PENDING (R4). B13: lógica BUILD_VERIFIED (simulado), teste isolado preparado, físico PENDING (R6). Sunshine: compatível pelo código, não testado
 
 **F-ML-03 — Descoberta de computadores**
 - Original (código publicado): **não existe** mDNS (só IP manual) [V]. O APK v0.4 tem descoberta por broadcast UDP (V04-02), sem fonte publicado.
-- iOS: paridade = IP manual. mDNS via `NWBrowser` (`_nvstream._tcp`) é **extra opcional** e exige `NSBonjourServices`.
+- iOS: IP manual (paridade) + busca mDNS via `NWBrowser` (`_nvstream._tcp`, o que o Apollo e o Sunshine anunciam [V]), com `NSBonjourServices`; sem entitlement de multicast. O broadcast da v0.4 não foi portado (protocolo sem fonte e exigiria o entitlement).
 - Viabilidade: Alta.
 - Aceitação: IP manual funcional.
-- Impl.: IN_PROGRESS (Fase 3: IP manual = paridade com o código publicado; busca automática da v0.4 pendente, L-20) · Valid.: NOT_STARTED
+- Impl.: BUILD_VERIFIED (revisão da Fase 3, CI 47323308764: `PCDiscovery`, IP manual mantido) · Valid.: IP manual DEVICE_VERIFIED; busca automática PENDING (R5 de `PHASE_3_REVIEW.md`)
 
 **F-ML-04 — Lista de aplicativos + capas (box art)**
 - Originais: `NvHTTP.java:783-816`; `vr/TvApps.kt:135-187`.
@@ -558,7 +558,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 
 **F-PC-DIAG — Teste de conexão com o SteamVR** *(ferramenta de diagnóstico da Fase 3, não é funcionalidade do original)*
 - iOS: `PCLinkDiagnosticsView` — pacotes **sintéticos** rotulados nos 4 canais; níveis de evidência separados; reação a mudança de rede e ao segundo plano.
-- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669) · Valid.: **DEVICE_VERIFIED** para A1–A4 (cabeça, mãos e os 2 controles chegaram ao driver do fonte publicado; log do `vrserver.txt` e `KbtCommand` — `PHASE_3_REPORT.md` §6.1); A5–A8 também DEVICE_VERIFIED (A6: erros contados durante a queda e o driver voltou a receber na mesma sessão após a rede voltar); validado também pelo Acesso Pessoal via USB; driver v0.4 não testado
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669) · Valid.: **DEVICE_VERIFIED** para A1–A4 (cabeça, mãos e os 2 controles chegaram ao driver do fonte publicado; log do `vrserver.txt` e `KbtCommand` — `PHASE_3_REPORT.md` §6.1); A5–A8 também DEVICE_VERIFIED (A6: erros contados durante a queda e o driver voltou a receber na mesma sessão após a rede voltar); validado também pelo Acesso Pessoal via USB; driver v0.4 não testado (análise estática em `PHASE_3_REVIEW.md` §10, R8). Revisão (itens 1–5, CI 47323308764): rede do Acesso Pessoal, rota por canal, registro agrupado, erro ativo × histórico, estado na falha, recepção rearmada após erro, histórico de 5 sessões — BUILD_VERIFIED, físico PENDING (R1–R3)
 
 **F-DIAG-02 — Tela de licenças de terceiros** *(obrigação legal, não é funcionalidade do original)*
 - Viabilidade: Alta.

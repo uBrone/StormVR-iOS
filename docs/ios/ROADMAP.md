@@ -60,6 +60,14 @@ Ajuste em relação à ordem sugerida no pedido: a **Fase 3** fica só com proto
 - `launch`/`resume`/`cancel` implementados e testados contra o servidor simulado, **fora** da interface até a Fase 6;
 - busca automática de PCs (v0.4) pendente (`LIMITATIONS.md` L-20).
 
+**Revisão e consolidação (2026-12-04, `PHASE_3_REVIEW.md`):** Partes A e B validadas no aparelho antes da revisão. A revisão corrigiu os 7 problemas do teste físico, mais 1 defeito achado na auditoria (recepção UDP não rearmada após erro). Também:
+- despareamento: remoto separado do local;
+- B13 com teste isolado (segunda instância do Apollo);
+- `IP:porta`;
+- busca mDNS `_nvstream._tcp`.
+
+Código BUILD_VERIFIED (CI 47323308764). Validação física desses itens PENDING (roteiro R1–R8). Driver v0.4: análise estática e procedimento manual de teste e restauração (R8). Sunshine: compatível pelo código, sem teste físico. **A Fase 4 não foi iniciada.**
+
 ## Fase 4 — Rastreamento da cabeça
 **Entregas**
 - `MotionSource`, `HeadPoseEstimator` (3DoF, predição, recentro, extras lean/barômetro).
