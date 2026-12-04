@@ -112,7 +112,9 @@ integração final e o Pull Request.
 **Estimativa:** 6–10 dias. `HandTracker.kt` tem 877 linhas, mais `HandPrior`/`DotDetector`, conversão de imagem e ajuste fino no aparelho.
 **Riscos:** R1, R6, R7.
 
-**Estado (2026-12-04): IMPLEMENTADA e BUILD_VERIFIED (CI 47382143758, 162 testes), aguardando o roteiro físico curto** (`PHASE_5_REPORT.md`). Feito: núcleo
+**Estado (2026-12-04): ENCERRADA COM RESSALVAS pelo usuário.** Build 15 (3570621, CI 47393848402, 165 testes): no iPhone SE 2,
+3DoF, 2 mãos com lados corretos, imagem em pé, 59/60 qps (9 ms/quadro na GPU), pinça liga/solta; no SteamVR o controle segue a
+mão. Pendências P5-2..P5-9 (`PHASE_5_REPORT.md`). Feito: núcleo
 portado 1:1 (`StormTracking/Hands`), MediaPipe `.video` com GPU→CPU e auto-ajuste, quadros do ARKit (6DoF) e da
 AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arrastar/zoom, toque no teclado e mãos em 3D
 (Sala VR, Fase 7); controle de pontos (F-HT-09); harness JVM (os testes usam esperados independentes).

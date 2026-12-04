@@ -60,6 +60,14 @@ Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA e BUILD_VERIF
 como um controle, como no Android). Rotação e estabilidade ficaram como P5-7 e P5-8, para tratar com o autor original
 depois do Pull Request (decisão do usuário: priorizar as fases).
 
+| P5-9 | Pinça às vezes liga/solta num único quadro ao abrir e fechar a mão (razão 0,25 → 0,72 em 16 ms, build 15). Comparar com o Android antes de mexer na histerese |
+
+**Resultado físico (2026-12-04, build 15, commit 3570621, iPhone SE 2 / iOS 18.6.2, 3DoF):** imagem do MediaPipe em pé
+(360×640, girada 90° pela gravidade; antes vinha deitada), 2 mãos detectadas com esquerda/direita corretas (confirmado pelo
+usuário), 59/60 qps, 9 ms por quadro (GPU), 0 erros, KBH1 a 50 pacotes/s sem erros; pinças feitas de propósito ligaram e
+soltaram. Usuário: "bem melhor que o anterior". **Fase 5 encerrada com ressalvas pelo usuário.** Não testados: 6DoF + mãos,
+profundidade com régua, segundo plano (P5-2..P5-4).
+
 Pendências P3-1..P3-6 e P4-1..P4-6 continuam abertas (`VALIDATION_SUMMARY.md`).
 
 ## 6. Roteiro físico curto
