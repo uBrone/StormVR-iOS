@@ -52,16 +52,15 @@ final class FeatureCatalogTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    /// Fase 3: só o diagnóstico do PCLink e o apoio estão completos; o Moonlight é PARCIAL (sem streaming).
-    /// Rastreamento e VR continuam indisponíveis (regra: não simular funcionamento).
+    /// Fase 4: rastreamento 3DoF, diagnóstico do PCLink e apoio completos; Moonlight (sem streaming) e 6DoF (sem mãos)
+    /// são PARCIAIS. Sala VR, saber, controles etc. continuam indisponíveis (regra: não simular funcionamento).
     func testOnlyPortedFeaturesAreAvailable() {
         let available = FeatureCatalog.all.filter { $0.availability.isAvailable }.map(\.id)
-        XCTAssertEqual(available, ["F-PC-DIAG", "F-UI-05"])
+        XCTAssertEqual(available, ["F-PC-01", "F-PC-DIAG", "F-UI-05"])
         let partial = FeatureCatalog.all.filter { $0.availability.isUsable && !$0.availability.isAvailable }
-        XCTAssertEqual(partial.map(\.id), ["F-ML-01"])
+        XCTAssertEqual(partial.map(\.id), ["F-ML-01", "F-PC-03"])
         XCTAssertEqual(partial.first?.availability, .partial(ready: "PCs, pareamento por PIN e lista de apps", remainingPhase: 6))
-        XCTAssertFalse(FeatureCatalog.headTracking3DoF.availability.isUsable)
-        XCTAssertFalse(FeatureCatalog.headTracking6DoF.availability.isUsable)
+        XCTAssertEqual(FeatureCatalog.headTracking6DoF.availability, .partial(ready: "posição e rotação da cabeça (ARKit)", remainingPhase: 5))
     }
 
     /// Mesmos atalhos e na mesma ordem da tela inicial do Android (MainActivity.kt:96-104).

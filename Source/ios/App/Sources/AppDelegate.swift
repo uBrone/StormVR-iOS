@@ -1,3 +1,4 @@
+import StormTracking
 import UIKit
 
 @main
@@ -22,8 +23,33 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-/// Máscara de orientação atual. As telas da Fase 2 são todas em retrato, como
-/// MainActivity/SettingsActivity no Android; as telas VR (Fases 4+) usarão paisagem.
+/// Máscara de orientação atual. As telas comuns ficam em retrato, como MainActivity/SettingsActivity no Android; a
+/// visualização estéreo (Fase 4) trava na paisagem do lado em que o celular fica no headset (sem rotação automática).
 enum OrientationLock {
     static var current: UIInterfaceOrientationMask = .portrait
+
+    /// Topo do celular à direita = `UIInterfaceOrientation.landscapeLeft` (botão/borda inferior à esquerda); topo à
+    /// esquerda = `.landscapeRight`.
+    static func mask(for l: HeadsetLandscape) -> UIInterfaceOrientationMask {
+        l == .topRight ? .landscapeLeft : .landscapeRight
+    }
+
+    static func orientation(for mask: UIInterfaceOrientationMask) -> UIInterfaceOrientation {
+        if mask == .landscapeLeft { return .landscapeLeft }
+        if mask == .landscapeRight { return .landscapeRight }
+        return .portrait
+    }
+
+    /// Troca a máscara e pede ao sistema para girar agora.
+    static func set(_ mask: UIInterfaceOrientationMask) {
+        current = mask
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        if #available(iOS 16.0, *) {
+            scene?.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            scene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+        } else {
+            UIDevice.current.setValue(orientation(for: mask).rawValue, forKey: "orientation")
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+    }
 }

@@ -11,6 +11,7 @@ public final class StormSettings {
         static let port = "port"            // Prefs.kt:11  padrão 5556 (KBT_PORT_HEAD)
         static let rate = "rate"            // Prefs.kt:14  padrão 120 (Hz da cabeça)
         static let sixDof = "sixdof"        // Prefs.kt:23  padrão false
+        static let orient = "orient"        // Prefs.kt:17  1 = topo à esquerda, 2 = topo à direita (padrão; 0 = padrão)
         static let deviceId = "deviceId"    // Prefs.kt:53  aleatório, persistido
     }
 
@@ -38,6 +39,16 @@ public final class StormSettings {
     public var rateHz: Int {
         get { defaults.object(forKey: Key.rate) == nil ? StormSettings.defaultRateHz : defaults.integer(forKey: Key.rate) }
         set { defaults.set(newValue, forKey: Key.rate) }
+    }
+
+    /// Lado do topo do celular no headset (Prefs.orientation): 1 = esquerda, 2 = direita. 0/ausente = 2; fora da faixa é
+    /// limitado a 1..2, como `coerceIn(1, 2)`.
+    public var orientation: Int {
+        get {
+            let v = defaults.integer(forKey: Key.orient)
+            return v == 0 ? 2 : min(max(v, 1), 2)
+        }
+        set { defaults.set(newValue, forKey: Key.orient) }
     }
 
     public var sixDof: Bool {

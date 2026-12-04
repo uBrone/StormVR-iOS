@@ -44,7 +44,7 @@ struct HomeView: View {
                     NavigationLink(destination: AboutView()) { Text("ℹ️  Sobre") }
                         .buttonStyle(StormButtonStyle())
                 }
-                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 3 do porte para iOS: já dá para testar a conexão com o SteamVR (pacotes de teste) e parear com o Apollo. O rastreamento e o streaming ainda não foram portados e aparecem como indisponíveis.")
+                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 4 do porte para iOS: rastreamento real da cabeça (3DoF pelo giroscópio, 6DoF com ARKit), teste de conexão com o SteamVR (pacotes de teste) e pareamento com o Apollo. Mãos, streaming e a sala VR ainda não foram portados e aparecem como indisponíveis.")
                     .font(.system(size: 12)).foregroundColor(Theme.muted)
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
@@ -101,15 +101,13 @@ struct HomeView: View {
                  : "3DoF: só rotação pelo giroscópio. No iOS o envio só acontece com o app aberto (não há serviço em segundo plano).")
                 .font(.system(size: 12)).foregroundColor(Theme.muted)
 
-            Button(action: {}) {
-                Text(sixDof ? "Abrir rastreamento 6DoF" : "Iniciar rastreamento 3DoF")
+            NavigationLink(destination: HeadTrackingView()) {
+                Text(sixDof ? "Abrir rastreamento 6DoF" : "Abrir rastreamento 3DoF")
             }
             .buttonStyle(StormButtonStyle(primary: true))
-            .disabled(true)
-            .opacity(0.45)
             .accessibilityHint(trackingFeature.availability.label)
 
-            AvailabilityBadge(text: trackingFeature.availability.label, available: false)
+            AvailabilityBadge(text: trackingFeature.availability.label, available: trackingFeature.availability.isUsable)
             Text(statusText).font(.system(size: 13)).foregroundColor(.white)
 
             NavigationLink(destination: PCLinkDiagnosticsView()) {
@@ -129,7 +127,7 @@ struct HomeView: View {
     private var statusText: String {
         let h = host.trimmingCharacters(in: .whitespaces)
         if h.isEmpty { return "Informe o IP do PC." }
-        return "PC: \(h):\(settings.port) · parado (rastreamento ainda não portado)"
+        return "PC: \(h):\(settings.port) · o rastreamento abre na próxima tela"
     }
 
     private func modeButton(title: String, selected: Bool, action: @escaping () -> Void) -> some View {

@@ -195,16 +195,17 @@ public final class PCLink {
 
     // MARK: ciclo de vida
 
-    /// Abre os quatro sockets. Idempotente.
-    public func start() {
+    /// Abre os sockets pedidos (padrão: os quatro, como o teste de conexão). Idempotente.
+    /// O rastreamento da cabeça abre só `.head`, como o PoseService do Android (só o socket da porta 5556).
+    public func start(channels: [Channel] = Channel.allCases) {
         queue.async { [self] in
             guard !running else { return }
             if let p = config.hostProblem {
-                for c in Channel.allCases { setState(c, .failed(p)) }
+                for c in channels { setState(c, .failed(p)) }
                 return
             }
             running = true
-            for c in Channel.allCases { open(c) }
+            for c in channels { open(c) }
         }
     }
 

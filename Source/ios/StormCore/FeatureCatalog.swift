@@ -64,9 +64,10 @@ public enum FeatureCatalog {
     /// Botão "Iniciar rastreamento" da tela inicial (MainActivity.kt:136-152).
     /// 3DoF = envio da cabeça ao SteamVR; 6DoF = sala em modo "só rastreamento".
     public static let headTracking3DoF = Feature(id: "F-PC-01", emoji: "🧭", title: "Rastreamento 3DoF",
-                                                 subtitle: "só rotação pelo giroscópio", availability: .notYetPorted(phase: 4))
+                                                 subtitle: "só rotação pelo giroscópio", availability: .available)
     public static let headTracking6DoF = Feature(id: "F-PC-03", emoji: "📍", title: "Rastreamento 6DoF",
-                                                 subtitle: "posição + rotação + mãos pela câmera", availability: .notYetPorted(phase: 4))
+                                                 subtitle: "posição + rotação + mãos pela câmera",
+                                                 availability: .partial(ready: "posição e rotação da cabeça (ARKit)", remainingPhase: 5))
 
     /// Abas de configurações do Android (SettingsActivity.kt:31-38), item F-UI-04.
     public static let settingsTabs: [Feature] = [

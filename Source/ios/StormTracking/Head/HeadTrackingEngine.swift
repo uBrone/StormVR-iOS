@@ -1,0 +1,290 @@
+import Foundation
+import StormCore
+
+/// Modo de rastreamento da cabeça (MainActivity: 3DoF e 6DoF são exclusivos).
+public enum HeadTrackingMode: String, CaseIterable, Equatable {
+    case threeDoF = "3DoF"
+    case sixDoF = "6DoF"
+}
+
+/// Uma amostra do CoreMotion (`CMDeviceMotion`), já em tipos sem dependência do framework.
+public struct MotionSample: Equatable {
+    /// `attitude.quaternion` (referencial `.xArbitraryZVertical`), na ordem w, x, y, z.
+    public var attitude: Quat
+    /// `gravity`, em g, no referencial do aparelho (aparelho deitado de tela para cima: (0, 0, −1)).
+    public var gravity: Vec3
+    /// `userAcceleration`, em g, no referencial do aparelho (sem a gravidade).
+    public var userAcceleration: Vec3
+    /// `rotationRate` sem viés, rad/s, no referencial do aparelho.
+    public var rotationRate: Vec3
+    /// `timestamp` (s, mesma base de `ProcessInfo.systemUptime`).
+    public var timestamp: Double
+
+    public init(attitude: Quat, gravity: Vec3, userAcceleration: Vec3 = .zero, rotationRate: Vec3 = .zero, timestamp: Double) {
+        self.attitude = attitude; self.gravity = gravity; self.userAcceleration = userAcceleration
+        self.rotationRate = rotationRate; self.timestamp = timestamp
+    }
+}
+
+/// Estado do rastreamento do ARKit, resumido (ARCamera.TrackingState).
+public enum ARTrackingSummary: Equatable {
+    case notAvailable
+    case normal
+    case limited(String)
+
+    public var isNormal: Bool { self == .normal }
+    public var label: String {
+        switch self {
+        case .notAvailable: return "indisponível"
+        case .normal: return "normal"
+        case .limited(let why): return "limitado: \(why)"
+        }
+    }
+}
+
+/// Um quadro do ARKit, só com o que o rastreamento da cabeça usa.
+public struct ARSample: Equatable {
+    /// Translação da câmera no mundo do AR (m).
+    public var position: Vec3
+    /// 3ª coluna (eixo z da câmera) da matriz câmera → mundo.
+    public var zColumn: Vec3
+    public var tracking: ARTrackingSummary
+    /// `ARFrame.timestamp` (s, uptime).
+    public var frameTime: Double
+    /// Quando o quadro chegou ao app (s, uptime).
+    public var arrivalTime: Double
+
+    public init(position: Vec3, zColumn: Vec3, tracking: ARTrackingSummary, frameTime: Double, arrivalTime: Double) {
+        self.position = position; self.zColumn = zColumn; self.tracking = tracking
+        self.frameTime = frameTime; self.arrivalTime = arrivalTime
+    }
+}
+
+/// Pose pronta para o `KbtHeadPacket`: orientação e (só em 6DoF medido) posição nos eixos do SteamVR.
+public struct HeadPose: Equatable {
+    public var quat: Quat
+    /// Posição medida (m, relativa ao recentro). nil = não há posição real: o pacote sai como 3DoF (flags 0).
+    public var position: Vec3?
+    public var timeUs: UInt64
+    public var recenterCount: UInt32
+
+    /// Campos do pacote, como PcLink.kt: `flags = posOk ? F_POS : 0`, `trackingMode = posOk ? 1 : 0`.
+    public var flags: UInt16 { position == nil ? 0 : Kbt.HeadFlag.pos }
+    public var trackingMode: UInt8 { position == nil ? 0 : 1 }
+
+    public var kbtQuat: KbtQuat { KbtQuat(w: Float(quat.w), x: Float(quat.x), y: Float(quat.y), z: Float(quat.z)) }
+    public var kbtPos: KbtVec3 {
+        guard let p = position else { return .zero }
+        return KbtVec3(Float(p.x), Float(p.y), Float(p.z))
+    }
+}
+
+/// Validação do que vai para o fio (nada de NaN, infinito ou quaternion degenerado).
+public enum PoseValidator {
+    /// Mesma janela que o driver aceita antes de normalizar (driver.cpp: `n > 0.5 && n < 1.5`).
+    public static let normRange = 0.5...1.5
+
+    /// Quaternion normalizado, ou nil se não serve.
+    public static func normalized(_ q: Quat) -> Quat? {
+        guard q.isFinite else { return nil }
+        let n = q.norm
+        guard normRange.contains(n) else { return nil }
+        let r = q.normalized
+        return r.isFinite ? r : nil
+    }
+
+    public static func position(_ p: Vec3?) -> Vec3?? {
+        guard let p = p else { return .some(nil) }
+        return p.isFinite ? .some(p) : nil
+    }
+}
+
+/// `timeUs` estritamente crescente dentro da sessão (o driver usa para o buffer de jitter e a velocidade angular).
+public struct MonotonicMicros {
+    public private(set) var last: UInt64 = 0
+    public private(set) var corrected: UInt64 = 0
+    public init() {}
+
+    public mutating func next(fromUptimeSeconds s: Double, fallback: UInt64) -> UInt64 {
+        var t = (s.isFinite && s > 0) ? KbtClock.us(fromUptimeSeconds: s) : fallback
+        if t <= last { t = last &+ 1; corrected &+= 1 }
+        last = t
+        return t
+    }
+}
+
+/// Confere, com a gravidade medida, a convenção do quaternion do CoreMotion (aparelho → mundo, Hamilton).
+/// Se a medição mostrar a convenção inversa, a matriz é transposta. Isto não é um ajuste de sinal escolhido à mão:
+/// a gravidade no referencial do aparelho é documentada pela Apple e decide entre as DUAS únicas leituras possíveis.
+public struct AttitudeConventionCheck: Equatable {
+    public enum Verdict: String { case pending = "a conferir", hamilton = "aparelho → mundo (esperada)", transposed = "inversa (corrigida)" }
+    public private(set) var verdict: Verdict = .pending
+    public private(set) var votesHamilton = 0
+    public private(set) var votesTransposed = 0
+    /// Erro (graus) entre a gravidade medida e a prevista pela convenção em uso, na última amostra.
+    public private(set) var lastErrorDegrees: Double = .nan
+    public static let votesNeeded = 20
+
+    public init() {}
+
+    public var useTransposed: Bool { verdict == .transposed }
+
+    public mutating func update(attitudeMatrix r: Mat3, gravity g: Vec3) {
+        guard g.isFinite, g.length > 0.5, r.isFinite else { return }
+        let down = Vec3(0, 0, -1)
+        let predHam = r.transposed * down        // mundo → aparelho, se r é aparelho → mundo
+        let predTr = r * down                    // se a convenção for a inversa
+        let eH = Self.angleDegrees(predHam, g), eT = Self.angleDegrees(predTr, g)
+        lastErrorDegrees = useTransposed ? eT : eH
+        guard verdict == .pending else { return }
+        guard Self.angleDegrees(predHam, predTr) > 20 else { return }   // amostra não distingue as duas
+        if eH + 15 < eT { votesHamilton += 1 } else if eT + 15 < eH { votesTransposed += 1 }
+        if votesHamilton >= Self.votesNeeded { verdict = .hamilton } else if votesTransposed >= Self.votesNeeded { verdict = .transposed }
+    }
+
+    static func angleDegrees(_ a: Vec3, _ b: Vec3) -> Double {
+        let d = a.dot(b) / max(a.length * b.length, 1e-12)
+        return acos(min(1, max(-1, d))) * 180 / .pi
+    }
+}
+
+/// Junta a orientação (CoreMotion) e a posição (ARKit) numa pose para o driver. Thread-safe: o CoreMotion e o ARKit
+/// entregam em filas diferentes.
+///
+/// Orientação: sempre pelo giroscópio, nos dois modos, como a Sala VR ("a rotação sai da thread HeadSampler", a
+/// headHz, SEM previsão: o driver já tem buffer de jitter, One Euro e previsão de 20 ms, driver.cpp:1839-1858).
+/// Posição: ARKit, só em 6DoF e só quando medida; senão o pacote sai como 3DoF (flags 0), igual ao Android.
+public final class HeadTrackingEngine {
+    public struct Snapshot: Equatable {
+        public var mode: HeadTrackingMode = .threeDoF
+        public var landscape: HeadsetLandscape = .default
+        public var lastPose: HeadPose?
+        public var yawPitchRoll: (yaw: Double, pitch: Double, roll: Double)? = nil
+        public var heading0Degrees: Double = 0
+        public var recenterCount: UInt32 = 0
+        public var recenterPending = true
+        public var motionSamples: UInt64 = 0
+        public var arFrames: UInt64 = 0
+        public var rejectedPoses: UInt64 = 0
+        public var timestampCorrections: UInt64 = 0
+        public var arTracking: ARTrackingSummary = .notAvailable
+        public var positionFresh = false
+        public var relocalizations = 0
+        public var yawOffsetDegrees: Double = 0
+        public var cameraLatencyMs: Double = 0
+        public var convention: AttitudeConventionCheck = AttitudeConventionCheck()
+
+        public static func == (a: Snapshot, b: Snapshot) -> Bool {
+            a.lastPose == b.lastPose && a.recenterCount == b.recenterCount && a.motionSamples == b.motionSamples
+                && a.arFrames == b.arFrames && a.mode == b.mode
+        }
+    }
+
+    private let lock = NSLock()
+    private var mode: HeadTrackingMode
+    private var landscape: HeadsetLandscape
+    private var heading0 = 0.0
+    private var recenterCount: UInt32 = 0
+    private var recenterRequested = true          // VrState.recenter começa true: a primeira amostra define a frente
+    private var position = PositionTracker()
+    private var clock = MonotonicMicros()
+    private var convention = AttitudeConventionCheck()
+    private var lastImuForward: (fx: Double, fy: Double) = (0, 1)
+    private var angSpeed = 0.0
+    private var lastAccelTime = 0.0
+    private var snap = Snapshot()
+
+    public init(mode: HeadTrackingMode, landscape: HeadsetLandscape = .default, useAccelerometer: Bool = true) {
+        self.mode = mode
+        self.landscape = landscape
+        position.useAccelerometer = useAccelerometer
+        snap.mode = mode; snap.landscape = landscape
+    }
+
+    public var snapshot: Snapshot { lock.lock(); defer { lock.unlock() }; return snap }
+
+    /// Pedido de recentralizar (botão). Vale na próxima amostra em que a cabeça não aponta para cima/baixo.
+    public func requestRecenter() {
+        lock.lock(); recenterRequested = true; snap.recenterPending = true; lock.unlock()
+    }
+
+    /// Troca 3DoF ↔ 6DoF sem reiniciar a sessão do link: a posição recomeça do zero e a frente é redefinida.
+    public func setMode(_ m: HeadTrackingMode) {
+        lock.lock(); defer { lock.unlock() }
+        guard m != mode else { return }
+        mode = m; snap.mode = m
+        position.reset()
+        recenterRequested = true; snap.recenterPending = true
+    }
+
+    /// O AR reiniciou do zero (nova sessão): a posição perde a referência.
+    public func arSessionReset() {
+        lock.lock(); position.reset(); lock.unlock()
+    }
+
+    /// Amostra do CoreMotion. Devolve a pose a enviar, ou nil se a amostra é inválida.
+    /// `now` = instante do processamento (s, uptime), usado para a idade da posição.
+    public func ingest(_ s: MotionSample, now: Double) -> HeadPose? {
+        lock.lock(); defer { lock.unlock() }
+        snap.motionSamples &+= 1
+        guard let q = PoseValidator.normalized(s.attitude) else { snap.rejectedPoses &+= 1; return nil }
+        let qm = q.matrix
+        let wasTransposed = convention.useTransposed
+        convention.update(attitudeMatrix: qm, gravity: s.gravity)
+        snap.convention = convention
+        // A frente do recentro foi calculada com a convenção errada: recentra de novo com a certa.
+        if convention.useTransposed && !wasTransposed { recenterRequested = true }
+        let r = convention.useTransposed ? qm.transposed : qm
+
+        if recenterRequested, let h = HeadFrames.heading(deviceToWorld: r) {
+            heading0 = h
+            recenterCount &+= 1
+            position.recenter()
+            recenterRequested = false
+        }
+        lastImuForward = HeadFrames.imuForward(deviceToWorld: r)
+        angSpeed = s.rotationRate.isFinite ? s.rotationRate.length : 0
+
+        if mode == .sixDoF {
+            let dt = lastAccelTime > 0 ? s.timestamp - lastAccelTime : 0.01
+            lastAccelTime = s.timestamp
+            position.ingestAcceleration(world: r * s.userAcceleration * 9.80665, dt: dt)
+        }
+
+        let head = Quat.from(HeadFrames.headRotation(deviceToWorld: r, landscape: landscape, heading0: heading0))
+        guard let hq = PoseValidator.normalized(head) else { snap.rejectedPoses &+= 1; return nil }
+        var pos: Vec3? = nil
+        if mode == .sixDoF { pos = position.sample(now: now, heading0: heading0) }
+        guard let checkedPos = PoseValidator.position(pos) else { snap.rejectedPoses &+= 1; return nil }
+
+        let t = clock.next(fromUptimeSeconds: s.timestamp, fallback: KbtClock.nowUs())
+        let pose = HeadPose(quat: hq, position: checkedPos, timeUs: t, recenterCount: recenterCount)
+        snap.lastPose = pose
+        snap.yawPitchRoll = HeadFrames.yawPitchRollDegrees(hq)
+        snap.heading0Degrees = heading0 * 180 / .pi
+        snap.recenterCount = recenterCount
+        snap.recenterPending = recenterRequested
+        snap.timestampCorrections = clock.corrected
+        snap.positionFresh = checkedPos != nil
+        return pose
+    }
+
+    /// Quadro do ARKit (só tem efeito em 6DoF).
+    public func ingest(_ a: ARSample) {
+        lock.lock(); defer { lock.unlock() }
+        snap.arFrames &+= 1
+        snap.arTracking = a.tracking
+        guard mode == .sixDoF else { return }
+        position.ingestFrame(cameraPosition: a.position, cameraZColumn: a.zColumn, imuForward: lastImuForward,
+                             angSpeed: angSpeed, tracking: a.tracking.isNormal, frameTime: a.frameTime, arrivalTime: a.arrivalTime)
+        snap.relocalizations = position.relocalizations
+        snap.yawOffsetDegrees = position.yawOff * 180 / .pi
+        snap.cameraLatencyMs = position.cameraLatency * 1000
+    }
+
+    /// Referência atual (recentro), para a Fase 5 alinhar as mãos ao mesmo referencial.
+    public var reference: (heading0: Double, recenterCount: UInt32) {
+        lock.lock(); defer { lock.unlock() }
+        return (heading0, recenterCount)
+    }
+}
