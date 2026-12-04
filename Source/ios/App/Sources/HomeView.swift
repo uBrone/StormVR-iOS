@@ -27,7 +27,7 @@ struct HomeView: View {
                 Text("O que você quer fazer?").font(.system(size: 15)).foregroundColor(.white).padding(.top, 4)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(Array(FeatureCatalog.homeTiles.enumerated()), id: \.element.id) { index, feature in
-                        NavigationLink(destination: FeatureStatusView(feature: feature)) {
+                        NavigationLink(destination: destination(for: feature)) {
                             Tile(feature: feature, highlight: index == 0)
                         }
                         .buttonStyle(.plain)
@@ -44,7 +44,7 @@ struct HomeView: View {
                     NavigationLink(destination: AboutView()) { Text("ℹ️  Sobre") }
                         .buttonStyle(StormButtonStyle())
                 }
-                Text("Toque na engrenagem ⚙ para ajustes. Esta é uma versão de infraestrutura do porte para iOS: as funções de VR ainda não foram portadas e aparecem como indisponíveis.")
+                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 3 do porte para iOS: já dá para testar a conexão com o SteamVR (pacotes de teste) e parear com o Apollo. O rastreamento e o streaming ainda não foram portados e aparecem como indisponíveis.")
                     .font(.system(size: 12)).foregroundColor(Theme.muted)
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
@@ -111,7 +111,19 @@ struct HomeView: View {
 
             AvailabilityBadge(text: trackingFeature.availability.label, available: false)
             Text(statusText).font(.system(size: 13)).foregroundColor(.white)
+
+            NavigationLink(destination: PCLinkDiagnosticsView()) {
+                Text("📡  Testar conexão com o SteamVR")
+            }
+            .buttonStyle(StormButtonStyle())
+            Text("Envia pacotes de TESTE (não é rastreamento) e mostra se o driver respondeu.")
+                .font(.system(size: 12)).foregroundColor(Theme.muted)
         }
+    }
+
+    @ViewBuilder
+    private func destination(for feature: Feature) -> some View {
+        if feature.id == "F-ML-01" { MoonlightHostsView() } else { FeatureStatusView(feature: feature) }
     }
 
     private var statusText: String {
@@ -154,8 +166,8 @@ private struct Tile: View {
             Text(feature.subtitle).font(.system(size: 11.5))
                 .foregroundColor(highlight ? Color.white.opacity(0.86) : Theme.muted)
                 .multilineTextAlignment(.center)
-            AvailabilityBadge(text: feature.availability.isAvailable ? "Disponível" : "Indisponível",
-                              available: feature.availability.isAvailable)
+            AvailabilityBadge(text: feature.availability.isAvailable ? "Disponível" : (feature.availability.isUsable ? "Parcial" : "Indisponível"),
+                              available: feature.availability.isUsable)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, minHeight: 128)
@@ -197,6 +209,8 @@ struct FeatureStatusView: View {
             return "Disponível nesta versão."
         case .notYetPorted(let phase):
             return "Esta função existe no StormVR para Android e ainda não foi portada para o iOS. Ela está planejada para a Fase \(phase) do porte. Nada é simulado: enquanto não estiver pronta, ela fica desativada."
+        case let .partial(ready, phase):
+            return "Já funciona: \(ready). O restante chega na Fase \(phase)."
         case .unsupportedOnIOS(let reason):
             return reason
         }

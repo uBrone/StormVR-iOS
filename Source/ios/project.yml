@@ -228,6 +228,15 @@ targets:
       - path: Tests/Unit
       - path: Resources/Models
         buildPhase: resources
+      # Vetores dourados (conferidos no CI contra o protocol.h original e o algoritmo do PairingManager.java)
+      # e chaves SÓ DE TESTE (pasta inteira como referência, para manter o nome "testkeys" no bundle).
+      - path: Tests/Golden/protocol_vectors.json
+        buildPhase: resources
+      - path: Tests/Golden/pairing_vectors.json
+        buildPhase: resources
+      - path: Tests/Golden/testkeys
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StormCore
         embed: false

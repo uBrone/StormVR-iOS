@@ -52,10 +52,16 @@ final class FeatureCatalogTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    /// Nesta fase, nada de VR pode aparecer como disponível (regra: não simular funcionamento).
+    /// Fase 3: só o diagnóstico do PCLink e o apoio estão completos; o Moonlight é PARCIAL (sem streaming).
+    /// Rastreamento e VR continuam indisponíveis (regra: não simular funcionamento).
     func testOnlyPortedFeaturesAreAvailable() {
         let available = FeatureCatalog.all.filter { $0.availability.isAvailable }.map(\.id)
-        XCTAssertEqual(available, ["F-UI-05"])
+        XCTAssertEqual(available, ["F-PC-DIAG", "F-UI-05"])
+        let partial = FeatureCatalog.all.filter { $0.availability.isUsable && !$0.availability.isAvailable }
+        XCTAssertEqual(partial.map(\.id), ["F-ML-01"])
+        XCTAssertEqual(partial.first?.availability, .partial(ready: "PCs, pareamento por PIN e lista de apps", remainingPhase: 6))
+        XCTAssertFalse(FeatureCatalog.headTracking3DoF.availability.isUsable)
+        XCTAssertFalse(FeatureCatalog.headTracking6DoF.availability.isUsable)
     }
 
     /// Mesmos atalhos e na mesma ordem da tela inicial do Android (MainActivity.kt:96-104).

@@ -4,6 +4,7 @@
 #ifndef STORM_NATIVE_H
 #define STORM_NATIVE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -38,6 +39,31 @@ typedef struct {
 } StormProtocolInfo;
 
 StormProtocolInfo storm_native_protocol_info(void);
+
+// ---------------------------------------------------------------------------------------------------------------
+// StormCrypto (Fase 3): primitivas do pareamento com Apollo/Sunshine sobre o OpenSSL 3.5.10 (StormCrypto.c).
+// Todas devolvem 1 em caso de sucesso e 0 em falha (verify: 1 válida, 0 inválida, -1 erro). Saídas em buffers do
+// chamador (cap = capacidade, *out_len = bytes escritos).
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Identidade do cliente como o AndroidCryptoProvider: RSA-2048, X.509 v3, CN=NVIDIA GameStream Client, 20 anos.
+int storm_crypto_generate_client_identity(uint8_t *cert_pem, size_t cert_cap, size_t *cert_len,
+                                          uint8_t *key_der, size_t key_cap, size_t *key_len);
+/// PKCS#12 em memória (PBE SHA1+3DES, MAC SHA-1) para SecPKCS12Import. `cert` em PEM ou DER; chave PKCS#8 DER.
+int storm_crypto_make_pkcs12(const uint8_t *cert, size_t cert_len, const uint8_t *key_der, size_t key_len,
+                             const char *password, uint8_t *out, size_t cap, size_t *out_len);
+int storm_crypto_cert_to_der(const uint8_t *cert, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+/// Bytes da assinatura do certificado (X509Certificate.getSignature()).
+int storm_crypto_cert_signature(const uint8_t *cert, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+/// AES-128-ECB sem padding (len múltiplo de 16).
+int storm_crypto_aes128_ecb(int encrypt, const uint8_t key[16], const uint8_t *in, size_t len, uint8_t *out);
+/// algo 1 = SHA-1, 256 = SHA-256.
+int storm_crypto_digest(int algo, const uint8_t *in, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int storm_crypto_sign_sha256(const uint8_t *key_der, size_t key_len, const uint8_t *data, size_t len,
+                             uint8_t *out, size_t cap, size_t *out_len);
+int storm_crypto_verify_sha256(const uint8_t *cert, size_t cert_len, const uint8_t *data, size_t len,
+                               const uint8_t *sig, size_t sig_len);
+int storm_crypto_random(uint8_t *out, size_t len);
 
 #ifdef __cplusplus
 }

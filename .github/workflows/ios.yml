@@ -50,13 +50,35 @@ jobs:
         with:
           python-version: "3.12"
       - name: Dependências Python
-        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2
+        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2 cryptography==46.0.3
       - name: Arquivos originais preservados (Android, drivers, firmware)
         run: python Source/ios/Scripts/originals_manifest.py verify
       - name: Verificações do projeto iOS
         run: python Source/ios/Scripts/check_project.py
       - name: Testes do verificador de IPA
         run: python -m unittest discover -s Source/ios/Tests/Scripts -v
+
+      # Vetores dourados da Fase 3 conferidos contra os ORIGINAIS, sem macOS:
+      #   - os JSON commitados são reprodutíveis pelo gerador (Python);
+      #   - o protocol.h ORIGINAL (g++) produz os mesmos bytes, offsets, tamanhos e constantes;
+      #   - o algoritmo do PairingManager.java (javac/JCE) produz os mesmos valores do pareamento.
+      # O código Swift confere os mesmos JSON no simulador (job build).
+      - name: Vetores dourados contra protocol.h e PairingManager originais
+        run: |
+          set -euo pipefail
+          G=Source/ios/Tests/Golden
+          B="$RUNNER_TEMP/golden"
+          mkdir -p "$B/java"
+          python "$G/gen_vectors.py" generate
+          git diff --exit-code -- "$G"
+          g++ --version | head -1
+          g++ -std=c++17 -O0 -Wall -Wextra -I Source/pc_driver/common -o "$B/protocol_harness" "$G/protocol_harness.cpp"
+          python "$G/gen_vectors.py" c-input | "$B/protocol_harness" > "$B/protocol_harness.txt"
+          python "$G/gen_vectors.py" check-c "$B/protocol_harness.txt"
+          javac -version
+          javac -d "$B/java" "$G/PairingHarness.java"
+          python "$G/gen_vectors.py" java-input | java -cp "$B/java" PairingHarness > "$B/pairing_harness.txt"
+          python "$G/gen_vectors.py" check-java "$B/pairing_harness.txt"
 
   # ---------------------------------------------------------------------------
   # Build nativo + testes + IPA (macOS, Xcode 26.6).

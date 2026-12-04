@@ -83,12 +83,43 @@ def main():
           base["STORMVR_MLC_SRC"].endswith("android/moonlightcore/src/main/jni/moonlight-core/moonlight-common-c/src"))
     check("ponte usa o protocol.h original", base["STORMVR_PROTOCOL_DIR"].endswith("pc_driver/common"))
 
+    # --- Fase 3: protocolo, PCLink, Apollo ---
+    golden = os.path.join(IOS, "Tests", "Golden")
+    for n in ("protocol_vectors.json", "pairing_vectors.json", "gen_vectors.py", "protocol_harness.cpp",
+              "PairingHarness.java", "testkeys/client.crt.pem", "testkeys/server.crt.pem", "testkeys/server2.crt.pem"):
+        check("vetores dourados: " + n, os.path.isfile(os.path.join(golden, n)))
+    check("harness C usa o protocol.h ORIGINAL", '#include "protocol.h"' in read(os.path.join(golden, "protocol_harness.cpp")))
+    test_sources = [x if isinstance(x, str) else x.get("path") for x in targets.get("StormVRTests", {}).get("sources", [])]
+    for n in ("Tests/Golden/protocol_vectors.json", "Tests/Golden/pairing_vectors.json", "Tests/Golden/testkeys"):
+        check("recurso de teste no bundle: " + n, n in test_sources)
+
+    def sources(*dirs):
+        for d in dirs:
+            for base, _, files in os.walk(os.path.join(IOS, d)):
+                for fn in files:
+                    if fn.endswith((".swift", ".c", ".h", ".m")):
+                        yield os.path.relpath(os.path.join(base, fn), IOS), read(os.path.join(base, fn))
+
+    shipped = list(sources("App", "StormCore", "StormStreaming", "StormTracking", "StormRender", "StormInput", "StormSaber"))
+    for needle, why in (("MockApollo", "mock só nos testes"), ("InMemorySecretStore()", "segredos só no Keychain no app"),
+                        ("255.255.255.255", "sem broadcast"), ("allowBroadcast", "sem broadcast"),
+                        ("NWMulticastGroup", "sem multicast"), ("NWConnectionGroup", "sem multicast")):
+        hits = [p for p, txt in shipped if needle in txt and not (needle == "InMemorySecretStore()" and p.endswith("ClientIdentity.swift"))]
+        check("código do app sem '%s' (%s)" % (needle, why), not hits, ", ".join(hits))
+    # Nada de aceitar qualquer certificado: o único verify block do app é o do NvTLSContext (pinning).
+    tls_hits = [p for p, txt in shipped if "sec_protocol_options_set_verify_block" in txt]
+    check("verificação TLS só no transporte com pinning", tls_hits == [os.path.join("StormStreaming", "Sources", "Moonlight", "NWHTTPTransport.swift")],
+          ", ".join(tls_hits))
+    check("nenhum 'complete(true)' incondicional no app", not any("complete(true)" in t for _, t in shipped))
+
     wf_path = os.path.join(ROOT, ".github", "workflows", "ios.yml")
     if os.path.isfile(wf_path):
         wf = read(wf_path)
         check("workflow sem uso de secrets", "secrets." not in wf)
         check("workflow compila para iphoneos", "-sdk iphoneos" in wf)
         check("workflow desliga assinatura", "CODE_SIGNING_ALLOWED=NO" in wf)
+        check("workflow confere vetores com o protocol.h original", "check-c" in wf and "protocol_harness.cpp" in wf)
+        check("workflow confere vetores com o PairingManager (Java)", "check-java" in wf and "PairingHarness.java" in wf)
     else:
         check("workflow .github/workflows/ios.yml existe", False)
 

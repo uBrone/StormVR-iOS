@@ -45,7 +45,10 @@ struct DiagnosticsView: View {
                 row("Movimento (3DoF)", caps.deviceMotion ? "disponível" : "indisponível")
                 row("Barômetro", caps.barometer ? "disponível" : "indisponível")
             }
-            Section(header: Text("Permissões"), footer: Text("Rede local: o iOS não informa o estado dessa permissão; o pedido aparece no primeiro envio para o PC (Fase 3).")) {
+            Section(header: Text("SteamVR (driver no PC)"), footer: Text("Pacotes de teste sintéticos para as portas UDP do driver, com contadores e respostas.")) {
+                NavigationLink("📡 Teste de conexão com o SteamVR", destination: PCLinkDiagnosticsView())
+            }
+            Section(header: Text("Permissões"), footer: Text("Rede local: o iOS não informa o estado dessa permissão; o pedido aparece no primeiro envio para o PC (teste de conexão acima ou Moonlight).")) {
                 row("Câmera", permissions.camera)
                 Button("Pedir acesso à câmera") { permissions.requestCamera() }
                 row("Movimento e condicionamento", permissions.motion)

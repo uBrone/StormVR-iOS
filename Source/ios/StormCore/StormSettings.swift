@@ -2,17 +2,20 @@ import Foundation
 
 /// Preferências do app. Mesmas chaves, tipos e valores padrão do Android
 /// (`Prefs.kt`, SharedPreferences "stormvr"), para manter a paridade 1:1.
-/// Fase 2: só as chaves usadas pela tela inicial. As demais entram com cada funcionalidade.
+/// As chaves entram com cada funcionalidade portada.
 public final class StormSettings {
     public static let suiteName = "stormvr"
 
     enum Key {
-        static let host = "host"        // Prefs.kt:8   padrão ""
-        static let port = "port"        // Prefs.kt:11  padrão 5556 (KBT_PORT_HEAD)
-        static let sixDof = "sixdof"    // Prefs.kt:23  padrão false
+        static let host = "host"            // Prefs.kt:8   padrão ""
+        static let port = "port"            // Prefs.kt:11  padrão 5556 (KBT_PORT_HEAD)
+        static let rate = "rate"            // Prefs.kt:14  padrão 120 (Hz da cabeça)
+        static let sixDof = "sixdof"        // Prefs.kt:23  padrão false
+        static let deviceId = "deviceId"    // Prefs.kt:53  aleatório, persistido
     }
 
     public static let defaultPort = 5556
+    public static let defaultRateHz = 120
 
     private let defaults: UserDefaults
 
@@ -25,13 +28,30 @@ public final class StormSettings {
         set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Key.host) }
     }
 
+    /// Porta da CABEÇA no PC (a única porta configurável no Android; mãos 5557 e controles 5555/5558 são fixas).
     public var port: Int {
         get { defaults.object(forKey: Key.port) == nil ? StormSettings.defaultPort : defaults.integer(forKey: Key.port) }
         set { defaults.set(newValue, forKey: Key.port) }
     }
 
+    /// Taxa da cabeça em Hz. O PoseSender limita a 20..500 e a Sala VR a 50..120 no uso (PoseSender.kt:53, VrRoomActivity.kt:290).
+    public var rateHz: Int {
+        get { defaults.object(forKey: Key.rate) == nil ? StormSettings.defaultRateHz : defaults.integer(forKey: Key.rate) }
+        set { defaults.set(newValue, forKey: Key.rate) }
+    }
+
     public var sixDof: Bool {
         get { defaults.bool(forKey: Key.sixDof) }
         set { defaults.set(newValue, forKey: Key.sixDof) }
+    }
+
+    /// Id estável do celular nos pacotes de cabeça/mãos. Criado na primeira leitura e persistido (Prefs.kt:53-58).
+    /// Guardado como Int32 (o `getInt` do Android), exposto como o u32 do fio.
+    public var deviceId: UInt32 {
+        let stored = Int32(truncatingIfNeeded: defaults.integer(forKey: Key.deviceId))
+        if stored != 0 { return UInt32(bitPattern: stored) }
+        let id = PcIdentity.makeDeviceId()
+        defaults.set(Int(Int32(bitPattern: id)), forKey: Key.deviceId)
+        return id
     }
 }

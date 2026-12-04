@@ -51,6 +51,7 @@ struct SettingsView: View {
         switch a {
         case .available: return "Disponível"
         case .notYetPorted(let p): return "Fase \(p)"
+        case .partial: return "Parcial"
         case .unsupportedOnIOS: return "Só Android"
         }
     }

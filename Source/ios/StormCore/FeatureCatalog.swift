@@ -7,15 +7,24 @@ public enum FeatureAvailability: Equatable {
     case available
     /// Existe no app Android; será portada na fase indicada (docs/ios/ROADMAP.md).
     case notYetPorted(phase: Int)
+    /// Parte já portada e utilizável (`ready`); o restante chega na fase indicada. A tela abre, mas deixa claro o que falta.
+    case partial(ready: String, remainingPhase: Int)
     /// Depende de algo que o iOS não oferece (docs/ios/LIMITATIONS.md).
     case unsupportedOnIOS(reason: String)
 
+    /// Totalmente disponível.
     public var isAvailable: Bool { self == .available }
+    /// Tem alguma parte real utilizável (disponível ou parcial).
+    public var isUsable: Bool {
+        if case .partial = self { return true }
+        return isAvailable
+    }
 
     public var label: String {
         switch self {
         case .available: return "Disponível"
         case .notYetPorted(let phase): return "Indisponível — chega na Fase \(phase)"
+        case let .partial(ready, phase): return "Parcial: \(ready). O restante chega na Fase \(phase)"
         case .unsupportedOnIOS: return "Não suportado no iOS"
         }
     }
@@ -45,7 +54,7 @@ public enum FeatureCatalog {
         Feature(id: "F-CTL-04", emoji: "🕹", title: "Modo controle", subtitle: "este celular vira controle",
                 availability: .notYetPorted(phase: 8)),
         Feature(id: "F-ML-01", emoji: "📺", title: "Moonlight", subtitle: "espelhar o PC",
-                availability: .notYetPorted(phase: 3)),
+                availability: .partial(ready: "PCs, pareamento por PIN e lista de apps", remainingPhase: 6)),
         Feature(id: "F-AND-01", emoji: "📱", title: "Aplicativos", subtitle: "apps do Android na TV",
                 availability: .unsupportedOnIOS(reason: "O iOS não permite abrir outros apps dentro de uma tela virtual (sem VirtualDisplay, Shizuku ou root). Ver docs/ios/LIMITATIONS.md.")),
         Feature(id: "F-CTL-07", emoji: "🎮", title: "Gamepad", subtitle: "mapear botões",
@@ -77,6 +86,11 @@ public enum FeatureCatalog {
                 availability: .unsupportedOnIOS(reason: "Shizuku é um serviço exclusivo do Android.")),
     ]
 
+    /// Diagnóstico da conexão com o driver SteamVR (Fase 3): pacotes de teste SINTÉTICOS, contadores e respostas.
+    public static let pcLinkDiagnostics = Feature(id: "F-PC-DIAG", emoji: "📡", title: "Teste de conexão com o SteamVR",
+                                                  subtitle: "pacotes de teste para o driver, sem rastreamento",
+                                                  availability: .available)
+
     /// Todos os itens exibidos pela interface (usado pelos testes de consistência).
-    public static var all: [Feature] { homeTiles + [headTracking3DoF, headTracking6DoF] + settingsTabs }
+    public static var all: [Feature] { homeTiles + [headTracking3DoF, headTracking6DoF, pcLinkDiagnostics] + settingsTabs }
 }

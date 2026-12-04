@@ -1,0 +1,652 @@
+{
+ "_comment": "Gerado por gen_vectors.py a partir do layout de Source/pc_driver/common/protocol.h. Conferido no CI contra o protocol.h ORIGINAL (protocol_harness.cpp). Não editar à mão.",
+ "constants": {
+  "KBT_BTN_A": 4,
+  "KBT_BTN_B": 8,
+  "KBT_BTN_GRIP": 1,
+  "KBT_BTN_L3": 128,
+  "KBT_BTN_R2": 256,
+  "KBT_BTN_START": 64,
+  "KBT_BTN_TRIGGER": 2,
+  "KBT_BTN_X": 16,
+  "KBT_BTN_Y": 32,
+  "KBT_CH_ANDROID": 2,
+  "KBT_CH_AUTO": 0,
+  "KBT_CH_STEAMVR": 1,
+  "KBT_CMD_CALIBRATE_GYRO": 1,
+  "KBT_CMD_SET_HAND": 3,
+  "KBT_CMD_SET_MODE": 2,
+  "KBT_FLAG_CALIBRATED": 4,
+  "KBT_FLAG_CALIBRATING": 1,
+  "KBT_FLAG_GAMEPAD": 16,
+  "KBT_FLAG_HAND_LEFT": 8,
+  "KBT_FLAG_MPU_ERROR": 2,
+  "KBT_FLAG_POS": 64,
+  "KBT_FLAG_QUAT": 32,
+  "KBT_HAND_F_PINCH": 2,
+  "KBT_HAND_F_POS": 1,
+  "KBT_HAND_MAGIC": 826819147,
+  "KBT_HEAD_F_EXTRA": 2,
+  "KBT_HEAD_F_POS": 1,
+  "KBT_HEAD_MAGIC": 826823763,
+  "KBT_HS_PINCH": 2,
+  "KBT_HS_TRACKED": 1,
+  "KBT_MAGIC": 827605579,
+  "KBT_MAGIC_Q": 827408971,
+  "KBT_PORT_ESP": 4210,
+  "KBT_PORT_HAND": 5557,
+  "KBT_PORT_HEAD": 5556,
+  "KBT_PORT_PC": 5555,
+  "KBT_PORT_PC_LEFT": 5558
+ },
+ "offsets": {
+  "KbtBlePacket": {
+   "buttons": 0,
+   "flags": 12,
+   "joyX": 2,
+   "joyY": 4,
+   "pitch100": 8,
+   "roll100": 6,
+   "seq": 13,
+   "yaw100": 10
+  },
+  "KbtBlePacketQ": {
+   "buttons": 0,
+   "flags": 14,
+   "joyX": 2,
+   "joyY": 4,
+   "qw": 6,
+   "qx": 8,
+   "qy": 10,
+   "qz": 12,
+   "seq": 15,
+   "t16": 16
+  },
+  "KbtCommand": {
+   "arg": 5,
+   "cmd": 4,
+   "magic": 0
+  },
+  "KbtHandPacket": {
+   "deviceId": 4,
+   "flags": 24,
+   "magic": 0,
+   "reserved": 26,
+   "seq": 12,
+   "session": 8,
+   "side": 28,
+   "timeUs": 16
+  },
+  "KbtHandSide": {
+   "aim": 16,
+   "flags": 0,
+   "pos": 4,
+   "ratio": 28,
+   "reserved": 1
+  },
+  "KbtHeadPacket": {
+   "deviceId": 4,
+   "flags": 24,
+   "magic": 0,
+   "pos": 48,
+   "quat": 28,
+   "recenterCount": 44,
+   "reserved": 27,
+   "seq": 12,
+   "session": 8,
+   "timeUs": 16,
+   "trackingMode": 26
+  },
+  "KbtPacket": {
+   "buttons": 6,
+   "flags": 41,
+   "gyro": 24,
+   "joyX": 8,
+   "joyY": 10,
+   "magic": 0,
+   "rpy": 12,
+   "rssi": 40,
+   "seq": 4,
+   "uptimeMs": 36
+  },
+  "KbtPacketP": {
+   "base.buttons": 6,
+   "base.flags": 41,
+   "base.gyro": 24,
+   "base.joyX": 8,
+   "base.joyY": 10,
+   "base.magic": 0,
+   "base.rpy": 12,
+   "base.rssi": 40,
+   "base.seq": 4,
+   "base.uptimeMs": 36,
+   "pos": 42
+  },
+  "KbtPacketQ": {
+   "buttons": 6,
+   "flags": 45,
+   "gyro": 28,
+   "joyX": 8,
+   "joyY": 10,
+   "magic": 0,
+   "quat": 12,
+   "rssi": 44,
+   "seq": 4,
+   "uptimeMs": 40
+  }
+ },
+ "sizes": {
+  "KbtBlePacket": 14,
+  "KbtBlePacketQ": 18,
+  "KbtCommand": 8,
+  "KbtHandPacket": 92,
+  "KbtHandSide": 32,
+  "KbtHeadPacket": 60,
+  "KbtPacket": 42,
+  "KbtPacketP": 54,
+  "KbtPacketQ": 46
+ },
+ "vectors": [
+  {
+   "fields": {
+    "buttons": 0,
+    "flags": 4,
+    "gyro": [
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "joyX": 2048,
+    "joyY": 2048,
+    "magic": 827605579,
+    "rpy": [
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "rssi": 0,
+    "seq": 0,
+    "uptimeMs": 0
+   },
+   "hex": "4b4254310000000000080008000000000000000000000000000000000000000000000000000000000004",
+   "name": "celular_padrao",
+   "type": "KbtPacket"
+  },
+  {
+   "fields": {
+    "buttons": 7,
+    "flags": 12,
+    "gyro": [
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "joyX": 4095,
+    "joyY": 0,
+    "magic": 827605579,
+    "rpy": [
+     "0x41480000",
+     "0xc2350000",
+     "0x4333c000"
+    ],
+    "rssi": 0,
+    "seq": 1234,
+    "uptimeMs": 123456789
+   },
+   "hex": "4b425431d2040700ff0f000000004841000035c200c0334300000000000000000000000015cd5b07000c",
+   "name": "celular_esquerdo",
+   "type": "KbtPacket"
+  },
+  {
+   "fields": {
+    "buttons": 511,
+    "flags": 255,
+    "gyro": [
+     "0x7f7fffff",
+     "0x00000001",
+     "0x7fc00001"
+    ],
+    "joyX": 65535,
+    "joyY": 0,
+    "magic": 827605579,
+    "rpy": [
+     "0x80000000",
+     "0x7f800000",
+     "0xff800000"
+    ],
+    "rssi": -128,
+    "seq": 65535,
+    "uptimeMs": 4294967295
+   },
+   "hex": "4b425431ffffff01ffff0000000000800000807f000080ffffff7f7f010000000100c07fffffffff80ff",
+   "name": "extremos",
+   "type": "KbtPacket"
+  },
+  {
+   "fields": {
+    "buttons": 2,
+    "flags": 4,
+    "gyro": [
+     "0xbfc00000",
+     "0x3e800000",
+     "0x40400000"
+    ],
+    "joyX": 2047,
+    "joyY": 2049,
+    "magic": 827408971,
+    "quat": [
+     "0x3f800000",
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "rssi": -60,
+    "seq": 7,
+    "uptimeMs": 1000
+   },
+   "hex": "4b42513107000200ff0701080000803f0000000000000000000000000000c0bf0000803e00004040e8030000c404",
+   "name": "identidade_esp32",
+   "type": "KbtPacketQ"
+  },
+  {
+   "fields": {
+    "buttons": 320,
+    "flags": 44,
+    "gyro": [
+     "0x80000000",
+     "0xb3d6bf95",
+     "0x4b189680"
+    ],
+    "joyX": 0,
+    "joyY": 4095,
+    "magic": 827408971,
+    "quat": [
+     "0xbf000000",
+     "0x3f000000",
+     "0xbf000000",
+     "0x3f000000"
+    ],
+    "rssi": 127,
+    "seq": 40000,
+    "uptimeMs": 4294967295
+   },
+   "hex": "4b425131409c40010000ff0f000000bf0000003f000000bf0000003f0000008095bfd6b38096184bffffffff7f2c",
+   "name": "quaternion_negativo",
+   "type": "KbtPacketQ"
+  },
+  {
+   "fields": {
+    "base.buttons": 3,
+    "base.flags": 68,
+    "base.gyro": [
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "base.joyX": 2048,
+    "base.joyY": 2048,
+    "base.magic": 827605579,
+    "base.rpy": [
+     "0x3f800000",
+     "0x40000000",
+     "0x40400000"
+    ],
+    "base.rssi": 0,
+    "base.seq": 9,
+    "base.uptimeMs": 42,
+    "pos": [
+     "0x3f400000",
+     "0xbfc00000",
+     "0x40100000"
+    ]
+   },
+   "hex": "4b42543109000300000800080000803f00000040000040400000000000000000000000002a00000000440000403f0000c0bf00001040",
+   "name": "seis_dof",
+   "type": "KbtPacketP"
+  },
+  {
+   "fields": {
+    "arg": [
+     1,
+     0,
+     0
+    ],
+    "cmd": 2,
+    "magic": 827605579
+   },
+   "hex": "4b42543102010000",
+   "name": "set_mode_steamvr",
+   "type": "KbtCommand"
+  },
+  {
+   "fields": {
+    "arg": [
+     0,
+     0,
+     0
+    ],
+    "cmd": 1,
+    "magic": 827605579
+   },
+   "hex": "4b42543101000000",
+   "name": "calibrar",
+   "type": "KbtCommand"
+  },
+  {
+   "fields": {
+    "arg": [
+     1,
+     187,
+     204
+    ],
+    "cmd": 3,
+    "magic": 827605579
+   },
+   "hex": "4b4254310301bbcc",
+   "name": "set_hand_bytes_altos",
+   "type": "KbtCommand"
+  },
+  {
+   "fields": {
+    "deviceId": 305419896,
+    "flags": 0,
+    "magic": 826823763,
+    "pos": [
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "quat": [
+     "0x3f800000",
+     "0x00000000",
+     "0x00000000",
+     "0x00000000"
+    ],
+    "recenterCount": 0,
+    "reserved": 0,
+    "seq": 0,
+    "session": 195935983,
+    "timeUs": "1000000",
+    "trackingMode": 0
+   },
+   "hex": "5354483178563412efbead0b0000000040420f0000000000000000000000803f00000000000000000000000000000000000000000000000000000000",
+   "name": "tres_dof_identidade",
+   "type": "KbtHeadPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 3405691582,
+    "flags": 1,
+    "magic": 826823763,
+    "pos": [
+     "0x3dcccccd",
+     "0xbe800000",
+     "0x3fc00000"
+    ],
+    "quat": [
+     "0x3f3504f3",
+     "0x00000000",
+     "0x3f3504f3",
+     "0x00000000"
+    ],
+    "recenterCount": 3,
+    "reserved": 0,
+    "seq": 123456,
+    "session": 2147483647,
+    "timeUs": "9876543210123",
+    "trackingMode": 1
+   },
+   "hex": "53544831bebafecaffffff7f40e201008b82d98ffb08000001000100f304353f00000000f304353f0000000003000000cdcccc3d000080be0000c03f",
+   "name": "seis_dof",
+   "type": "KbtHeadPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 1,
+    "flags": 2,
+    "magic": 826823763,
+    "pos": [
+     "0xbe4ccccd",
+     "0xbeb33333",
+     "0x00000000"
+    ],
+    "quat": [
+     "0x3f666666",
+     "0x3dcccccd",
+     "0xbe99999a",
+     "0x3e4ccccd"
+    ],
+    "recenterCount": 1,
+    "reserved": 0,
+    "seq": 77,
+    "session": 3,
+    "timeUs": "5",
+    "trackingMode": 0
+   },
+   "hex": "5354483101000000030000004d0000000500000000000000020000006666663fcdcccc3d9a9999becdcc4c3e01000000cdcc4cbe3333b3be00000000",
+   "name": "extras_3dof",
+   "type": "KbtHeadPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 2147483648,
+    "flags": 65535,
+    "magic": 826823763,
+    "pos": [
+     "0x7f7fffff",
+     "0xff800000",
+     "0xbf800000"
+    ],
+    "quat": [
+     "0x7fc00001",
+     "0x7f800000",
+     "0x80000000",
+     "0x00000001"
+    ],
+    "recenterCount": 4294967295,
+    "reserved": 171,
+    "seq": 4294967295,
+    "session": 4294967295,
+    "timeUs": "18446744073709551615",
+    "trackingMode": 255
+   },
+   "hex": "5354483100000080ffffffffffffffffffffffffffffffffffffffab0100c07f0000807f0000008001000000ffffffffffff7f7f000080ff000080bf",
+   "name": "extremos",
+   "type": "KbtHeadPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 305419896,
+    "flags": 0,
+    "magic": 826819147,
+    "reserved": 0,
+    "seq": 0,
+    "session": 195935983,
+    "side": [
+     {
+      "aim": [
+       "0x00000000",
+       "0x00000000",
+       "0x00000000"
+      ],
+      "flags": 0,
+      "pos": [
+       "0x00000000",
+       "0x00000000",
+       "0x00000000"
+      ],
+      "ratio": "0x00000000",
+      "reserved": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "aim": [
+       "0x00000000",
+       "0x00000000",
+       "0x00000000"
+      ],
+      "flags": 0,
+      "pos": [
+       "0x00000000",
+       "0x00000000",
+       "0x00000000"
+      ],
+      "ratio": "0x00000000",
+      "reserved": [
+       0,
+       0,
+       0
+      ]
+     }
+    ],
+    "timeUs": "2000000"
+   },
+   "hex": "4b42483178563412efbead0b0000000080841e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "name": "sem_maos_diagnostico",
+   "type": "KbtHandPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 42,
+    "flags": 3,
+    "magic": 826819147,
+    "reserved": 0,
+    "seq": 1000,
+    "session": 99,
+    "side": [
+     {
+      "aim": [
+       "0x00000000",
+       "0x3f19999a",
+       "0xbf4ccccd"
+      ],
+      "flags": 1,
+      "pos": [
+       "0xbe4ccccd",
+       "0xbe99999a",
+       "0xbecccccd"
+      ],
+      "ratio": "0x3f59999a",
+      "reserved": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "aim": [
+       "0x3f19999a",
+       "0x00000000",
+       "0xbf4ccccd"
+      ],
+      "flags": 3,
+      "pos": [
+       "0x3e800000",
+       "0xbdcccccd",
+       "0xbeb33333"
+      ],
+      "ratio": "0x3d4ccccd",
+      "reserved": [
+       0,
+       0,
+       0
+      ]
+     }
+    ],
+    "timeUs": "123456789012"
+   },
+   "hex": "4b4248312a00000063000000e8030000141a99be1c0000000300000001000000cdcc4cbe9a9999becdccccbe000000009a99193fcdcc4cbf9a99593f030000000000803ecdccccbd3333b3be9a99193f00000000cdcc4cbfcdcc4c3d",
+   "name": "duas_maos_pinca",
+   "type": "KbtHandPacket"
+  },
+  {
+   "fields": {
+    "deviceId": 4294967295,
+    "flags": 65535,
+    "magic": 826819147,
+    "reserved": 42405,
+    "seq": 4294967294,
+    "session": 2147483649,
+    "side": [
+     {
+      "aim": [
+       "0x80000000",
+       "0x00000001",
+       "0x7f7fffff"
+      ],
+      "flags": 255,
+      "pos": [
+       "0x7fc00001",
+       "0x7f800000",
+       "0xff800000"
+      ],
+      "ratio": "0x7fc00001",
+      "reserved": [
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "aim": [
+       "0x3f800000",
+       "0xbf800000",
+       "0x00000000"
+      ],
+      "flags": 128,
+      "pos": [
+       "0xba83126f",
+       "0x447a0000",
+       "0xc0f00000"
+      ],
+      "ratio": "0xbf800000",
+      "reserved": [
+       254,
+       253,
+       252
+      ]
+     }
+    ],
+    "timeUs": "9223372036854775808"
+   },
+   "hex": "4b424831ffffffff01000080feffffff0000000000000080ffffa5a5ff0102030100c07f0000807f000080ff0000008001000000ffff7f7f0100c07f80fefdfc6f1283ba00007a440000f0c00000803f000080bf00000000000080bf",
+   "name": "extremos",
+   "type": "KbtHandPacket"
+  },
+  {
+   "fields": {
+    "buttons": 257,
+    "flags": 12,
+    "joyX": 100,
+    "joyY": 4000,
+    "pitch100": 9000,
+    "roll100": -18000,
+    "seq": 255,
+    "yaw100": 32767
+   },
+   "hex": "01016400a00fb0b92823ff7f0cff",
+   "name": "legado",
+   "type": "KbtBlePacket"
+  },
+  {
+   "fields": {
+    "buttons": 66,
+    "flags": 36,
+    "joyX": 2048,
+    "joyY": 1,
+    "qw": 32767,
+    "qx": -32767,
+    "qy": 0,
+    "qz": -1,
+    "seq": 200,
+    "t16": 65535
+   },
+   "hex": "420000080100ff7f01800000ffff24c8ffff",
+   "name": "quaternion",
+   "type": "KbtBlePacketQ"
+  }
+ ]
+}
