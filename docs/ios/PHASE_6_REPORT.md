@@ -1,6 +1,6 @@
 # Fase 6 — Streaming de vídeo e áudio (Moonlight/Apollo): relatório
 
-Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA e BUILD_VERIFIED; validação física PENDENTE** (§5).
+Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA, BUILD_VERIFIED e validada fisicamente no essencial** (§5); pendentes P6-2..P6-5.
 
 ## 1. Implementado
 - **Ponte C** (`StormStreaming/Native/StormStream.c`): `LiStartConnection` com os mesmos parâmetros do `MoonBridge`
@@ -42,14 +42,18 @@ SHA-256 `086ec6eab99f1fa11166eef3c2f433aa12b88d3c03a2528083ae3e24963b53a3`; `ver
 | P6-4 | Gamepad → PC (`MoonPad`) e mapeamento |
 | P6-5 | Toque nativo no Apollo; rolagem e arrastar no touchpad |
 
-| P6-6 | Picotes no áudio (build 19: "faltas 172"). Corrigido no build seguinte com reserva de ~40 ms; reconfirmar |
-| P6-7 | "Encerrar sessão" não fez nada visível (build 19). Agora sai na hora e o pedido ao PC vai em segundo plano; reconfirmar |
+| P6-6 | ✅ Picotes no áudio: corrigidos com reserva de ~40 ms (build 030cfe7: vídeo do YouTube por 3 min, só um picote no início). Ajuste fino da reserva fica para depois |
+| P6-7 | ✅ "Encerrar sessão": corrigido e validado no build 030cfe7 (sai na hora; o Big Picture fecha no PC) |
 
 **Resultado físico parcial (2026-12-04, build 19, b631e09, iPhone SE 2):** Desktop e Big Picture transmitidos; HEVC
 1920×1080, 543/543 quadros decodificados, 0 erros, 3,5 ms por quadro; latências locais: PC 1,6 ms, chegada→
 decodificador 2,7 ms, RTT 7 ms; áudio no celular e no PC ("Áudio também no PC" ligado, padrão do Android); mouse
 absoluto e touchpad funcionando; "Só sair" funcionando. ~13 qps com o Desktop parado (o Apollo só envia quando a
 imagem muda). Problemas: P6-6 e P6-7.
+
+**Segundo teste (build 030cfe7, CI 47407427286, 182 testes):** vídeo do YouTube por 3 min com som no celular, um
+picote só no começo; "Encerrar sessão" fechou o Big Picture no PC e voltou à lista. Validados no aparelho: vídeo HEVC,
+áudio, mouse absoluto, touchpad, Desktop, Big Picture, Só sair, Encerrar sessão.
 
 Roteiro: **Moonlight** → PC pareado → toque em **Desktop**.
 1. Vídeo aparece em paisagem; áudio sai no celular.

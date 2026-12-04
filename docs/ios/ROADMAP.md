@@ -131,8 +131,9 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 **Estimativa:** 6–10 dias. O núcleo C é reaproveitado; o trabalho está na ponte, no decodificador e no áudio (equivalente ao `MediaCodecDecoderRenderer`, ao `AndroidAudioRenderer` e ao glue JNI).
 **Riscos:** R3, R1.
 
-**Estado (2026-12-04): IMPLEMENTADA e BUILD_VERIFIED (CI 47404247121, 181 testes), aguardando o roteiro físico
-curto** (`PHASE_6_REPORT.md`). Gamepad → PC (MoonPad) fica para a fase dos controles.
+**Estado (2026-12-04): IMPLEMENTADA e validada no essencial no iPhone SE 2** (CI 47407427286, 182 testes): HEVC
+1080p, áudio, mouse absoluto e touchpad, Desktop e Big Picture, sair/encerrar (`PHASE_6_REPORT.md`). Pendentes:
+15 min a 1080p60, latência ponta a ponta, gamepad, toque nativo (P6-2..P6-5). Gamepad → PC (MoonPad) fica para a fase dos controles.
 
 ## Fase 7 — Renderização VR completa
 **Entregas**
