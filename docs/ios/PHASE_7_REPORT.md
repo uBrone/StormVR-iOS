@@ -68,3 +68,19 @@ arrasto no PC; zoom/redimensionar estão nos ajustes do menu. Ficam para a conti
   1 pulado; build Release arm64 ✅.
 - IPA: `artifacts/phase7-ci-47412428245/StormVR-8d9c61d54e4d-unsigned-ipa/StormVR-8d9c61d54e4d-unsigned.ipa`
   SHA-256 `8e7c60a2e0d49fca2ed0ffca592eace4b0a7c584344adca55c5d321193995adc`.
+
+## Resultado no aparelho (IPA 8d9c61d, sem VR Box)
+
+| Item | Resultado |
+|---|---|
+| 1. Sala VR mostra o desktop | ✅ |
+| 2. Perspectiva acompanha a cabeça | ✅ |
+| 3. Mãos em 3D | ✅ |
+| 4. Interagir com a tela (pinça → clique) | ✅ funciona, mas a mira é difícil para usar o desktop (melhorar na Fase 8: interação completa da sala) |
+| 5. SteamVR estéreo | ⏳ abriu, mas pareceu igual à tela cheia: falta confirmar com o SteamVR ativo e o Apollo capturando o monitor do headset (dois olhos com lente) |
+| 6. Vídeo, áudio, cabeça e mãos juntos | ✅ (sem VR Box: conforto óptico, IPD e lente não avaliados) |
+| 7. Sair/encerrar | ✅ |
+
+Pendências da Fase 7: P7-1 mira das mãos; P7-2 Modo PC com SteamVR real; P7-3 ajuste óptico no VR Box (IPD, FOV, k1/k2,
+distância entre imagens); P7-4 métricas de desempenho no SE 2020; teclado, arrastar/redimensionar com as mãos,
+passthrough e demais controles (Fase 8).
