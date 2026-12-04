@@ -25,13 +25,16 @@ def macho(cputype=verify_ipa.CPU_TYPE_ARM64, platform=verify_ipa.PLATFORM_IOS):
     return header + build_version
 
 
-def make_ipa(path, *, exe=None, plat="iphoneos", model=MODEL, signed=False, drop_license=None, commit="abcdef1234567"):
+def make_ipa(path, *, exe=None, plat="iphoneos", model=MODEL, signed=False, drop_license=None, commit="abcdef1234567",
+             bonjour=("_nvstream._tcp",)):
     info = {
         "CFBundleExecutable": "StormVR", "CFBundleIdentifier": "io.github.stormvr.ios",
         "MinimumOSVersion": "15.0", "DTPlatformName": plat,
         "CFBundleSupportedPlatforms": ["iPhoneOS" if plat == "iphoneos" else "iPhoneSimulator"],
         "UIRequiredDeviceCapabilities": ["arm64"], "StormVRGitCommit": commit,
     }
+    if bonjour is not None:
+        info["NSBonjourServices"] = list(bonjour)
     for k in verify_ipa.REQUIRED_USAGE_KEYS:
         info[k] = "uso"
     with zipfile.ZipFile(path, "w") as z:
@@ -77,6 +80,10 @@ class VerifyIpaTests(unittest.TestCase):
         fat = struct.pack(">II", verify_ipa.FAT_MAGIC, 1) + struct.pack(">iiIII", verify_ipa.CPU_TYPE_ARM64, 0, 4096, len(thin), 12)
         fat = fat.ljust(4096, b"\0") + thin
         self.assertEqual(self.failed(exe=fat), set())
+
+    def test_missing_bonjour_service_is_rejected(self):
+        self.assertIn("NSBonjourServices contém _nvstream._tcp", self.failed(bonjour=None))
+        self.assertIn("NSBonjourServices contém _nvstream._tcp", self.failed(bonjour=("_http._tcp",)))
 
     def test_wrong_model_is_rejected(self):
         self.assertIn("modelo hand_landmarker.task (SHA-256)", self.failed(model=b"outro"))
