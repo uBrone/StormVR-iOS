@@ -74,7 +74,9 @@ final class MockApolloServer {
         while Date() < deadline {
             let ok: Bool = try queue.sync {
                 if listenerFailed { throw NSError(domain: "MockApollo", code: 2, userInfo: [NSLocalizedDescriptionKey: "porta ocupada"]) }
-                guard let h = httpListener?.port?.rawValue, let s = httpsListener?.port?.rawValue else { return false }
+                // Antes de `.ready` o NWListener devolve a porta 0 (não nil): só vale uma porta já atribuída.
+                guard let h = httpListener?.port?.rawValue, let s = httpsListener?.port?.rawValue, h != 0, s != 0,
+                      httpListener?.state == .ready, httpsListener?.state == .ready else { return false }
                 httpPort = h; httpsPort = s; running = true
                 return true
             }
