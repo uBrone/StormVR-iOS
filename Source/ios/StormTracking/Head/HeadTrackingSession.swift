@@ -194,6 +194,9 @@ public final class HeadTrackingSession {
         onEvent?("recentralizar pedido")
     }
 
+    /// Mãos previstas mais recentes (mesmo referencial da cena da cabeça), barato para ler a cada quadro de desenho.
+    public var latestHands: HandsOutput { lock.lock(); defer { lock.unlock() }; return lastHandsOutput }
+
     public var cameraHub: CameraFrameHub? { lock.lock(); defer { lock.unlock() }; return ar?.hub }
 
     public var snapshot: Snapshot {

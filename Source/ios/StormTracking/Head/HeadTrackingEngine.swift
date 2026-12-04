@@ -311,6 +311,13 @@ public final class HeadTrackingEngine {
 
     /// Frente da cabeça (para onde ela aponta) e posição da cabeça na CENA (x direita, y frente, z cima), da última
     /// amostra: `st.gaze` e `st.headX/Y/Z` do Android, usados para montar o pacote das mãos.
+    /// Rotação olho (GL: x direita, y cima, −z frente) → cena e posição da cabeça na cena, da última amostra: a MESMA
+    /// matriz de view do `VrRenderer.updateHead` (a Sala VR desenha com ela; o SteamVR recebe a mesma pose).
+    public var eyeInScene: (rotation: Mat3, position: Vec3) {
+        lock.lock(); defer { lock.unlock() }
+        return (sceneEye, headScene)
+    }
+
     public var headInScene: (gaze: Vec3, position: Vec3) {
         lock.lock(); defer { lock.unlock() }
         return (sceneEye * Vec3(0, 0, -1), headScene)
