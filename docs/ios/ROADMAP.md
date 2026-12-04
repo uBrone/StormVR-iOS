@@ -136,6 +136,8 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 15 min a 1080p60, latência ponta a ponta, gamepad, toque nativo (P6-2..P6-5). Gamepad → PC (MoonPad) fica para a fase dos controles.
 
 ## Fase 7 — Renderização VR completa
+**Estado (2026-12-04): ENCERRADA COM RESSALVAS pelo usuário.** Referência 8d9c61d (CI 47412428245, 195 testes); pendentes P7-1..P7-4 (`PHASE_7_REPORT.md`).
+
 **Entregas**
 - Shaders MSL: sala (uModes 1-8), tela curva/plana, lente, lasers, passthrough, tela cheia, SBS.
 - `ScreenContent` com a textura do Moonlight na tela virtual.
@@ -147,6 +149,8 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 **Riscos:** R2, R1.
 
 ## Fase 8 — Interface e funcionalidades adicionais
+**Estado (2026-12-04): EM ANDAMENTO** (autorizada pelo usuário).
+
 **Entregas**
 - Interação completa da sala (`VrRoomActivity`: 2.322 linhas; pick, interact, cursor, teclado, poke, dwell, tela cheia, gamepad/`padButton`).
 - Navegador VR final (de acordo com o resultado do protótipo).

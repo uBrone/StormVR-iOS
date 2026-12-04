@@ -92,6 +92,12 @@ Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: 
 | MediaPipe na GPU no aparelho (3DoF, 2 mãos) | ✅ (P5-4) |
 | 6DoF + mãos, segundo plano, profundidade com régua | ⏳ (P5-2, P5-3) |
 
+## Fase 7 — Renderização VR e Sala VR
+**ENCERRADA COM RESSALVAS pelo usuário (2026-12-04).** Referência: commit **8d9c61d**, CI 47412428245, 195 testes.
+No iPhone SE 2 sem VR Box: Sala VR com o desktop, perspectiva pela cabeça, mãos 3D, pinça → clique, tudo junto,
+sair/encerrar ✅. Mira das mãos difícil (P7-1, segue na Fase 8). **SteamVR estéreo NÃO validado** (P7-2).
+Evidência: `PHASE_7_REPORT.md`.
+
 ## Pendências abertas (não validadas)
 | # | Pendência | Fase |
 |---|---|---|
@@ -108,6 +114,10 @@ Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: 
 | P4-5 | Visual no SteamVR (VR View) | 4 |
 | P5-2, P5-3, P5-5..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
 | P6-2..P6-5 | Ver `PHASE_6_REPORT.md` §5 (15 min 1080p60, latência ponta a ponta, gamepad, toque nativo). Validados: vídeo HEVC 1080p, áudio, mouse, Desktop/Big Picture, sair/encerrar | 6 |
+| P7-1 | Mira das mãos difícil para usar o desktop (tratada na Fase 8) | 7 → 8 |
+| P7-2 | Modo PC com SteamVR real (dois olhos, cena gira com a cabeça) | 7 |
+| P7-3 | Ajuste óptico no VR Box (IPD, FOV, k1/k2, distância entre imagens) | 7 |
+| P7-4 | Desempenho da Sala VR no iPhone SE 2020 | 7 |
 | P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.

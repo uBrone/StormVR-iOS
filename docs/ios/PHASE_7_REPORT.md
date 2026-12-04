@@ -1,6 +1,6 @@
 # Fase 7 — Renderização VR e Sala VR
 
-Commit: 8d9c61d. Estado: **implementado e compilado; validação física pendente** (roteiro no fim).
+Commit: 8d9c61d. Estado: **ENCERRADA COM RESSALVAS pelo usuário (2026-12-04)**. SteamVR estéreo não validado (P7-2).
 
 ## O que o Android faz (referência lida)
 
