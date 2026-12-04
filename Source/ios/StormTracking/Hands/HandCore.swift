@@ -372,6 +372,7 @@ public struct HandProcessor {
         dets.removeAll { $0.depth > HandConstants.newHandMaxDepth && contSlot($0) < 0 }
 
         // identidade esquerda/direita: continuidade > rótulo (corrigido) > posição na imagem
+        let swapBefore = swapVotes >= 0                 // antes da votação abaixo (para registrar a mudança)
         var slot = [Int](repeating: -1, count: dets.count)
         if dets.count == 2 {
             let a = dets[0], b = dets[1]
@@ -402,7 +403,6 @@ public struct HandProcessor {
         var events: [String] = []
         let wasValid = (0..<2).map { active[$0] && conf[$0] >= 2 }
         let wasPinch = (0..<2).map { wasValid[$0] && pinchState[$0] }        // pinça "publicada" (mão válida)
-        let swapBefore = swapVotes >= 0
         for i in dets.indices {
             let h = slot[i]
             if h < 0 { continue }
