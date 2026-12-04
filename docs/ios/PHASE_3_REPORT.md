@@ -1,0 +1,59 @@
+# Fase 3 — Relatório (protocolo SteamVR, PCLink UDP, cliente Apollo com pareamento por PIN)
+
+> Data: 2026-12-04. Estados usados: `WRITTEN` (escrito, sem compilar) · `IMPLEMENTED` (código completo) ·
+> `BUILD_VERIFIED` (compila no CI e os testes automatizados passam) · `DEVICE_VERIFIED` (validado por você no aparelho) · `BLOCKED`.
+> **Nenhum item desta fase está `DEVICE_VERIFIED`**: isso depende do roteiro `PHASE_3_DEVICE_TEST.md`.
+
+## 1. O que foi entregue
+
+| Entrega | Onde | Estado |
+|---|---|---|
+| Todos os pacotes Kbt (STH1 60 B, KBH1 92 B, KBT1 42 B, KBQ1 46 B, KBP 54 B, KbtCommand 8 B, BLE 14/18 B), little-endian campo a campo | `StormCore/Protocol/` | BUILD_VERIFIED |
+| Regras de aceitação do driver (janela do quaternion, seq, detecção de ESP32) | `StormCore/Protocol/KbtDriverRules.swift` | BUILD_VERIFIED |
+| PCLink: 4 sockets UDP unicast (5556 cabeça, 5557 mãos, 5555/5558 controle), escuta do `KbtCommand`, `deviceId`/`session`/`seq`/`timeUs`, parada segura, reação à rede | `StormCore/PCLink/` | BUILD_VERIFIED |
+| Tela "Teste de conexão com o SteamVR" (pacotes **sintéticos** rotulados, escada de evidência, confirmação manual separada) | `App/Sources/PCLinkDiagnosticsView.swift` | BUILD_VERIFIED |
+| Cliente NvHTTP completo: `serverinfo`, `applist`, `appasset`, `pair`, `unpair`, `launch`, `resume`, `cancel` (os 3 últimos **fora** da interface) | `StormStreaming/Sources/Moonlight/` | BUILD_VERIFIED |
+| Pareamento real por PIN (SHA-256/SHA-1, AES-ECB, assinaturas), identidade RSA-2048 no Keychain, certificado do servidor fixado | `PairingManager.swift`, `ClientIdentity.swift`, `StormCrypto.c`, `NWHTTPTransport.swift` | BUILD_VERIFIED |
+| Telas do Moonlight: PCs por IP, PIN, desparear, remover, lista de apps com capas; aviso "streaming na Fase 6" e "busca automática pendente" | `App/Sources/MoonlightViews.swift` | BUILD_VERIFIED |
+| Vetores dourados conferidos contra o `protocol.h` e o `PairingManager.java` **originais** | `Tests/Golden/` + job `checks` do CI | BUILD_VERIFIED |
+| Testes Swift (protocolo, PCLink, HTTP, pareamento, integração com servidor Apollo **simulado**) | `Tests/Unit/` (74 testes no total do alvo) | BUILD_VERIFIED |
+| Investigação do agente de autorização da v0.4 (sem contornar) | `LIMITATIONS.md` L-19 | concluída (só leitura) |
+| Busca automática de PCs da v0.4 | — | pendente, documentada (L-20) |
+
+Os originais (Android, driver Windows, firmware) não foram alterados: o CI confere os 433 arquivos contra o manifesto.
+
+## 2. Decisões técnicas
+- **Network.framework** em vez de `URLSession` no NvHTTP: pinning e certificado do cliente explícitos, tempos de conexão e de leitura separados como no OkHttp, sem exceções do ATS. Detalhes em `ARCHITECTURE.md` §6.
+- **OpenSSL 3.5.10** (já obrigatória para o moonlight-common-c) para gerar o X.509 do cliente igual ao do Android e para AES-ECB sem padding.
+- **Segurança TLS não foi enfraquecida**: o certificado do servidor só é aceito se for igual ao fixado no pareamento (cadeia de 1 certificado) ou se a cadeia for válida pelas ACs do sistema — a mesma regra do `NvHTTP.java:131-175`. Um certificado diferente vira "não pareado / pareie de novo", nunca aceitação silenciosa. O `check_project.py` impede `verify_block` fora do transporte e `complete(true)` no app.
+- **Nada sensível em log**: o PIN aparece só na tela; chave privada e certificados ficam no Keychain (`AfterFirstUnlockThisDeviceOnly`); o "Copiar relatório" do diagnóstico leva só IP do PC, portas, ids aleatórios e contadores.
+- **Sem broadcast/multicast**: só UDP unicast para o IP digitado (verificado pelo `check_project.py`).
+
+## 3. Níveis de evidência no diagnóstico SteamVR
+1. **socket preparado** — o iOS abriu o socket UDP (não prova nada sobre o PC);
+2. **pacote enviado** — o iOS entregou o datagrama à rede (UDP não confirma entrega);
+3. **resposta recebida** — chegou algum datagrama do PC naquele socket;
+4. **confirmado pelo driver** — chegou um `KbtCommand` válido (só acontece nos canais de controle; a cabeça e as mãos **não** têm resposta no protocolo);
+5. **validado por você** — marcação manual depois de conferir no SteamVR ou no `vrserver.txt`.
+
+## 4. Agente de autorização da v0.4 (resumo de L-19)
+Pelas strings do binário público (sem executar nem descompilar): o driver v0.4 tem `ctl_require_auth`, e o `stormvr_agent.exe` pergunta ao dono do PC **"StormVR - permitir controle?"** quando um celular sem a busca automática manda pacotes de controle. O caminho legítimo é você clicar **Sim** no seu PC, ou usar o driver compilado do fonte publicado. O app não imita o agente nem o protocolo de busca. Se a cabeça e as mãos também dependem dessa autorização ainda não se sabe: o roteiro A.4 verifica.
+
+## 5. Compilação e testes (CI)
+- Execução verde: **GitHub Actions run 47261096669**, commit `f30a0c5` (2026-12-04), runner macOS, Xcode 26.3.
+- Job `checks`: preservação dos 433 originais OK; `check_project.py` OK; vetores dourados **protocolo: 18 vetores, 9 tipos → OK** contra o `protocol.h` original (g++) e **pareamento: 20 valores → OK** contra o `PairingManager.java` (JCE); `gen_vectors.py` regenerado sem diferenças.
+- Job de build: `xcodebuild -sdk iphoneos` arm64 sem assinatura OK; **74 testes no simulador, 0 falhas, 1 pulado** (`testKeychainStoreRoundTrip`: o bundle de testes sem app hospedeiro não tem o entitlement do Keychain, erro −34018; a mensagem do teste diz "Validado no aparelho", mas isso **ainda não** aconteceu — o Keychain real é exercitado no roteiro B5/B7).
+- Execuções anteriores com falha, corrigidas: 47259440535 (init de `PCLink.ChannelStatus` inacessível ao alvo de testes) e 47260387024 (o servidor **simulado** lia a porta 0 do `NWListener` antes de ficar pronto; o código do app não mudou).
+
+## 6. IPA
+- Arquivo: **`C:\Projetos\StormVR-iOSrtifacts\StormVR-f30a0c5a07db-unsigned.ipa`** (25.234.527 bytes; SHA-256 `3bf913a07996574ff0cb64030892c7ca75115e62df974f5761843d720fed3660`).
+- Sem assinatura: o Sideloadly assina com o seu Apple ID na instalação. Verificação automática do IPA no CI (`ipa-verification.json`): arm64, `iphoneos`, iOS mínimo 15.0, permissões de câmera, movimento e Rede Local presentes → OK.
+
+## 7. Limitações conhecidas desta fase
+- Compatibilidade com Apollo e SteamVR **real** ainda não comprovada; os testes automatizados usam um servidor Apollo **simulado** e um receptor UDP local (rotulados como tal).
+- Sunshine não está no roteiro desta fase.
+- Teste de Keychain no simulador sem host app pode ser pulado (`errSecMissingEntitlement`); no aparelho o Keychain é exercitado pelo pareamento real (B5/B7).
+- Cabeça e mãos reais: Fases 4 e 5. Streaming de vídeo e áudio: Fase 6.
+
+## 8. Próximo passo
+Executar `PHASE_3_DEVICE_TEST.md` e enviar os resultados. A Fase 4 **não** começa sem a sua autorização.

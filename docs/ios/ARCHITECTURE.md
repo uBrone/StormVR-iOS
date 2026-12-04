@@ -1,6 +1,6 @@
 # StormVR iOS — Arquitetura proposta
 
-> Fase 1 (2026-12-03). **Proposta**, ainda não implementada. Cada decisão aponta a evidência no código original.
+> Fase 1 (2026-12-03): proposta. Atualizada na Fase 3 (2026-12-04): `StormCore/Protocol`, `StormCore/PCLink` e `StormStreaming/Moonlight` (HTTP e pareamento) estão **implementados**; o resto continua proposta. Cada decisão aponta a evidência no código original.
 > Alvo: iPhone SE 2020 (A13), iOS 15 ou superior (mínimo exigido pelo MediaPipe Tasks iOS; o SE 2020 roda até o iOS 18 [I]).
 
 ## 1. Princípios
@@ -46,7 +46,8 @@ StormVR-iOS/                        (raiz do repositório)
 ## 3. Módulos
 
 ### 3.1 `StormCore` (Swift puro, sem dependências de hardware; testado com XCTest no simulador)
-- `Protocol/`: `KbtHeadPacket`, `KbtHandPacket`, `KbtPacket`, `KbtPacketQ`, `KbtPacketP`, `KbtCommand`, `KbtBlePacket(Q)`. Serialização little-endian em `[UInt8]` pré-alocado. Os testes comparam com `protocol.h` importado como módulo C (`MemoryLayout`, `static_assert` dos tamanhos 60/92/42/46/54/8/14/18). Fonte: `pc_driver/common/protocol.h`.
+- `Protocol/` **(Fase 3, implementado)**: `KbtProtocol.swift` (constantes, `LEWriter`/`LEReader`, `KbtQuat` w,x,y,z, `KbtVec3`), `KbtPackets.swift` (`KbtPacket`, `KbtPacketQ`, `KbtPacketP`, `KbtCommand`, `KbtHeadPacket`, `KbtHandSide`, `KbtHandPacket`, `KbtBlePacket`, `KbtBlePacketQ`, cada um com `encode()`/`decode(_:)`), `KbtDriverRules.swift` (regras de aceitação do `driver.cpp`). Serialização little-endian **campo a campo** (nunca reinterpretação de memória); `decode` exige tamanho e magic exatos, como o driver. Conferência: vetores dourados (`Tests/Golden`) verificados no CI contra o `protocol.h` original compilado com g++ e, no simulador, contra o código Swift; mais o `StormProtocolInfo` do `protocol.h` compilado para iOS.
+- `PCLink/` **(Fase 3, implementado)**: `PCLink` (4 `NWConnection` UDP unicast: cabeça 5556, mãos 5557, controle 5555/5558; cada socket também recebe o `KbtCommand` do driver), `PcIdentity`/`KbtClock` (`deviceId`, `session`, `CLOCK_UPTIME_RAW` em µs, a base do CoreMotion/ARKit), `PCLinkDiagnostics` (níveis de evidência, pacotes sintéticos rotulados) e os contratos `HeadPoseProvider`/`HandsProvider` para as Fases 4 e 5.
 - `Math/`: quaternions e matrizes (`simd`), conversões cena↔SteamVR `(x, z, −y)`, `viewToHeadQuat` (`VrRenderer.kt:992-1014`), geometria da tela curva e interseção (`VrState.kt`).
 - `Filters/`: `OneEuro` (`HandTracker.kt:36-70`), EMA, velocidades, filtros de `HeadExtras`.
 - `Hands/`: `HandSolver` (profundidade por escala, retroprojeção, ratio, rejeição de fantasmas, lateralidade), `HandPrior`, `PinchStateMachine`, `CursorStateMachine`, `DotDetector`. Tudo vem de `HandTracker.process`, `HandPrior.kt`, `DotDetector.kt` e `VrRoomActivity.updateHandsAndTriggers`.
@@ -61,12 +62,13 @@ StormVR-iOS/                        (raiz do repositório)
 
 ### 3.3 `StormStreaming`
 - `StormNative` (alvo C/C++) + `libmoonlight-common-c.a` (moonlight-common-c + enet + reedsolomon), ligados a `libssl`/`libcrypto` (OpenSSL 3.5.10) e `libopus` (1.5.2), compilados por `ThirdParty/build_native.sh`. A ponte C substitui `simplejni.c`/`callbacks.c`: os callbacks de `DECODER_RENDERER_CALLBACKS`, `AUDIO_RENDERER_CALLBACKS` e `CONNECTION_LISTENER_CALLBACKS` encaminham para Swift.
-- `NvHTTPClient` (Swift): `serverinfo`, `applist`, `appasset`, `launch`/`resume`/`cancel`, `pair`/`unpair`, com `URLSession` e certificado de cliente (`URLCredential` com identidade do Keychain) mais pinning do servidor (`URLSessionDelegate`). Portado de `NvHTTP.java`.
-- `PairingManager` (Swift): o mesmo algoritmo (`PairingManager.java:187-316`). Para AES-128-ECB, SHA-1/256 e RSA, usar CommonCrypto/Security ou a OpenSSL já presente.
+- `Moonlight/NvHTTPClient` **(Fase 3, implementado)**: `serverinfo` (HTTPS com certificado fixado e queda para HTTP em certificado divergente ou 401, como o `NvHTTP.getServerInfo`), `applist`, `appasset`, `pair`/`unpair`, `launch`/`resume`/`cancel` (preparados e testados, fora da interface até a Fase 6). Transporte: **Network.framework** (`NWHTTPTransport` + `HTTPWire`), não `URLSession` — motivos na §6.
+- `Moonlight/PairingManager` **(Fase 3, implementado)**: algoritmo de `PairingManager.java:187-316` (SHA-256 para servidor ≥ 7, senão SHA-1; AES-128-ECB sem padding; assinatura SHA256withRSA; verificação da assinatura do servidor). Primitivas em C sobre a OpenSSL 3.5.10 já ligada (`StormNative/StormCrypto.c`), sem CommonCrypto/BouncyCastle. Em falha, cancelamento ou erro de rede, o certificado fixado anterior é restaurado e o pareamento pendente é desfeito no servidor.
+- `Moonlight/ClientIdentity` **(Fase 3)**: identidade como o `AndroidCryptoProvider` (RSA-2048, X.509 v3, CN "NVIDIA GameStream Client", 20 anos, SHA256withRSA), criada uma vez e guardada no **Keychain** (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`); `SecIdentity` montada por PKCS#12 efêmero em memória (`SecPKCS12Import`).
 - `VideoDecoder`: H.264/HEVC Annex-B → `CMVideoFormatDescription` (SPS/PPS/VPS) → `VTDecompressionSession` (saída IOSurface, `kVTDecompressionPropertyKey_RealTime`) → fila de um slot de `CVPixelBuffer` → textura Metal.
 - `AudioRenderer`: Opus multistream → PCM16 → `AVAudioSourceNode` ou AudioUnit RemoteIO, com teto de 40 ms (`AndroidAudioRenderer.java:190`).
 - `InputSender`: mouse, toque, teclado e gamepad → `LiSend*` (de `MoonMouse.kt`, `MoonPad.kt`, `TvApps.kt`).
-- `MoonlightStore`: suite `stormvr_moonlight`; certificados no Keychain.
+- `MoonlightStore` **(Fase 3)**: suite `stormvr_moonlight` com as chaves do Android (`hosts` separados por vírgula, `uid` de 16 hex); certificado fixado de cada PC (`cert_<ip>`, DER) no Keychain.
 
 ### 3.4 `StormRender` (Metal)
 - `VRRenderer`: `MTKView` (60 Hz; o SE 2020 não tem ProMotion) e uma passada por olho no mesmo command buffer, com viewport e scissor. Passe de lente opcional (render target intermediário). Fonte: `VrRenderer.onDrawFrame`.
@@ -136,7 +138,8 @@ GameController ─► GamepadService ─► (sala) padButton | (Moonlight) LiSen
 | AR delegate | `ARSessionDelegate` em fila serial própria | alta | thread GL (`updateAr`) |
 | Hand tracker | `Thread` dedicada | `.userInteractive` | `"hand-tracker"` `URGENT_DISPLAY` |
 | Head sampler | `Thread` dedicada | `.userInteractive` | `"StormVR-HeadSampler"` |
-| PC link | `Thread` dedicada + `NWConnection` | `.userInteractive` | `"StormVR-PoseSender"` `MAX_PRIORITY` |
+| PC link | fila serial `"StormVR-PCLink"` (`.userInteractive`) com os 4 `NWConnection`; a thread de amostragem da cabeça entra na Fase 4 | `.userInteractive` | `"StormVR-PoseSender"` `MAX_PRIORITY` |
+| NvHTTP | uma fila serial por requisição (`NWConnection` TCP/TLS), API `async` | padrão | threads do OkHttp |
 | Moonlight core | threads do `moonlight-common-c` (pthreads) | definidas pelo core | idem |
 | Decodificação | callback do VideoToolbox | sistema | MediaCodec |
 | Áudio | thread de render do Core Audio | tempo real | AudioTrack |
@@ -154,6 +157,9 @@ Sincronização: estados compartilhados com tipos imutáveis publicados atomicam
 | **`.video` mode** | `.liveStream` | Igual ao original (`RunningMode.VIDEO`). Mantém o controle síncrono do descarte e do timestamp. |
 | **moonlight-common-c deste repositório** | Submódulo do moonlight-ios oficial | É o fork Apollo (extensões 0x3000-0x3002). O README do Apollo indica divergência futura com o Moonlight "OG" (consultado em 2026-12-03). |
 | **HTTP/pareamento em Swift** | Portar o Java via J2ObjC, reaproveitar o Obj-C do moonlight-ios | Código pequeno (`NvHTTP`, `PairingManager`, cerca de 1.300 linhas); Swift testável. O moonlight-ios (GPL-3.0, compatível) serve de referência. |
+| **Network.framework para o NvHTTP** (Fase 3) | `URLSession` + `URLSessionDelegate` | (1) Certificado de cliente e pinning ficam explícitos no `sec_protocol_options` (`set_local_identity` + `set_verify_block`), com a MESMA regra do `trustManager` do NvHTTP.java:131-175 — cadeia de 1 certificado igual ao fixado, senão só cadeia válida pelas ACs do sistema; nada de aceitar qualquer certificado. (2) Tempos de conexão e de leitura separados (3/5 s e 7 s, sem leitura no `getservercert`/`launch`), como o OkHttp; o `URLSession` só tem tempo total/ociosidade. (3) Sem exceções de ATS para IP local nem cache/cookies. (4) "Conexão recusada" falha na hora, como no Android. Custo: um HTTP/1.1 mínimo (`HTTPWire`: só GET, `Connection: close`, `Content-Length`/chunked), coberto por testes. |
+| **Criptografia do pareamento na OpenSSL** (Fase 3) | CommonCrypto + Security | A OpenSSL 3.5.10 já é obrigatória (moonlight-common-c). Gera o mesmo X.509 do Android, faz AES-ECB sem padding e expõe `getSignature()` do certificado, que o Security.framework não oferece. |
+| **UDP unicast com `NWConnection`** (Fase 3) | sockets BSD | Mesma semântica do `DatagramSocket.connect` do Android, recepção da resposta do driver no mesmo socket e estado de rede (`waiting`/`ready`) para o diagnóstico; dispara o pedido de Rede Local do iOS. Sem broadcast/multicast (exigiriam entitlement). |
 | **VideoToolbox `VTDecompressionSession`** | `AVSampleBufferDisplayLayer` | É preciso textura para a tela VR (curva e estéreo); a camada não serve para isso. |
 | **UIKit no shell + SwiftUI nas configurações** | Só SwiftUI | As telas VR e de stream exigem controle fino de views Metal, gestos e orientação. |
 | **XcodeGen** | `.xcodeproj` versionado | Gerado no CI e legível em diffs; sem precisar de Mac local para editar o projeto. |

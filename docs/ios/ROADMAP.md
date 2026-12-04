@@ -54,6 +54,12 @@ Ajuste em relação à ordem sugerida no pedido: a **Fase 3** fica só com proto
 **Estimativa:** 5–9 dias. Cerca de 1.300 linhas de Java de HTTP e pareamento, mais criptografia sem BouncyCastle.
 **Riscos:** R4, R5.
 
+**Situação (2026-12-04):** código **BUILD_VERIFIED** (CI 47261096669: 74 testes, 0 falhas; vetores dourados OK); IPA em `artifacts/StormVR-f30a0c5a07db-unsigned.ipa`; validação física **pendente** (roteiro `PHASE_3_DEVICE_TEST.md`). Desvios em relação ao plano:
+- o `test_host.cpp` do `linux_droiddeck` não foi usado: no lugar, **vetores dourados** conferidos contra o `protocol.h` original compilado (g++) e contra o `PairingManager.java` (JCE) no CI — mais forte para bytes e criptografia; a integração com o driver real fica para o roteiro físico;
+- Sunshine: o código é o mesmo caminho do GameStream, mas só o **Apollo** está no roteiro desta fase (é o que o usuário tem); Sunshine continua a validar;
+- `launch`/`resume`/`cancel` implementados e testados contra o servidor simulado, **fora** da interface até a Fase 6;
+- busca automática de PCs (v0.4) pendente (`LIMITATIONS.md` L-20).
+
 ## Fase 4 — Rastreamento da cabeça
 **Entregas**
 - `MotionSource`, `HeadPoseEstimator` (3DoF, predição, recentro, extras lean/barômetro).

@@ -1,6 +1,6 @@
 # StormVR iOS — Plano de testes
 
-> Fase 1 (2026-12-03). Define **como** cada funcionalidade será provada. Os níveis de evidência casam com os estados da matriz:
+> Fase 1 (2026-12-03), atualizado na Fase 3 (2026-12-04, §1.1). Define **como** cada funcionalidade será provada. Os níveis de evidência casam com os estados da matriz:
 > - `IMPLEMENTED`: código escrito.
 > - `BUILD_VERIFIED`: compila no CI (`iphoneos` arm64) e os testes automatizados do nível 1 (e do 2, quando aplicável) passam.
 > - `DEVICE_VERIFIED`: o roteiro físico do nível 3 foi executado no iPhone SE 2020 pelo usuário, com evidência (vídeo, captura ou log) anexada.
@@ -26,6 +26,18 @@
 | Gamepad | Mapeamento para a tabela `padButton` e bits Xbox | `GamepadMap.kt`, `MoonPad.kt` |
 
 **Harness de vetores dourados:** um pequeno projeto JVM/Kotlin em `Source/ios/Tests/golden/` que **copia** (não modifica) as funções puras do Kotlin e grava JSON com entradas e saídas. O código Android original continua intocado.
+
+### 1.1 O que existe de fato (Fase 3, 2026-12-04)
+
+| Arquivo (`Source/ios/Tests/`) | Cobre | Oráculo |
+|---|---|---|
+| `Golden/gen_vectors.py` + `protocol_vectors.json` | 18 vetores de todos os pacotes Kbt, offsets, tamanhos, constantes | `protocol.h` **original** compilado com g++ (`protocol_harness.cpp`, job `checks` do CI, `check-c`) |
+| `Golden/pairing_vectors.json` + `PairingHarness.java` | assinaturas de certificado, hashes SHA-256/SHA-1, AES-ECB, desafios, otpauth | funções do `PairingManager.java` com o JCE (job `checks`, `check-java`) |
+| `Unit/ProtocolVectorTests.swift` | encode/decode bit a bit, little-endian, rejeição de tamanho/magic, regras do driver | os vetores acima |
+| `Unit/PCLinkTests.swift` | 4 canais UDP para um receptor local, `KbtCommand` → "confirmado pelo driver", seq por canal, parada segura, configuração inválida | receptor UDP do próprio teste (**não** é o driver) |
+| `Unit/NvHTTPParsingTests.swift` | XML do `serverinfo`/`applist`, códigos de status, HTTP chunked/Content-Length, query exata do `launch` | `NvHTTP.java` (strings conferidas à mão) |
+| `Unit/PairingVectorTests.swift` | criptografia do pareamento, identidade do cliente, Keychain | `pairing_vectors.json` |
+| `Unit/ApolloMockIntegrationTests.swift` + `MockApolloServer.swift` | pareamento completo, PIN errado, cancelamento, outro cliente pareando, servidor indisponível, tempo esgotado, certificado trocado, reinício, persistência, desparear | servidor **simulado** (rotulado MOCK). **Não prova compatibilidade com o Apollo real** — isso só o roteiro `PHASE_3_DEVICE_TEST.md` Parte B prova |
 
 ## 2. Nível 2 — Integração (automatizada quando possível)
 
@@ -54,6 +66,8 @@ Cada roteiro registra: versão do iOS, commit, passos, resultado e evidência. I
 | F-HT-01..08 | Uma e duas mãos; lateralidade; profundidade com régua a 25/40/60 cm; pinça, arrasto, zoom e poke | Vídeo + tabela de medidas |
 | F-HT-10 | Modo PC: mãos no SteamVR; pinça = trigger | Vídeo do SteamVR |
 | F-PC-01..04 | 3DoF em primeiro plano; 6DoF; reiniciar o app (nova sessão aceita) | Vídeo |
+| F-PC-DIAG (Fase 3) | `PHASE_3_DEVICE_TEST.md` Parte A: rajadas sintéticas nos 4 canais, log do `vrserver.txt`, `KbtCommand` do driver, rede caindo, segundo plano | Relatório copiado do app + linhas do `vrserver.txt` |
+| F-ML-01/02/04 (Fase 3) | `PHASE_3_DEVICE_TEST.md` Parte B (B1–B13) com o Apollo real | Mensagens exatas + capturas |
 | F-ML-02..14 | Parear (Apollo e Sunshine); listar apps; iniciar, retomar e encerrar; H.264/HEVC; áudio; 3 modos de mouse; teclado com acentos; gamepad; stream na sala por 15 min | Vídeo + log |
 | F-CTL-01..10 | 2 ESP32 por BLE; relay ao PC; outro celular por UDP unicast; modo controle 3DoF/6DoF; gamepad Xbox/PS; Joy-Cons; mapeamento | Vídeo |
 | F-UI-01 | Navegar, digitar, rolar e assistir a um vídeo no navegador VR | Vídeo + FPS medido |

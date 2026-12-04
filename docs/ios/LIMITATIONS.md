@@ -25,6 +25,8 @@
 | L-16 | Pastas de arquivos diferentes do Android | F-SAB-01 | Total (app Arquivos) |
 | L-17 | Taxa de atualização do barômetro | F-VR-07 | Parcial |
 | L-18 | Sem acesso ao endereço MAC/ao `requestMtu` em BLE | F-CTL-01 | Total |
+| L-19 | Driver v0.4 com agente de autorização (risco externo, não do iOS) | F-PC-*, F-CTL-* com driver v0.4 | Total com o driver do fonte; v0.4: clique "Sim" no PC |
+| L-20 | Busca automática de PCs da v0.4 (broadcast) sem fonte publicado | F-ML-03 (parte v0.4), V04-02 | Pendente: IP manual (paridade com o código publicado) |
 
 ---
 
@@ -140,7 +142,18 @@
 - **Causa:** o pacote do driver da release v0.4 traz `stormvr_agent.exe`, cujas strings indicam uma autorização de aparelhos (`authok`/`authno`/`authwait`, `authorized.txt`, `STORMVR_BLOCKED`). O código-fonte disso não foi publicado (`AUDIT.md` §19).
 - **Efeito possível:** um cliente que só fala o protocolo publicado (o porte iOS) pode ser recusado pelo driver v0.4 [I, não testado].
 - **Alternativa legítima:** usar o driver compilado a partir de `Source/pc_driver` (sem o agente), obter do autor o fonte da v0.4 ou autorizar a análise do binário. Implementar o protocolo a partir das strings seria inventá-lo, o que é vedado.
-- **Equivalência:** a definir quando houver o fonte.
+- **Investigação da Fase 3 (2026-12-04), só leitura de strings, sem executar nem descompilar** (asset público `driver.stormvr.para.pc.zip` da release v0.4):
+  - `driver_stormvr.dll` (v0.4) tem a opção **`ctl_require_auth`** e as strings `uthorized.txt` e `STORMVR_BLOCKED` — além das mesmas mensagens do fonte (`Pose da cabeca: recebendo de %s`, `Maos rastreadas: recebendo de %s`, `Controle %s (%s) ocupa a mao %s`) **[V]**;
+  - `stormvr_agent.exe` mostra ao dono do PC a pergunta **"StormVR - permitir controle?"**: "… quer funcionar como CONTROLE deste PC no StormVR. Foi um celular com o StormVR antigo (sem busca automatica) mandando controle para este PC. … Se foi voce que pediu no celular, clique em Sim (so pergunto esta vez)." **[V]**;
+  - conclusão: a autorização da v0.4 é um **consentimento do dono do PC**, pedido numa janela do Windows, e as strings só falam de **controle**. Se cabeça e mãos também passam por ela é **[I]** — o roteiro `PHASE_3_DEVICE_TEST.md` A.4 verifica isso;
+  - o app iOS **não** contorna nem imita o agente: com o driver v0.4, o usuário autoriza o próprio iPhone clicando em **Sim** nessa janela (mecanismo previsto pelo autor). O protocolo de busca/autorização em JSON (`{"stormvr":1,"t":…}`) continua sem fonte e **não** foi implementado.
+- **Equivalência:** com o driver do fonte publicado, Total; com o driver v0.4, depende do clique "Sim" no PC (a confirmar no aparelho).
+
+### L-20 — Busca automática de PCs da v0.4
+- **Causa:** o APK v0.4 tem `net/Discovery` e `moonlight/PcDiscovery` (busca automática por broadcast UDP), mas o código-fonte não foi publicado (`AUDIT.md` §19). Além disso, receber broadcast/multicast no iOS exige o entitlement `com.apple.developer.networking.multicast` (L-06), que o sideload com conta gratuita não concede.
+- **Situação na Fase 3:** os PCs são adicionados **pelo IP** (exatamente como no código publicado, `MoonlightActivity.kt:45-52`). A tela do Moonlight diz isso ao usuário.
+- **Alternativa futura (extra opcional):** mDNS `_nvstream._tcp` com `NWBrowser` (o Apollo anuncia esse serviço), que não exige o entitlement de multicast, só `NSBonjourServices` e a permissão de Rede Local.
+- **Equivalência:** Pendente (documentado; não implementado).
 
 ---
 

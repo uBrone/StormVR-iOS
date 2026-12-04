@@ -1,6 +1,6 @@
 # StormVR — Matriz de equivalência funcional Android → iOS
 
-> Fase 1 (2026-12-03), revisada na Fase 2 (2026-12-03). Na Fase 2 só foram implementados itens de casca (tela inicial parcial, apoio, preferências básicas, diagnóstico e licenças), sem nenhuma validação de compilação ainda; o resto continua `NOT_STARTED`. As funcionalidades sem caminho técnico legítimo no iOS aparecem como `BLOCKED`, com justificativa e alternativa em `LIMITATIONS.md`.
+> Fase 1 (2026-12-03), revisada na Fase 2 (2026-12-03) e na Fase 3 (2026-12-04: protocolo, PCLink, HTTP/pareamento — ver `PHASE_3_REPORT.md`; nenhum item está `DEVICE_VERIFIED`). Na Fase 2 só foram implementados itens de casca (tela inicial parcial, apoio, preferências básicas, diagnóstico e licenças), sem nenhuma validação de compilação ainda; o resto continua `NOT_STARTED`. As funcionalidades sem caminho técnico legítimo no iOS aparecem como `BLOCKED`, com justificativa e alternativa em `LIMITATIONS.md`.
 > Estados: `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `BUILD_VERIFIED` · `DEVICE_VERIFIED` · `BLOCKED`.
 > Viabilidade: **Alta** (equivalente direto), **Média** (equivalente com trabalho ou risco relevante), **Baixa** (só parcial), **Nenhuma**.
 > Caminhos curtos: `vr/` = `Source/android/app/src/main/java/com/stormvr/app/vrroom/`, `app/` = `.../com/stormvr/app/`, `mlc/` = `Source/android/moonlightcore/src/main/`.
@@ -267,13 +267,13 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - iOS: tela dedicada que envia STH1 em primeiro plano (`isIdleTimerDisabled`) a 120 Hz, com heartbeat de 25 ms.
 - Viabilidade: Média, porque sem segundo plano o app precisa ficar aberto (ver `LIMITATIONS.md` L-05).
 - Aceitação: o SteamVR mostra o HMD girando; recentro pelo `recenterCount`.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 3: pacote STH1 e envio UDP prontos — BUILD_VERIFIED (Fase 3, CI 47261096669) no `PCLink`; a fonte da pose real entra na Fase 4) · Valid.: NOT_STARTED
 
 **F-PC-02 — "Modo PC" na sala VR (cabeça + mãos)**
 - Originais: `vr/PcLink.kt`; `VrRoomActivity.kt:1174`.
 - Viabilidade: Alta.
 - Aceitação: o driver recebe a cabeça 6DoF e as mãos ao mesmo tempo, sem duplicar a cabeça se F-PC-01 estiver ativo.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 3: STH1 + KBH1 e os sockets 5556/5557 prontos — BUILD_VERIFIED (Fase 3, CI 47261096669); cabeça 6DoF e mãos reais nas Fases 4 e 5) · Valid.: NOT_STARTED
 
 **F-PC-03 — Modo "só rastreamento 6DoF" (EXTRA_TRACK_ONLY + Moonlight na tela)**
 - Originais: `VrRoomActivity.kt:293-299`.
@@ -286,7 +286,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `app/Prefs.kt` (deviceId), `PoseSender`, `PcLink`.
 - Viabilidade: Alta.
 - Aceitação: o driver aceita a reconexão após reiniciar o app (nova sessão).
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: `PcIdentity`/`KbtClock`, nova sessão a cada abertura, seq por canal; vetores dourados) · Valid.: pendente (`PHASE_3_DEVICE_TEST.md` A5)
 
 ## 4. Moonlight / Apollo / Sunshine (F-ML)
 
@@ -294,7 +294,7 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Originais: `app/moonlight/MoonlightActivity.kt:45-52`, `MoonlightStore.java:20-34`.
 - Viabilidade: Alta.
 - Aceitação: adicionar e remover hosts; persistência.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: adicionar/remover por IP, suite `stormvr_moonlight`, persistência) · Valid.: pendente (`PHASE_3_DEVICE_TEST.md` B1, B7, B12)
 
 **F-ML-02 — Pareamento por PIN (cert RSA-2048, SHA-256/SHA-1, pinning)**
 - Originais: `mlc/java/com/limelight/nvstream/http/PairingManager.java:187-316`; `binding/crypto/AndroidCryptoProvider.java`; `NvHTTP.java:138-175`.
@@ -302,27 +302,27 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - Viabilidade: Média.
 - Riscos: R4.
 - Aceitação: parear com Apollo **e** Sunshine reais; o certificado fixado sobrevive ao reinício.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: PIN, SHA-256/SHA-1, identidade no Keychain, certificado fixado, restauração em falha; testado contra servidor simulado e vetores do Java) · Valid.: pendente com Apollo real (B2–B5, B8, B10, B11, B13); Sunshine não testado
 
 **F-ML-03 — Descoberta de computadores**
 - Original (código publicado): **não existe** mDNS (só IP manual) [V]. O APK v0.4 tem descoberta por broadcast UDP (V04-02), sem fonte publicado.
 - iOS: paridade = IP manual. mDNS via `NWBrowser` (`_nvstream._tcp`) é **extra opcional** e exige `NSBonjourServices`.
 - Viabilidade: Alta.
 - Aceitação: IP manual funcional.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 3: IP manual = paridade com o código publicado; busca automática da v0.4 pendente, L-20) · Valid.: NOT_STARTED
 
 **F-ML-04 — Lista de aplicativos + capas (box art)**
 - Originais: `NvHTTP.java:783-816`; `vr/TvApps.kt:135-187`.
 - Viabilidade: Alta.
 - Aceitação: lista e capas iguais às do Android para o mesmo host.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669: `applist` + `appasset` com capas na tela de apps) · Valid.: pendente (B6)
 
 **F-ML-05 — Iniciar, retomar e encerrar sessão**
 - Originais: `NvHTTP.java:849-920`; `NvConnection.java:313-373`; `MoonlightSession.endSession`.
 - iOS: HTTP em Swift + `LiStartConnection`/`LiStopConnection` do core C.
 - Viabilidade: Alta.
 - Aceitação: launch, resume e cancel funcionam; os erros 470, 525 e 599 são tratados como no original.
-- Impl.: NOT_STARTED · Valid.: NOT_STARTED
+- Impl.: IN_PROGRESS (Fase 3: `launch`/`resume`/`cancel` HTTP implementados e testados contra o simulado, sem interface; a sessão de stream é da Fase 6) · Valid.: NOT_STARTED
 
 **F-ML-06 — Decodificação de vídeo H.264/HEVC/AV1 (8 bits) por hardware**
 - Originais: `mlc/java/com/limelight/binding/video/MediaCodecDecoderRenderer.java`, `MediaCodecHelper.java`; `MoonlightSession.java:55-57`.
@@ -555,6 +555,10 @@ Formato de cada item: **ID — Nome** · Descrição · Originais · Dependênci
 - iOS: mesmo painel + `os_signpost` + estado térmico (`ProcessInfo.thermalState`).
 - Viabilidade: Alta.
 - Impl.: IN_PROGRESS (Fase 2: tela Diagnóstico com build, aparelho, bibliotecas nativas, modelo, sensores e permissões; FPS/AR/mãos chegam com as funções) · Valid.: NOT_STARTED
+
+**F-PC-DIAG — Teste de conexão com o SteamVR** *(ferramenta de diagnóstico da Fase 3, não é funcionalidade do original)*
+- iOS: `PCLinkDiagnosticsView` — pacotes **sintéticos** rotulados nos 4 canais; níveis de evidência separados; reação a mudança de rede e ao segundo plano.
+- Impl.: BUILD_VERIFIED (Fase 3, CI 47261096669) · Valid.: pendente (`PHASE_3_DEVICE_TEST.md` Parte A)
 
 **F-DIAG-02 — Tela de licenças de terceiros** *(obrigação legal, não é funcionalidade do original)*
 - Viabilidade: Alta.

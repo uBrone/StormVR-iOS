@@ -235,6 +235,17 @@ Cálculo no Android (`PcLink.kt:126-175`):
 ### 3.4 Retorno PC → dispositivo
 Existe só o `KbtCommand`: `SET_MODE` ao conectar, `CALIBRATE_GYRO` e `SET_HAND`. **Os emissores Android nunca leem o socket**, então comandos enviados a um celular se perdem. O app iOS pode, opcionalmente, escutar a porta de origem para ter paridade com o ESP32, mas isso seria uma melhoria e não paridade.
 
+**Detalhes conferidos na Fase 3 (`driver.cpp:499-509, 1328, 1676-1681`):**
+- `SendCmdTo(ip)` procura a fonte **só pelo IP** e responde para o `sockaddr` de origem dessa fonte (IP + porta de origem). `SendCtl` tenta primeiro o socket da porta 5555 e depois o da 5558: se o mesmo celular mandou para as duas portas, a resposta pode sair pelo socket da 5555.
+- `SET_MODE` é enviado **uma vez** quando o controle é ligado (e de novo quando o canal muda no menu), com `arg[0] = esp_channel` (padrão `KBT_CH_AUTO` = 0). A cabeça (5556) e as mãos (5557) **não recebem resposta**.
+
+### 3.5 Implementação iOS (Fase 3)
+- Serialização campo a campo em little-endian (`StormCore/Protocol`); nenhum `memcpy`/reinterpretação de structs Swift.
+- `PCLink`: um `NWConnection` UDP **unicast** por canal (cabeça → `host:port` configurável, padrão 5556; mãos → 5557; controle → 5555/5558). Cada socket **escuta** a resposta: um `KbtCommand` válido é a única confirmação de recebimento que o protocolo oferece ("confirmado pelo driver"). Sem broadcast/multicast.
+- `deviceId` persistido em `stormvr`/`deviceId` (`(nanoTime xor 0x5354524D)`, 0 vira 1); `session = (nanoTime & 0x7fffffff) | 1` a cada abertura; `seq` 32 bits por canal (cabeça, mãos) e 16 bits por controle; `timeUs` = `CLOCK_UPTIME_RAW` em µs (mesma base de `ProcessInfo.systemUptime`, CoreMotion e ARKit).
+- **Vetores dourados** (`Source/ios/Tests/Golden`): 18 casos (inclui extremos: NaN, ±∞, −0, subnormal, `FLT_MAX`, inteiros máximos) gerados por `gen_vectors.py`. No CI (Linux) são conferidos contra o `protocol.h` **original** compilado com g++ (`protocol_harness.cpp`: bytes via `memcpy`, `offsetof` de cada campo, `sizeof`, constantes); no simulador, contra o código Swift (`ProtocolVectorTests`).
+- **Diagnóstico** (tela "Teste de conexão com o SteamVR"): pacotes **sintéticos** rotulados — cabeça identidade/origem/3DoF; mãos sem `KBT_HS_TRACKED`; controle parado com `KBT_FLAG_CALIBRATED` (e `HAND_LEFT` na 5558), `rssi = 0` e `gyro = 0` para não ser confundido com ESP32. Níveis de evidência separados: socket preparado → pacote enviado → resposta recebida → confirmado pelo driver → validado pelo usuário.
+
 ## 4. BLE GATT do ESP32 (`esp32_firmware/src/main.cpp`, `BleController.kt`)
 
 | Item | Valor |
@@ -279,6 +290,9 @@ Não há `.git` nem commit registrado; a versão exata é **desconhecida**.
 5. Certificado do cliente: RSA-2048 autoassinado, `CN=NVIDIA GameStream Client`, validade de 20 anos (`AndroidCryptoProvider.java:114-160`).
 6. Certificado do servidor fixado (pinning) por IP, guardado em `stormvr_moonlight/cert_<ip>`. `uniqueid` = 16 hex.
 7. **OTP do Apollo:** suportado no core (`PairingManager.java:212-227`, `otpauth=SHA256(pin+salt+passphrase)`), mas **nunca chamado** pelo StormVR.
+8. **iOS (Fase 3):** mesmo algoritmo em `StormStreaming/Sources/Moonlight/PairingManager.swift`, com as primitivas da OpenSSL (`StormCrypto.c`). Vetores dourados em `Tests/Golden/pairing_vectors.json` (chaves só de teste), conferidos no CI pelo `PairingHarness.java` (as funções do `PairingManager.java` com o JCE) e no simulador pelo Swift, para SHA-256 e SHA-1. `clientcert` vai como hex MAIÚSCULO do PEM com quebras `
+`. Em falha, cancelamento ou erro de rede: o certificado fixado anterior é restaurado e `/unpair` é chamado (melhor esforço), como o original faz em falha.
+9. **Detalhes do `NvHTTP` reproduzidos:** query com `devicename` (modelo sem espaços; no iOS o identificador de hardware, ex. `iPhone12,8`), `uniqueid` e `uuid` aleatório em minúsculas; `status_code` lido como `Long` e truncado para `int` (−1 com "Invalid" vira 418); `serverinfo` com certificado fixado vai por HTTPS e cai para HTTP em certificado divergente ou 401; `currentgame` só conta com `state` terminando em `_SERVER_BUSY`; app sem `ID` numérico é descartado; `cancel` com jogo ainda ativo vira 599.
 
 ### 5.4 Endpoints HTTP usados
 
