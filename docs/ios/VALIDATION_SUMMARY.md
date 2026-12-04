@@ -80,6 +80,15 @@ Build **d99b9ad** (build 10, CI 47360783650, 141 testes, 0 falhas). Evidência: 
 | Tela de teste da Fase 3 depois da Fase 4 (regressão) | ⏳ (P4-4) |
 | Visual dentro do SteamVR (VR View: resposta e paralaxe) | ⏳ (P4-5) |
 
+## Fase 5 — Rastreamento das mãos
+Build **39e2c42** (build 12, CI 47382143758, 162 testes, 0 falhas). Evidência: `PHASE_5_REPORT.md`.
+| Item | Resultado |
+|---|---|
+| No SteamVR, o controle da mão segue a mão real (posição) | ✅ (relato do usuário) |
+| Rotação do controle pela direção da mão | ⚠️ parece errada (P5-7) |
+| Estabilidade (sem "flicadas") | ⚠️ flicadas (P5-8) |
+| Pontos, lateralidade, pinça, 2 mãos, 6DoF + mãos, segundo plano, profundidade com régua | ⏳ (P5-1..P5-6) |
+
 ## Pendências abertas (não validadas)
 | # | Pendência | Fase |
 |---|---|---|
@@ -94,6 +103,7 @@ Build **d99b9ad** (build 10, CI 47360783650, 141 testes, 0 falhas). Evidência: 
 | P4-3 | Queda e volta da rede durante o rastreamento | 4 |
 | P4-4 | Regressão da tela de teste da Fase 3 | 4 |
 | P4-5 | Visual no SteamVR (VR View) | 4 |
+| P5-1..P5-8 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
 | P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.

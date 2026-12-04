@@ -53,6 +53,12 @@ Data: 2026-12-04. Autorizada pelo usuário. Estado: **IMPLEMENTADA e BUILD_VERIF
 | P5-4 | GPU do MediaPipe no aparelho (o CI só testa CPU) |
 | P5-5 | Cursor, arrastar, zoom, teclado e mãos em 3D (Fase 7); controle de pontos (F-HT-09) |
 | P5-6 | Mão e trigger dentro do SteamVR (VR View) |
+| P5-7 | Rotação do controle "na direção errada" (relato do usuário). O driver original gira o controle só por yaw/pitch da direção pulso → base do médio, sem roll (`driver.cpp` ~2119): com os dedos para cima o controle aponta para cima. Comparar com o Android antes de mudar algo |
+| P5-8 | "Flicadas" do controle (relato do usuário). Causa não investigada: ruído do MediaPipe, troca de lado ou a imagem menor (L-26); o driver suaviza só a posição (`hands_smooth`), não a direção |
+
+**Resultado físico parcial (2026-12-04, build 12):** no SteamVR o controle segue a mão (o driver representa cada mão
+como um controle, como no Android). Rotação e estabilidade ficaram como P5-7 e P5-8, para tratar com o autor original
+depois do Pull Request (decisão do usuário: priorizar as fases).
 
 Pendências P3-1..P3-6 e P4-1..P4-6 continuam abertas (`VALIDATION_SUMMARY.md`).
 
