@@ -55,6 +55,10 @@ imagem muda). Problemas: P6-6 e P6-7.
 picote só no começo; "Encerrar sessão" fechou o Big Picture no PC e voltou à lista. Validados no aparelho: vídeo HEVC,
 áudio, mouse absoluto, touchpad, Desktop, Big Picture, Só sair, Encerrar sessão.
 
+**Sessão longa (relatório do build 19):** 12 730 quadros HEVC recebidos e decodificados, 0 erros de decodificação.
+Uma rajada de perda de pacotes no Wi-Fi (~1 s) derrubou quadros de vídeo e blocos de áudio; o núcleo pediu IDR e a
+conexão voltou a "boa" em ~3 s, sem intervenção. Comportamento esperado do moonlight-common-c em Wi-Fi.
+
 Roteiro: **Moonlight** → PC pareado → toque em **Desktop**.
 1. Vídeo aparece em paisagem; áudio sai no celular.
 2. Mouse absoluto: tocar move e clica; menu ■ → trocar para touchpad e testar mover/clicar/2 dedos.
