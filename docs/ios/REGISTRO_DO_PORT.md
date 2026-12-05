@@ -10,7 +10,7 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 |---|---|---|
 | Cabeça (rotação, previsão, recentro, 6DoF, extras do 3DoF, modo câmera) | ✅ feita | 2026-12-05 |
 | Mãos (rastreador, pinça, filtros, anatomia, mira, previsão) | ✅ feita | 2026-12-05 |
-| Sala VR (telona, barra, cliques, teclado, óptica, gamepad, dedos na tela) | ✅ feita (navegador interno só por cima) | 2026-12-05 |
+| Sala VR (telona, barra, cliques, teclado, óptica, gamepad, dedos na tela) | ✅ feita (navegador interno só por cima). **Faltou** a tela inicial da Sala no celular (`buildStartPanel`), achada depois: ver §4.3 | 2026-12-05 |
 | StormSaber | ⏳ Fase 10 | — |
 | Controles (ESP32, celular-controle, gamepad, BtForward) | ⏳ Fase 10 | — |
 | Streaming e PC (Moonlight/Apollo, pareamento, SteamVR) | ⏳ Fase 10 | — |
@@ -46,6 +46,8 @@ Mudanças feitas para o iOS ficar igual ao original (ou porque faltava algo).
 | Sala VR | Barra sempre com Voltar, Avançar, Recarregar, Início e URL (antes, com o PC na telona, escondia esses botões). Voltar fora do navegador volta à Home; Início abre o navegador na página inicial; Home volta à Home | dc240d7 | `VrUi.layoutToolbar`; `VrRoomActivity.toolbarAction` |
 | Sala VR | Teclado vai ao PC só com a transmissão ativa e na telona; fora disso, ao navegador. B/X do gamepad = Voltar/Recarregar do navegador sempre | dc240d7 | `VrRoomActivity.moonLive`, `padButton` |
 | Sala VR | A Sala abre pelo atalho "Sala VR" da tela inicial, sem PC. A peça Moonlight usa o primeiro PC pareado e o app da TV (padrão "Desktop") ou, com "Perguntar o app" ligado e mais de um app, o seletor "Qual app abrir no PC?" na telona (imagens do Sunshine, rolagem lateral). Mensagens ("Conectando a…", "Nenhum PC pareado…", "Transmissão encerrada… Toque em ⌂ e abra de novo.") aparecem na telona. "■ Encerrar sessão" fica no canto da telona, fecha o app no PC e volta à Home | 88b51f0 | `TvApps.kt` `MoonlightPane` (`open`, `showPicker`, `endSession`, `onEnded`); `MainActivity` tile "Sala VR" |
+| Sala VR / PC | A Sala só envia cabeça e mãos ao PC com "MODO PC (SteamVR)" ligado (`pcmode`, padrão desligado). Sem IP na tela inicial, avisa "Modo PC: defina o IP do PC na tela inicial do StormVR." e não envia; com IP, "Modo PC: enviando cabeça e mãos para …". Antes, a Sala sempre enviava e, sem IP, usava o IP de um PC do Moonlight (invenção). O Modo PC continua ligando o envio sempre (`trackSession`), também só com o IP da tela inicial | 377bf74 | `VrRoomActivity.startPcLink`, `pcBox` |
+| Sala VR | A densidade da telona segue a largura da página do navegador (`dpiFor`): o texto do "■ Encerrar sessão" (15 sp) e o início da rolagem (8 dp) mudam com Z+/Z−, que valem mesmo sem abrir o navegador. Na "Tela cheia" da Sala o "■ Encerrar sessão" aparece no mesmo lugar da imagem | 377bf74 | `VrRoomActivity.dpiFor`, `stepScale`; `MoonlightPane.endBtn` |
 | Moonlight | Opções "TV da Sala VR (modo TV)": app aberto na TV (lista do primeiro PC pareado) e "Perguntar o app ao abrir na Sala VR" | 88b51f0 | `MoonlightActivity` `chooseTvApp`, `refreshTv`; `MoonlightStore.tvApp/askApp` |
 | Sala VR | **Revertido**: segurar 0,6 s nos liga/desliga, telona a 2,5 m, margem "grudenta" na barra, bolas menores nas mãos (0433c8d). Eram regras novas, não do original | 6067b9b | — |
 
@@ -99,6 +101,7 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Sala VR | Com "dedos na tela" ligado, o menu abre pelo botão "…" no canto; desligado, um toque abre o menu | O iPhone não tem botão Voltar (no original os ajustes ficam fora da VR) |
 | Interface | "Previsão de rotação" é um seletor no menu da Sala (no original, um botão que gira entre as opções) | Mesma função e mesmas opções |
 | Sala VR | A peça "Apps" da Home só mostra "não disponível no iOS" | O lançador do original abre apps Android; o iOS não deixa abrir outros apps dentro da Sala |
+| Sala VR | "MODO PC (SteamVR)" fica no menu "…" da Sala, com o texto do original | Provisório: no original fica na tela inicial da Sala, ainda não portada (§4.3) |
 
 ### 4.2 Voltaram ao original (commit 279d574)
 | Setor | Era | Agora |
@@ -115,6 +118,7 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 |---|---|---|
 | Sala VR | ~~Com o PC na telona, a barra esconde Voltar e Início~~ | **Resolvido em dc240d7**: barra igual à do original |
 | Sala VR | ~~A Sala entrava pela tela Moonlight; "Encerrar sessão" no menu~~ | **Resolvido em 88b51f0** (decisão do usuário: portar como o original) |
+| Sala VR | **Tela inicial da Sala no celular não portada.** No original, abrir a Sala mostra "StormVR — Sala VR" com abas (navegador: URL e zoom; tela; mãos; PC; lente; S Pen; avançado) e os botões "ENTRAR NO MODO VR" e "TELA CHEIA (usar a tela toda do celular, toque direto)". O iOS entra direto na VR, e parte dessas opções está em Ajustes › Sala VR e no menu "…" | Achado em 2026-12-05. Recomendação: portar a tela com as mesmas abas, opções e textos (item novo da Fase 8) |
 | Moonlight | A tela Moonlight do iOS tem "Abrir em: Tela cheia / Modo PC". O "Sala VR" saiu dali (a Sala abre pela tela inicial). O Modo PC ainda abre o PC e o app escolhidos nessa tela; no original ele abre pelo "Abrir rastreamento 6DoF" e usa o painel Moonlight (primeiro PC pareado + app da TV) | Fica para a auditoria de Streaming e PC (Fase 10) |
 
 ## 5. Esperando confirmação
@@ -138,9 +142,7 @@ Testes no aparelho que dependem do usuário.
 | Cabeça | O campo de visão padrão (90°) vem do original, mas pode não bater com as lentes do VR Box: isso também daria movimento desproporcional fora do modo câmera. Não é divergência; é calibração por aparelho |
 | Sala VR | O navegador interno (WKWebView no lugar do WebView) só foi conferido por cima: botões e teclado sim, comportamento das páginas não |
 | Sala VR | Ainda não portado (já listado no `PHASE_8_CHECKLIST.md`): StormSaber dentro da telona (a peça mostra um aviso) |
-| Sala VR | Medidas do painel Moonlight que no original dependem da densidade do display virtual (texto do "■ Encerrar sessão" em 15 sp, rolagem a partir de 8 dp) usam a densidade da largura padrão do navegador (1,25). Na "Tela cheia" da Sala o botão "■ Encerrar sessão" não aparece (só na telona) |
 | Moonlight | Ajustes › Moonlight tem "Telona (Sala 3D) como toque (em vez de mouse)", um liga/desliga só; o original tem "Telona (Sala 3D): mesmo modo nos DOIS controles / modo diferente em CADA controle" e um botão de modo por controle. O texto já segue o original; o controle fica para a auditoria de Streaming e PC (Fase 10) |
-| Sala VR | Sem IP do PC nos ajustes, o rastreamento da Sala usa o primeiro PC pareado (antes usava o PC da transmissão); no original o rastreamento usa sempre o IP da tela inicial |
 | Mãos → PC | O pacote das mãos enviado ao SteamVR (KBH1, `PcLink.handLoop`) não foi auditado neste setor: fica para a auditoria de Streaming e PC |
 | Controles | "Controle com bolinhas" (fonte do 6DoF das mãos = `DotDetector`) existe no original e não foi portado (já listado em "Ainda não portado" no `PHASE_8_CHECKLIST.md`) |
 | StormSaber | A "cabeça fixa" do original (`VrState.freezeHead`) ainda não foi conferida no iOS (fica para a auditoria do StormSaber) |

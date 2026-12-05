@@ -43,6 +43,7 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 
 ## Ainda não portado na Fase 8 (código, não teste)
 - ~~Sala VR aberta sem PC, com a grade de apps (TvHome)~~: portada em dc240d7 e 88b51f0 (Moonlight dentro da telona).
+- Tela inicial da Sala no celular (`buildStartPanel`: abas, "ENTRAR NO MODO VR", "TELA CHEIA").
 - StormSaber dentro da telona.
 - Ponteiro do sabre nos menus do StormSaber.
 - Posição 6DoF do celular-controle.
