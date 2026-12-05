@@ -33,7 +33,7 @@ public final class ControllerState {
 /// Cada fonte (endereço Bluetooth ou IP:porta UDP) tem uma chave; a mão vem do pacote; se duas pedem a mesma mão, a
 /// segunda vai para a livre. Uma fonte mantém a mão enquanto ativa.
 public final class ControllerHub {
-    public static let shared = ControllerHub()
+    public static let shared: ControllerHub = { let h = ControllerHub(); h.forward = BtForward.shared; return h }()
 
     public let right = ControllerState()
     public let left = ControllerState()
@@ -76,6 +76,7 @@ public final class ControllerHub {
 
     /// Começa a ouvir o UDP (5555/5558) e o Bluetooth LE.
     public func start(bluetooth: Bool = true) {
+        if let f = forward { f.host = StormSettings().host; f.enabled = BtForward.preference }      // reenvio ao PC (Prefs.btForward)
         if udp == nil { let u = ControllerUdpReceiver(hub: self); udp = u; u.start() }
         if bluetooth && ble == nil { ble = BleControllerCentral(hub: self) { [weak self] s in self?.bleStatus = s } }
     }
@@ -128,12 +129,31 @@ public final class ControllerHub {
         let buttons = Int(u16(0))
         let (jx, jy) = Self.joy(u16(2), u16(4))
         if v.count >= 16 {
-            let e = Self.quatToEuler(w: Float(i16(6)) / 32767, x: Float(i16(8)) / 32767, y: Float(i16(10)) / 32767, z: Float(i16(12)) / 32767)
-            return submit(key: "ble:\(id)", wantLeft: v[14] & Kbt.Flag.handLeft != 0, buttons: buttons, jx: jx, jy: jy,
-                          roll: e.roll, pitch: e.pitch, yaw: e.yaw, source: "ESP32 Bluetooth", now: now)
+            let q = KbtQuat(w: Float(i16(6)) / 32767, x: Float(i16(8)) / 32767, y: Float(i16(10)) / 32767, z: Float(i16(12)) / 32767)
+            let e = Self.quatToEuler(w: q.w, x: q.x, y: q.y, z: q.z)
+            let ts = v.count >= 18 ? unwrapT16(id, Int(u16(16))) : nil
+            let h = submit(key: "ble:\(id)", wantLeft: v[14] & Kbt.Flag.handLeft != 0, buttons: buttons, jx: jx, jy: jy,
+                           roll: e.roll, pitch: e.pitch, yaw: e.yaw, source: "ESP32 Bluetooth", now: now)
+            if let h = h { forward?.onBle(left: h, buttons: buttons, jx: jx, jy: jy, roll: e.roll, pitch: e.pitch, yaw: e.yaw,
+                                          quat: q, srcFlags: v[14], tsMs: ts) }
+            return h
         }
-        return submit(key: "ble:\(id)", wantLeft: v[12] & Kbt.Flag.handLeft != 0, buttons: buttons, jx: jx, jy: jy,
-                      roll: Float(i16(6)) / 100, pitch: Float(i16(8)) / 100, yaw: Float(i16(10)) / 100, source: "ESP32 Bluetooth", now: now)
+        let r = Float(i16(6)) / 100, p = Float(i16(8)) / 100, y = Float(i16(10)) / 100
+        let h = submit(key: "ble:\(id)", wantLeft: v[12] & Kbt.Flag.handLeft != 0, buttons: buttons, jx: jx, jy: jy,
+                       roll: r, pitch: p, yaw: y, source: "ESP32 Bluetooth", now: now)
+        if let h = h { forward?.onBle(left: h, buttons: buttons, jx: jx, jy: jy, roll: r, pitch: p, yaw: y) }   // opcional: reenvia ao PC
+        return h
+    }
+
+    /// Reenvio ao PC dos controles Bluetooth (`BtForward`); nil = não reenvia (testes).
+    public var forward: BtForward?
+    private var t16Last: [String: Int] = [:], t16Hi: [String: Int] = [:]
+    /// millis() do ESP32 vem com 16 bits (dá a volta a cada 65 s): desenrola para um contador crescente (`unwrapT16`).
+    func unwrapT16(_ id: String, _ t16: Int) -> Int {
+        var hi = t16Hi[id] ?? 0
+        if let prev = t16Last[id], t16 < prev - 30000 { hi += 65536 }
+        t16Last[id] = t16; t16Hi[id] = hi
+        return hi + t16
     }
 }
 

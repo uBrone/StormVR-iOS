@@ -112,6 +112,7 @@ struct ControlsSettingsView: View {
     @State private var ble = ControllerHub.shared.bleStatus
     @State private var swap = ControllerHub.shared.swapHands
     @State private var listening = false
+    @State private var btfwd = BtForward.preference
     private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -124,6 +125,9 @@ struct ControlsSettingsView: View {
                 Toggle("Escutar controles agora", isOn: $listening)
                     .onChange(of: listening) { on in if on { ControllerHub.shared.start() } else { ControllerHub.shared.stop() } }
                 Toggle("Trocar direita ↔ esquerda", isOn: $swap).onChange(of: swap) { ControllerHub.shared.swapHands = $0 }
+                Toggle("Reenviar controles Bluetooth ao PC (SteamVR)", isOn: $btfwd).onChange(of: btfwd) { on in
+                    BtForward.preference = on; BtForward.shared.enabled = on; BtForward.shared.host = StormSettings().host
+                }
                 Text(status).font(.system(.footnote, design: .monospaced))
                 Text(ble).font(.footnote).foregroundColor(.secondary)
             }

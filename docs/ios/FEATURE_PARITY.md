@@ -55,7 +55,7 @@
 | F-ML-13 Tela cheia fora da VR | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
 | F-ML-14 Keep-alive por IDR (1,2 s) | BUILD_VERIFIED (Fase 6) | PENDING |
 | F-CTL-01 ESP32 por BLE | BUILD_VERIFIED (Fase 8; parser testado; comando de calibrar não portado) | PENDING (P8-3) |
-| F-CTL-02 BtForward | NOT_STARTED | — |
+| F-CTL-02 BtForward | IMPLEMENTED (Fase 8; pacotes testados byte a byte) | PENDING (P8-3) |
 | F-CTL-03 Controles por UDP | BUILD_VERIFIED (Fase 8, unicast 5555/5558) | PENDING (P8-3) |
 | F-CTL-04 Modo controle 3DoF | BUILD_VERIFIED (Fase 8) | PENDING (P8-3) |
 | F-CTL-05 Modo controle 6DoF | NOT_STARTED | — |

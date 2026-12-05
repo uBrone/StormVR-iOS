@@ -66,6 +66,38 @@ final class ControllerHubTests: XCTestCase {
     }
 }
 
+/// BtForward.kt: o pacote reenviado ao PC é o do protocolo (montado aqui pelo layout de protocol.h, byte a byte).
+final class BtForwardTests: XCTestCase {
+    private func le16(_ b: [UInt8], _ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 }
+    private func f32(_ b: [UInt8], _ o: Int) -> Float { Float(bitPattern: UInt32(b[o]) | UInt32(b[o + 1]) << 8 | UInt32(b[o + 2]) << 16 | UInt32(b[o + 3]) << 24) }
+
+    func testAnglePacketLayout() {
+        let b = BtForward.packet(left: true, buttons: 0x0102, jx: 0.5, jy: -0.25, roll: 1, pitch: -2, yaw: 3, seq: 7, uptimeMs: 99)
+        XCTAssertEqual(b.count, 42)
+        XCTAssertEqual(Array(b[0..<4]), Array("KBT1".utf8))                            // KBT_MAGIC (0x3154424B) em little-endian
+        XCTAssertEqual(le16(b, 4), 7); XCTAssertEqual(le16(b, 6), 0x0102)
+        XCTAssertEqual(le16(b, 8), 2048 + 1023)                                     // 2048 + int(0,5 × 2047)
+        XCTAssertEqual(le16(b, 10), 2048 + 511)                                     // 2048 − int(−0,25 × 2047)
+        XCTAssertEqual(f32(b, 12), 1); XCTAssertEqual(f32(b, 16), -2); XCTAssertEqual(f32(b, 20), 3)
+        XCTAssertEqual(b[41], Kbt.Flag.calibrated | Kbt.Flag.handLeft)
+    }
+
+    func testQuaternionPacketKeepsOnlyTheGamepadFlag() {
+        let b = BtForward.packetQ(left: false, buttons: 1, jx: 0, jy: 0, quat: KbtQuat(w: 1, x: 0, y: 0, z: 0),
+                                  srcFlags: Kbt.Flag.gamepad | Kbt.Flag.handLeft, seq: 1, uptimeMs: 70000)
+        XCTAssertEqual(b.count, 46)
+        XCTAssertEqual(b[45], Kbt.Flag.gamepad | Kbt.Flag.calibrated)               // a mão vem do hub, não da origem
+        XCTAssertEqual(f32(b, 12), 1)                                               // w
+    }
+
+    func testT16Unwrap() {
+        let h = ControllerHub()
+        XCTAssertEqual(h.unwrapT16("a", 65000), 65000)
+        XCTAssertEqual(h.unwrapT16("a", 100), 65536 + 100)                          // deu a volta
+        XCTAssertEqual(h.unwrapT16("a", 90), 65536 + 90)                            // pequeno recuo não é volta
+    }
+}
+
 final class PhoneControllerTests: XCTestCase {
     /// Celular deitado em cima da mesa com a ponta para o norte (identidade): yaw 0 no recentro, pitch 0, roll 0.
     func testAnglesFromRotation() {

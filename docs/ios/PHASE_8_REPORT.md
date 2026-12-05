@@ -34,6 +34,7 @@ Base: `FEATURE_PARITY.md` e o código-fonte publicado do Android (`Source/androi
 | Controles ESP32 por Wi-Fi (`ControllerUdp`, 5555/5558, KBT1/KBQ1) | `ControllerUdpReceiver` | I, T |
 | Controles ESP32 por Bluetooth (`BleController`) | `BleControllerCentral` (CoreBluetooth) | I, T (parser) |
 | `ControllerHub` (mãos, troca de mãos, fonte que some) | `ControllerHub` | I, T |
+| `BtForward` (controle Bluetooth reenviado ao PC como se estivesse no Wi-Fi; 42 B ou 46 B com o carimbo do ESP32) | `BtForward` + opção na aba Controles ("btfwd", padrão ligado) | I, T |
 | Controles como lasers na sala (`updateHubControllers`: gatilho clica, grip = botão direito, A/B/X/Y/Start/L3, analógico rola) | `VRRoomController.updateControllers` + `VRSessionModel.hubControllers` | I, T |
 | Modo controle (`ControllerActivity`, `ControllerSender`, `PhoneOrientation`, `PadView`) | `ControllerModeView` + `PhoneControllerSender` | I, T |
 | Tela Gamepad (`GamepadMapActivity`) | `GamepadView` (estado ao vivo) | I |
@@ -59,7 +60,6 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
 | Ponteiro do sabre nos menus estéreo do StormSaber | Não portado: os menus respondem ao toque, e em estéreo aparecem nos dois olhos. |
 | Posição 6DoF do celular-controle (ARCore / bolinhas `DotDetector`) | Não portado: o modo controle é 3DoF. |
 | Edição por arrasto dos botões do controle na tela | Adaptado: ativar/desativar fica na configuração; mover e redimensionar não foram portados. |
-| `BtForward` (reenviar o controle Bluetooth ao PC) | Não portado. |
 | Remapeamento de botões do gamepad (`GamepadMap`) | Adaptado: o iOS já oferece em Ajustes › Geral › Controle de Jogo. |
 
 ## 4. Limitações do iOS (novas ou confirmadas)
