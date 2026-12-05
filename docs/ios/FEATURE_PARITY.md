@@ -21,7 +21,7 @@
 
 ## Estado consolidado na Fase 8 (2026-12-04)
 
-> Esta tabela **substitui** as linhas "Impl./Valid." das seções 1–9 abaixo para os itens listados. Essas linhas ficaram congeladas no estado da Fase 5. Termos: `IMPLEMENTED` = está no código; `BUILD_VERIFIED` = compila no CI e tem testes automáticos (CI __CI__); `DEVICE_VERIFIED` = validado no aparelho (só o que o usuário confirmou nos roteiros das Fases 6 e 7); `PENDING` = falta a validação física. Detalhes: `PHASE_8_REPORT.md`.
+> Esta tabela **substitui** as linhas "Impl./Valid." das seções 1–9 abaixo para os itens listados. Essas linhas ficaram congeladas no estado da Fase 5. Termos: `IMPLEMENTED` = está no código; `BUILD_VERIFIED` = compila no CI e tem testes automáticos (CI 47456920800, 80b1416: 249 testes); `DEVICE_VERIFIED` = validado no aparelho (só o que o usuário confirmou nos roteiros das Fases 6 e 7); `PENDING` = falta a validação física. Detalhes: `PHASE_8_REPORT.md`.
 
 | Item | Implementação | Validação física |
 |---|---|---|
@@ -55,7 +55,7 @@
 | F-ML-13 Tela cheia fora da VR | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
 | F-ML-14 Keep-alive por IDR (1,2 s) | BUILD_VERIFIED (Fase 6) | PENDING |
 | F-CTL-01 ESP32 por BLE | BUILD_VERIFIED (Fase 8; parser testado; comando de calibrar não portado) | PENDING (P8-3) |
-| F-CTL-02 BtForward | IMPLEMENTED (Fase 8; pacotes testados byte a byte) | PENDING (P8-3) |
+| F-CTL-02 BtForward | BUILD_VERIFIED (Fase 8; pacotes testados byte a byte) | PENDING (P8-3) |
 | F-CTL-03 Controles por UDP | BUILD_VERIFIED (Fase 8, unicast 5555/5558) | PENDING (P8-3) |
 | F-CTL-04 Modo controle 3DoF | BUILD_VERIFIED (Fase 8) | PENDING (P8-3) |
 | F-CTL-05 Modo controle 6DoF | NOT_STARTED | — |
@@ -64,7 +64,7 @@
 | F-CTL-08 Joy-Cons | IMPLEMENTED pelo GameController (como qualquer gamepad; sem código específico) | PENDING |
 | F-CTL-09 Dedos como controles (FingerAim) | BUILD_VERIFIED (Fase 8, StormSaber) | PENDING |
 | F-CTL-10 ControllerHub | BUILD_VERIFIED (Fase 8; também como lasers na sala) | PENDING (P8-3) |
-| F-UI-01 Navegador na tela VR | IMPLEMENTED (Fase 8: `WKWebView` capturado + JavaScript, L-08); barra e URL com testes | PENDING (P8-1) |
+| F-UI-01 Navegador na tela VR | BUILD_VERIFIED (Fase 8: `WKWebView` capturado + JavaScript, L-08); barra e URL com testes | PENDING (P8-1) |
 | F-UI-02 TV (TvHome) | IN_PROGRESS (telona alterna PC ↔ navegador; falta a grade de apps e abrir a sala sem PC) | PENDING |
 | F-UI-04 Abas de configuração | BUILD_VERIFIED (Fase 8) | PENDING |
 | F-UI-06 Tela imersiva | BUILD_VERIFIED (barras ocultas nas telas VR) | DEVICE_VERIFIED (Fase 7) |

@@ -75,7 +75,17 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
 
 ## 5. Testes e CI
 
-(preenchido após o CI)
+- **CI 47456920800 (80b1416, último commit de código desta entrega):** ✅.
+  - Verificações estáticas e preservação dos 433 originais: ✅.
+  - **249 testes**, 0 falhas, 1 pulado (o mesmo do Keychain, P3-5). Os 195 da Fase 7 continuam e passam.
+  - Novos testes: Sala VR (mira, pinça, cantos, teclado, dwell, gamepad, controles como lasers, barra do navegador, URL), VRScreenInput, HeadExtras, StreamPad, StormSaber (ZIP, mapas, jogo, FingerAim) e StormInput (ControllerHub, UDP, BLE, BtForward, PhoneAngles, pacote do modo controle).
+  - Build Release iphoneos arm64 sem assinatura e verificação da IPA (estrutura, arm64, iphoneos, permissões, modelo, licenças): ✅.
+- **IPA:** `artifacts/phase8-ci-47456920800/StormVR-80b141640fc0-unsigned-ipa/StormVR-80b141640fc0-unsigned.ipa`, SHA-256 `9e7e1e5b346003fc1d0c227243f2817ebaea4ff9a0e7b29637dd060b66a19b81` (arm64, verificação da IPA ok).
+- CI anterior, também verde: 47455169660 (fc1a5c3, navegador; 246 testes). IPA SHA-256 `452e744f02eb3906270b822f680432de5cc2dbc8db3fc3808b372d9a34b99e4d`.
+- **Falhas que apareceram e foram corrigidas no caminho** (nenhuma verificação desativada):
+  - esperados meus errados no ControllerHub: o original devolve o controle à mão pedida quando ela fica livre;
+  - pitch testado em 90°, ponto singular do `asin` em Float;
+  - passo de 10 ms no teste do StormSaber: a discretização do próprio original dava até 0,16 m.
 
 ## 6. Roteiro físico simplificado (quando houver tempo; sem VR Box dá para fazer os itens 1–6 na mão)
 
