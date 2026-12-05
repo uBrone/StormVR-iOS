@@ -153,7 +153,7 @@ final class VRRoomControllerTests: XCTestCase {
         XCTAssertTrue(room.menuOpen)
         room.toolbarAction(.hide, now: 0)
         XCTAssertTrue(room.screenHidden)
-        XCTAssertEqual(sink.calls.filter { $0 != "hover" }, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
+        XCTAssertEqual(sink.calls, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
     }
 
     /// Controle direito apontado para o meio de um botão da barra (menu aberto).
@@ -197,7 +197,7 @@ final class VRRoomControllerTests: XCTestCase {
         frames(i, 2)
         i.ctlButtons = [0, VRRoomController.btnTrigger]
         frames(i, 1)
-        XCTAssertEqual(sink.calls, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
+        XCTAssertEqual(sink.calls.filter { $0 != "hover" }, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
     }
 
     /// P8-T1: o botão sob a mira não troca pelo vizinho numa tremida pequena além da borda.
