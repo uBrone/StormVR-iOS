@@ -31,6 +31,7 @@ Mudanças feitas para o iOS ficar igual ao original (ou porque faltava algo).
 | Mãos | A mira usava o tempo desde o boot em Float no filtro One Euro: com dias de celular ligado, o filtro travava/pulava. Agora conta desde o início da Sala | 9b74b91 | `VrRoomActivity.kt` `aimFilter.apply(…, (nanoTime − t0Ns)/1e9)`; `HandTracker.kt` "o Float perde precisão com o tempo desde o boot" |
 | Mãos / modo câmera | Com a câmera ligada, a previsão das mãos não soma o atraso da câmera | 9b74b91 | `VrRenderer.updateHands` (`camLat = 0`) |
 | Sala VR | Dedos na tela como controles (`fingerctl`, padrão ligado): metade esquerda/direita, tocar = clique, segurar 150 ms e arrastar = mira; só no lado sem controle e sem laser de mão | f7d8b89 | `FingerAim.kt`; `VrRoomActivity.updateFingerControllers`, `fingerTouch` |
+| Auditoria | 6 divergências voltaram ao original (ver §4.2) | 279d574 | — |
 | Sala VR | **Revertido**: segurar 0,6 s nos liga/desliga, telona a 2,5 m, margem "grudenta" na barra, bolas menores nas mãos (0433c8d). Eram regras novas, não do original | 6067b9b | — |
 
 ## 2. O que validamos
@@ -70,23 +71,33 @@ Conferido no código: igual ao original.
 | Mãos / desenho | Previsão de desenho: idade = (chegada + processamento + câmera) × 0,8, até 0,14 s; suavização 1 − e^(−38·dt); some após 300 ms | `VrRenderer.updateHands` |
 
 ## 4. O que podemos ter alterado
-Diferenças conhecidas do original. Cada uma precisa de "manter" ou "voltar" do usuário.
+Diferenças do original. **Decisão do usuário em 2026-12-05:** manter só as adaptações que o iOS exige ou que dão o
+mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação da auditoria).
 
-| Setor | Diferença | Motivo | Situação |
-|---|---|---|---|
-| Cabeça / 6DoF | A suavização da posição usa constante de tempo (equivale a 50% por quadro de 60 Hz) | No iOS a leitura é a 100 Hz, não por quadro de tela | Documentada em `HEAD_TRACKING.md` §6 (Fase 4). Aguardando confirmação |
-| Cabeça / 6DoF | Salto > 0,25 m do ARKit ao voltar de uma perda é absorvido (não vira pulo) | Relocalização do ARKit; o comentário no código diz "não existe no Android" | Aguardando confirmação |
-| Cabeça / 6DoF | Sem quadro novo por > 0,15 s, a posição deixa de valer (pacote volta a 3DoF) | Equivalente ao ARCore sair de TRACKING | Aguardando confirmação |
-| Cabeça | Taxa de envio da Sala VR: o original limita entre 50 e 120 Hz; o iOS aceita de 20 a 500 Hz (padrão 120 nos dois) | Faltou o limite da Sala | Corrigir para 50–120? |
-| Cabeça / modo câmera | Em 3DoF sem mãos a câmera é a `AVCameraSource` (sem ARKit); a sincronia vale com qualquer quadro recente (< 200 ms) | No iOS a câmera só tem um dono; o original sempre tinha o ARCore ligado | Adaptação. Aguardando confirmação |
-| Cabeça / modo câmera | O FOV da câmera supõe o centro óptico no meio da imagem (o original usa a projeção completa do ARCore) | Simplificação | Aguardando confirmação |
-| Mãos / desenho | A previsão de desenho das mãos roda a ~60 Hz (junto do envio ao PC), e não a cada quadro da tela | Arquitetura do iOS (sessão de rastreamento separada do desenho). A suavização depende do tempo, não da taxa | Aguardando confirmação |
-| Mãos / interface | "Escala das mãos" em Ajustes vai de 0,3 a 3 (o original mostra 80–130% no menu da Sala; guarda 0,3–3) | Faixa da tela de Ajustes | Voltar para 80–130%? |
-| Sala VR | Com "dedos na tela" ligado, o menu abre pelo botão "…" no canto; desligado, um toque abre o menu | O original não abre menu pelo toque: os ajustes ficam fora da VR (botão Voltar). O iPhone não tem botão Voltar | Aguardando confirmação |
-| Sala VR | O iOS salva largura, distância e curva da telona ("ios.width", "ios.dist", "ios.curved") e tem o controle "Distância da tela" no menu | Adição do iOS: o original não salva esses três e só muda distância/largura pelo D-pad | Manter ou voltar? |
-| Sala VR | Com o PC na telona, a barra compacta esconde Voltar e Início (fica Home, Teclado, Menu); o original sempre mostra os botões do navegador | Ligado à tela inicial da telona (TvHome), que ainda não foi portada | Rever junto com o TvHome |
-| Sala VR | Largura dos botões da barra estimada em 16,5 px por letra (o original mede o texto) | Sem CoreText nesse módulo | Diferença visual pequena. Aguardando confirmação |
-| Interface | "Previsão de rotação" é um seletor no menu da Sala (no original é um botão que gira entre as opções) | Padrão de menu do iOS | Aguardando confirmação |
+### 4.1 Mantidas (divergências aprovadas)
+| Setor | Diferença | Motivo |
+|---|---|---|
+| Cabeça / 6DoF | A suavização da posição usa constante de tempo (equivale a 50% por quadro de 60 Hz) | No iOS a leitura é a 100 Hz, não por quadro de tela; mesmo resultado (`HEAD_TRACKING.md` §6) |
+| Cabeça / 6DoF | Sem quadro novo por > 0,15 s, a posição deixa de valer (pacote volta a 3DoF) | No iOS a câmera é compartilhada e pode parar de mandar quadros sem o ARKit "perder"; evita mandar ao PC posição velha como medida |
+| Cabeça / modo câmera | Em 3DoF sem mãos a câmera é a `AVCameraSource` (sem ARKit); a sincronia vale com qualquer quadro recente (< 200 ms) | No iOS a câmera só tem um dono; o original sempre tinha o ARCore ligado |
+| Mãos / desenho | A previsão de desenho das mãos roda a ~60 Hz (junto do envio ao PC), e não a cada quadro da tela | Arquitetura do iOS; a conta depende do tempo, não da taxa |
+| Sala VR | Com "dedos na tela" ligado, o menu abre pelo botão "…" no canto; desligado, um toque abre o menu | O iPhone não tem botão Voltar (no original os ajustes ficam fora da VR) |
+| Interface | "Previsão de rotação" é um seletor no menu da Sala (no original, um botão que gira entre as opções) | Mesma função e mesmas opções |
+
+### 4.2 Voltaram ao original (commit 279d574)
+| Setor | Era | Agora |
+|---|---|---|
+| Cabeça / 6DoF | Salto > 0,25 m do ARKit ao voltar de uma perda era absorvido | O salto vale, como no Android. Se aparecerem pulos no teste, rediscutir com evidência |
+| Cabeça | Taxa de envio da Sala aceitava 20–500 Hz | 50–120 Hz (`headHz = rateHz.coerceIn(50, 120)`) |
+| Cabeça / modo câmera | FOV da câmera supunha o centro óptico no meio | Projeção com o centro óptico real (cx, cy), como a `getProjectionMatrix` do ARCore |
+| Mãos / interface | "Escala das mãos" de 0,3 a 3 em Ajustes | "Tamanho da mão" de 80 a 130% (o valor guardado continua limitado a 0,3–3, como lá) |
+| Sala VR | Largura, distância e curva da telona eram salvas; havia "Distância da tela" e "Largura da tela" no menu | Não são salvas (abrem em 3,6 m, 3,0 m, curva) e os dois controles saíram; mudam pelos cantos e pelo D-pad, como no original |
+| Sala VR | Largura dos botões da barra estimada por número de letras | Medida com a fonte do desenho (`measureText`) |
+
+### 4.3 Em aberto
+| Setor | Diferença | Situação |
+|---|---|---|
+| Sala VR | Com o PC na telona, a barra compacta esconde Voltar e Início (o original sempre mostra os botões do navegador) | Rever junto com a tela inicial da telona (TvHome), ainda não portada |
 
 ## 5. Esperando confirmação
 Testes no aparelho que dependem do usuário.
@@ -96,6 +107,9 @@ Testes no aparelho que dependem do usuário.
 | Modo câmera (Sala VR › Menu › Câmera) | Girar e andar: a telona deve ficar parada sobre o mundo real, sem escorregar |
 | Previsão de rotação | Girar a cabeça com 30 ms (padrão) e com "desligada": comparar o atraso e a proporção do movimento |
 | Mira com a mão (item 1 do `PHASE_8_CHECKLIST.md`) | Retestar com o comportamento original (0433c8d revertido) |
+| Dedos na tela (Sala VR) | Tocar na metade esquerda/direita = clique; segurar e arrastar = mover a mira; o "…" abre o menu |
+| 6DoF ao perder e recuperar o rastreamento | Cobrir a câmera e descobrir: anotar se a imagem dá um pulo (o salto agora vale, como no original) |
+| Telona | Abre sempre em 3,6 m a 3,0 m; aumentar puxando os cantos para ler melhor |
 
 ## 6. O que ficou com ressalvas
 

@@ -10,6 +10,8 @@ Este repositório contém o **StormVR original** (Android, driver de PC, firmwar
 - [docs/ios/PHASE_2_REPORT.md](docs/ios/PHASE_2_REPORT.md): o que já foi feito e comprovado
 - [docs/ios/FEATURE_PARITY.md](docs/ios/FEATURE_PARITY.md): funcionalidades do Android e o estado de cada uma no iOS
 - [docs/ios/LIMITATIONS.md](docs/ios/LIMITATIONS.md): o que o iOS não permite e as alternativas
+- [docs/ios/REGISTRO_DO_PORT.md](docs/ios/REGISTRO_DO_PORT.md): o que o port mudou, manteve e adaptou em relação ao original
+- [docs/ios/CONTRIBUICAO_UPSTREAM.md](docs/ios/CONTRIBUICAO_UPSTREAM.md): o port é uma contribuição ao projeto original (repositórios, regras e plano do Pull Request)
 
 ## Licença
 AGPL-3.0, a mesma do projeto original (arquivo [LICENSE](LICENSE)). Projeto original: https://github.com/oluke0f-art/StormVR
