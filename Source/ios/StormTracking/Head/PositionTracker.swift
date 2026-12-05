@@ -141,16 +141,18 @@ public struct PositionTracker {
 
     /// Posição da cabeça no SteamVR (m, relativa ao recentro) no instante `now`, ou nil se não há medida válida.
     /// `heading0` = rumo do recentro (rad).
-    public mutating func sample(now: Double, heading0: Double) -> Vec3? {
+    /// `cameraSync` = modo câmera da Sala VR: sem previsão e sem suavização, a posição do último quadro (como
+    /// `VrRenderer.updateHead` com `syncPass`: "mantém a janela colada ao vídeo").
+    public mutating func sample(now: Double, heading0: Double, cameraSync: Bool = false) -> Vec3? {
         guard isFresh(now: now) else { return nil }
-        let age = min(max((now - arrival) + cameraLatency * Self.latencyWeight, 0), Self.maxAge)
+        let age = cameraSync ? 0 : min(max((now - arrival) + cameraLatency * Self.latencyWeight, 0), Self.maxAge)
         let v = useAccelerometer ? velI : vel
         let target = lastRaw + v * age
         let dt = max(0, now - lastSmoothTime)
         lastSmoothTime = now
         // 50% por quadro de 60 Hz ⇒ fração por dt = 1 − 0,5^(dt·60)
         let alpha = 1 - pow(1 - Self.smoothingAt60Hz, min(dt, 0.1) * 60)
-        posS = posS + (target - posS) * alpha
+        posS = cameraSync ? target : posS + (target - posS) * alpha
         let d = posS - raw0
         let a = heading0 - yawOff
         let c = cos(a), s = sin(a)

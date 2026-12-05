@@ -282,6 +282,7 @@ final class VRSessionModel: ObservableObject {
         // modo câmera: rotação do instante da imagem (mesmo atraso do vídeo), como o Android: a telona não "nada"
         // sobre o mundo real
         let sync = kind == .room && prefsV.passthrough ? feed.syncTime(now: now) : nil
+        t.engine.setCameraSync(sync != nil)
         let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? e.rotation).m
         f.eyeToScene = simd_float3x3(rows: [SIMD3(Float(m[0]), Float(m[1]), Float(m[2])),
                                             SIMD3(Float(m[3]), Float(m[4]), Float(m[5])),

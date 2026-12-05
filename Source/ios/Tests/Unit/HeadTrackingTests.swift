@@ -333,6 +333,20 @@ final class PositionTrackerTests: XCTestCase {
         return (out, t)
     }
 
+    /// Modo câmera (`syncPass` do Android): a posição é a do último quadro, sem previsão nem suavização.
+    func testCameraSyncUsesTheLastFrameAsIs() {
+        var p = PositionTracker(), q = PositionTracker()
+        let (_, t) = settle(&p, at: .zero, from: 1)
+        _ = settle(&q, at: .zero, from: 1)
+        for s in [true, false] {
+            var x = s ? p : q
+            x.ingestFrame(cameraPosition: Vec3(0.3, 0, 0), cameraZColumn: ahead, imuForward: imuAhead, angSpeed: 0,
+                          tracking: true, frameTime: t - 0.03, arrivalTime: t)
+            let out = x.sample(now: t + 0.005, heading0: 0, cameraSync: s)!
+            if s { XCTAssertEqual(out.x, 0.3, accuracy: 1e-6) } else { XCTAssertLessThan(out.x, 0.29) }
+        }
+    }
+
     func testNoFrameNoPosition() {
         var p = PositionTracker()
         XCTAssertNil(p.sample(now: 1, heading0: 0))

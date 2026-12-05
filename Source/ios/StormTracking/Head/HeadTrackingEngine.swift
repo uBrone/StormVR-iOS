@@ -205,6 +205,7 @@ public final class HeadTrackingEngine {
     private var extras = HeadExtras()
     private var extrasSend = true
     private var mismatchSamples = 0
+    private var cameraSync = false
     /// Histórico da rotação olho → cena (instante da amostra do giroscópio): `VrRenderer.hT/hR` do Android, para o
     /// modo câmera usar a rotação do instante da imagem (`rotationAt`).
     private static let historySize = 64
@@ -292,7 +293,7 @@ public final class HeadTrackingEngine {
         let head = Quat.from(HeadFrames.headRotation(deviceToWorld: r, landscape: landscape, heading0: heading0))
         guard let hq = PoseValidator.normalized(head) else { snap.rejectedPoses &+= 1; return nil }
         var pos: Vec3? = nil
-        if mode == .sixDoF { pos = position.sample(now: now, heading0: heading0) }
+        if mode == .sixDoF { pos = position.sample(now: now, heading0: heading0, cameraSync: cameraSync) }
         guard let checkedPos = PoseValidator.position(pos) else { snap.rejectedPoses &+= 1; return nil }
 
         sceneEye = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(landscape)
@@ -356,6 +357,9 @@ public final class HeadTrackingEngine {
         lock.lock(); defer { lock.unlock() }
         return (sceneEye, headScene)
     }
+
+    /// Modo câmera da Sala VR com imagem chegando: posição sem previsão nem suavização (`syncPass` do Android).
+    public func setCameraSync(_ on: Bool) { lock.lock(); cameraSync = on; lock.unlock() }
 
     /// Rotação olho → cena do instante `t` (s, base `systemUptime`): a amostra mais nova com carimbo ≤ `t`, ou a mais
     /// antiga guardada. Porte de `VrRenderer.rotationAt` (sem interpolar, como lá). Sem histórico: a atual.
