@@ -91,10 +91,32 @@ final class VRRoomBridge: VRRoomSink {
 }
 
 /// Quadros da câmera para o passthrough (consumidor da câmera compartilhada: sem segunda captura).
+/// Também mede o atraso da câmera (captura → chegada) como `VrRenderer.arLatNs` do Android: média 0,8/0,2, aceito
+/// entre 3 e 250 ms, começa em 45 ms. A Sala usa esse atraso para girar a cena com a rotação do instante da imagem.
 final class VRPassthroughFeed: CameraFrameConsumer {
     weak var renderer: VRRenderer?
     var isBusy: Bool { false }
-    func consume(_ frame: CameraFrame) { renderer?.setCamera(frame.pixelBuffer, flip180: frame.orientation == .down) }
+    private let lock = NSLock()
+    private var latency = 0.045, lastFrame = 0.0
+
+    func consume(_ frame: CameraFrame) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let lat = now - frame.timestamp
+        lock.lock()
+        if lat >= 0.003 && lat <= 0.25 { latency = 0.8 * latency + 0.2 * lat }
+        lastFrame = now
+        lock.unlock()
+        let fy = frame.intrinsics.map { Float($0.columns.1.y) } ?? 0
+        renderer?.setCamera(frame.pixelBuffer, flip180: frame.orientation == .down, fy: fy)
+    }
+
+    /// Instante cuja rotação combina com a imagem na tela (`VrRenderer.updateHead`: agora − atraso − 12 ms), ou nil
+    /// se não chega quadro há mais de 200 ms (aí a cena usa a rotação atual).
+    func syncTime(now: Double) -> Double? {
+        lock.lock(); defer { lock.unlock() }
+        guard lastFrame > 0, now - lastFrame < 0.2 else { return nil }
+        return now - latency - 0.012
+    }
 }
 
 /// Gamepad lido a cada quadro (tabela única do Android: `padButton`; duplo Start alterna o modo PC).
@@ -257,7 +279,10 @@ final class VRSessionModel: ObservableObject {
         var f = VRFrameInput()
         guard let t = tracking else { return f }
         let e = t.engine.eyeInScene
-        let m = e.rotation.m
+        // modo câmera: rotação do instante da imagem (mesmo atraso do vídeo), como o Android: a telona não "nada"
+        // sobre o mundo real
+        let sync = kind == .room && prefsV.passthrough ? feed.syncTime(now: now) : nil
+        let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? e.rotation).m
         f.eyeToScene = simd_float3x3(rows: [SIMD3(Float(m[0]), Float(m[1]), Float(m[2])),
                                             SIMD3(Float(m[3]), Float(m[4]), Float(m[5])),
                                             SIMD3(Float(m[6]), Float(m[7]), Float(m[8]))])

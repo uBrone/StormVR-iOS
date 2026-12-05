@@ -205,6 +205,12 @@ public final class HeadTrackingEngine {
     private var extras = HeadExtras()
     private var extrasSend = true
     private var mismatchSamples = 0
+    /// Histórico da rotação olho → cena (instante da amostra do giroscópio): `VrRenderer.hT/hR` do Android, para o
+    /// modo câmera usar a rotação do instante da imagem (`rotationAt`).
+    private static let historySize = 64
+    private var histT = [Double](repeating: 0, count: HeadTrackingEngine.historySize)
+    private var histR = [Mat3](repeating: Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1]), count: HeadTrackingEngine.historySize)
+    private var histHead = 0, histCount = 0
     /// Amostras seguidas (100 Hz) com a gravidade do lado oposto ao escolhido para avisar (~1,5 s).
     public static let mismatchAfter = 150
 
@@ -291,6 +297,8 @@ public final class HeadTrackingEngine {
 
         sceneEye = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(landscape)
         sceneCamera = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(.topLeft)   // eixos nativos da câmera traseira
+        histT[histHead] = s.timestamp; histR[histHead] = sceneEye
+        histHead = (histHead + 1) % Self.historySize; histCount = min(histCount + 1, Self.historySize)
         imageRotation = HeadFrames.uprightRotation(gravity: s.gravity, current: imageRotation)
         headScene = checkedPos.map { Vec3($0.x, -$0.z, $0.y) } ?? .zero      // SteamVR → cena (inverso de (x, z, −y))
         var sendPos = checkedPos
@@ -347,6 +355,21 @@ public final class HeadTrackingEngine {
     public var eyeInScene: (rotation: Mat3, position: Vec3) {
         lock.lock(); defer { lock.unlock() }
         return (sceneEye, headScene)
+    }
+
+    /// Rotação olho → cena do instante `t` (s, base `systemUptime`): a amostra mais nova com carimbo ≤ `t`, ou a mais
+    /// antiga guardada. Porte de `VrRenderer.rotationAt` (sem interpolar, como lá). Sem histórico: a atual.
+    public func eyeRotation(at t: Double) -> Mat3 {
+        lock.lock(); defer { lock.unlock() }
+        guard histCount > 0 else { return sceneEye }
+        let n = Self.historySize
+        var found = (histHead - 1 + n) % n
+        for k in 0..<histCount {
+            let i = (histHead - 1 - k + 2 * n) % n
+            found = i
+            if histT[i] <= t { break }
+        }
+        return histR[found]
     }
 
     public var headInScene: (gaze: Vec3, position: Vec3) {

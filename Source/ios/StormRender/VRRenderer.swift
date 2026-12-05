@@ -71,11 +71,13 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
 
     private let videoLock = NSLock()
     private var pendingVideo: CVPixelBuffer?
-    private var pendingCamera: (CVPixelBuffer, Bool)?
+    private var pendingCamera: (CVPixelBuffer, Bool, Float)?
     private var currentY: CVMetalTexture?, currentC: CVMetalTexture?
     private var camY: CVMetalTexture?, camC: CVMetalTexture?
     private var camFlip = false
     private var camAspect: Float = 4.0 / 3.0
+    /// Distância focal vertical da câmera em pixels da imagem (intrínsecos); 0 = desconhecida.
+    private var camFy: Float = 0, camH: Float = 0
     private var videoAspect: Float = 16.0 / 9.0
     private var fpsCount = 0
     private var fpsT = ProcessInfo.processInfo.systemUptime
@@ -162,9 +164,24 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         videoLock.lock(); pendingVideo = pb; videoLock.unlock()
     }
 
-    /// Quadro da câmera para o passthrough (thread qualquer); `flip180` quando a câmera está de cabeça para baixo.
-    public func setCamera(_ pb: CVPixelBuffer, flip180: Bool) {
-        videoLock.lock(); pendingCamera = (pb, flip180); videoLock.unlock()
+    /// Quadro da câmera para o passthrough (thread qualquer); `flip180` quando a câmera está de cabeça para baixo;
+    /// `fy` = distância focal vertical em pixels (intrínsecos), para desenhar a cena com a projeção real da câmera.
+    public func setCamera(_ pb: CVPixelBuffer, flip180: Bool, fy: Float = 0) {
+        videoLock.lock(); pendingCamera = (pb, flip180, fy); videoLock.unlock()
+    }
+
+    /// FOV vertical (graus) da parte da câmera que aparece num olho de proporção `aspect`, com o mesmo corte de
+    /// "preencher o olho" do fundo. No modo câmera a cena usa este FOV, como o Android usa
+    /// `frame.camera.getProjectionMatrix` (VrRenderer.updateAr): a telona fica parada sobre o mundo real.
+    static func cameraFovDeg(imageW: Float, imageH: Float, fy: Float, eyeAspect: Float) -> Float? {
+        guard fy > 0, imageW > 0, imageH > 0, eyeAspect > 0 else { return nil }
+        let visibleH = imageW / imageH > eyeAspect ? imageH : imageW / eyeAspect
+        return 2 * atan(visibleH / 2 / fy) * 180 / .pi
+    }
+
+    private func sceneFov(_ fallback: Float, aspect: Float) -> Float {
+        guard passthrough, camY != nil else { return fallback }
+        return Self.cameraFovDeg(imageW: camAspect * camH, imageH: camH, fy: camFy, eyeAspect: aspect) ?? fallback
     }
 
     public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { lensColor = nil; lensDepth = nil }
@@ -189,7 +206,8 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             videoFrames &+= 1
         }
         if let cam = cam, let p = planes(cam.0) {
-            camY = p.0; camC = p.1; camFlip = cam.1
+            camY = p.0; camC = p.1; camFlip = cam.1; camFy = cam.2
+            camH = Float(CVPixelBufferGetHeight(cam.0))
             camAspect = Float(CVPixelBufferGetWidth(cam.0)) / Float(max(CVPixelBufferGetHeight(cam.0), 1))
             cameraFrames &+= 1
         }
@@ -240,12 +258,12 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
                     enc.setViewport(MTLViewport(originX: Double(x), originY: 0, width: Double(w), height: Double(H), znear: 0, zfar: 1))
                     enc.setScissorRect(MTLScissorRect(x: eye == 0 ? 0 : Int(w), y: 0, width: Int(w), height: Int(H)))
                     curEye = eye
-                    drawScene(enc, input, eye: eye, aspect: w / H, fov: optics.fovDeg, yTex, cTex)
+                    drawScene(enc, input, eye: eye, aspect: w / H, fov: sceneFov(optics.fovDeg, aspect: w / H), yTex, cTex)
                 }
             } else {
                 enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(W), height: Double(H), znear: 0, zfar: 1))
                 curEye = -1
-                drawScene(enc, input, eye: -1, aspect: W / H, fov: 75, yTex, cTex)
+                drawScene(enc, input, eye: -1, aspect: W / H, fov: sceneFov(75, aspect: W / H), yTex, cTex)
             }
             enc.endEncoding()
             if lens, let src = lensColor, let enc2 = cb.makeRenderCommandEncoder(descriptor: rpd) {

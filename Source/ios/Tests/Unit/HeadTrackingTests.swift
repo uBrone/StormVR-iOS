@@ -628,3 +628,28 @@ final class HeadTrackingTransportTests: XCTestCase {
         link.stop()
     }
 }
+
+/// Modo câmera da Sala VR: rotação do instante da imagem (`VrRenderer.rotationAt`) e FOV real da câmera.
+final class PassthroughSyncTests: XCTestCase {
+    func testEyeRotationAtPicksNewestSampleNotAfterTime() {
+        let e = HeadTrackingEngine(mode: .threeDoF)
+        _ = e.ingest(sample(T.neutralTopRight, t: 1.0), now: 1.0)
+        let r1 = e.eyeInScene.rotation
+        _ = e.ingest(sample(T.mul(T.q((0, 0, 1), -30), T.neutralTopRight), t: 1.1), now: 1.1)
+        let r2 = e.eyeInScene.rotation
+        XCTAssertNotEqual(r1, r2)
+        XCTAssertEqual(e.eyeRotation(at: 1.05), r1)        // entre as amostras: a anterior
+        XCTAssertEqual(e.eyeRotation(at: 1.1), r2)
+        XCTAssertEqual(e.eyeRotation(at: 5), r2)           // depois de todas: a mais nova
+        XCTAssertEqual(e.eyeRotation(at: 0.5), r1)         // antes de todas: a mais antiga guardada
+    }
+
+    func testCameraFovUsesTheVisiblePartOfTheImage() {
+        // 4:3, 1920×1440, fy = 720: altura inteira visível num olho estreito → 2·atan(720/720) = 90°
+        XCTAssertEqual(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 720, eyeAspect: 0.9)!, 90, accuracy: 1e-3)
+        // olho mais largo que a imagem: corta em cima e embaixo (altura visível 1920/2 = 960 → 2·atan(480/720))
+        XCTAssertEqual(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 720, eyeAspect: 2)!,
+                       Float(2 * atan(480.0 / 720.0) * 180 / .pi), accuracy: 1e-3)
+        XCTAssertNil(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 0, eyeAspect: 1))
+    }
+}
