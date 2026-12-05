@@ -32,6 +32,9 @@ Mudanças feitas para o iOS ficar igual ao original (ou porque faltava algo).
 | Mãos / modo câmera | Com a câmera ligada, a previsão das mãos não soma o atraso da câmera | 9b74b91 | `VrRenderer.updateHands` (`camLat = 0`) |
 | Sala VR | Dedos na tela como controles (`fingerctl`, padrão ligado): metade esquerda/direita, tocar = clique, segurar 150 ms e arrastar = mira; só no lado sem controle e sem laser de mão | f7d8b89 | `FingerAim.kt`; `VrRoomActivity.updateFingerControllers`, `fingerTouch` |
 | Auditoria | 6 divergências voltaram ao original (ver §4.2) | 279d574 | — |
+| Sala VR | Tela inicial da telona (Home): degradê, "StormVR", "Escolha o que abrir na tela" e as peças Navegador, Moonlight, StormSaber e Apps, com as medidas do original. A Sala abre nela; sair do Moonlight desconecta e reabrir conecta de novo | dc240d7 | `TvApps.kt` `TvHome`; `VrRoomActivity.showTv` |
+| Sala VR | Barra sempre com Voltar, Avançar, Recarregar, Início e URL (antes, com o PC na telona, escondia esses botões). Voltar fora do navegador volta à Home; Início abre o navegador na página inicial; Home volta à Home | dc240d7 | `VrUi.layoutToolbar`; `VrRoomActivity.toolbarAction` |
+| Sala VR | Teclado vai ao PC só com a transmissão ativa e na telona; fora disso, ao navegador. B/X do gamepad = Voltar/Recarregar do navegador sempre | dc240d7 | `VrRoomActivity.moonLive`, `padButton` |
 | Sala VR | **Revertido**: segurar 0,6 s nos liga/desliga, telona a 2,5 m, margem "grudenta" na barra, bolas menores nas mãos (0433c8d). Eram regras novas, não do original | 6067b9b | — |
 
 ## 2. O que validamos
@@ -83,6 +86,7 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Mãos / desenho | A previsão de desenho das mãos roda a ~60 Hz (junto do envio ao PC), e não a cada quadro da tela | Arquitetura do iOS; a conta depende do tempo, não da taxa |
 | Sala VR | Com "dedos na tela" ligado, o menu abre pelo botão "…" no canto; desligado, um toque abre o menu | O iPhone não tem botão Voltar (no original os ajustes ficam fora da VR) |
 | Interface | "Previsão de rotação" é um seletor no menu da Sala (no original, um botão que gira entre as opções) | Mesma função e mesmas opções |
+| Sala VR | A peça "Apps" da Home só mostra "não disponível no iOS" | O lançador do original abre apps Android; o iOS não deixa abrir outros apps dentro da Sala |
 
 ### 4.2 Voltaram ao original (commit 279d574)
 | Setor | Era | Agora |
@@ -97,7 +101,9 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 ### 4.3 Em aberto
 | Setor | Diferença | Situação |
 |---|---|---|
-| Sala VR | Com o PC na telona, a barra compacta esconde Voltar e Início (o original sempre mostra os botões do navegador) | Rever junto com a tela inicial da telona (TvHome), ainda não portada |
+| Sala VR | ~~Com o PC na telona, a barra esconde Voltar e Início~~ | **Resolvido em dc240d7**: barra igual à do original |
+| Sala VR | A Sala ainda entra pela tela Moonlight (escolhendo PC e app), e a peça "Moonlight" abre esse app. No original a Sala abre sem PC e a peça usa o primeiro PC pareado com o app da TV (`tvapp`, padrão "Desktop") ou o seletor "Qual app abrir no PC?" (`askapp`) | Recomendação: portar a entrada sem PC + `tvapp`/`askapp` + seletor na telona. Aguarda decisão do usuário |
+| Sala VR | "Encerrar sessão" fica no menu da Sala e fecha a Sala; no original o "■ Encerrar sessão" fica no canto da telona do Moonlight e volta à Home | Vem junto do item acima |
 
 ## 5. Esperando confirmação
 Testes no aparelho que dependem do usuário.
@@ -110,6 +116,7 @@ Testes no aparelho que dependem do usuário.
 | Dedos na tela (Sala VR) | Tocar na metade esquerda/direita = clique; segurar e arrastar = mover a mira; o "…" abre o menu |
 | 6DoF ao perder e recuperar o rastreamento | Cobrir a câmera e descobrir: anotar se a imagem dá um pulo (o salto agora vale, como no original) |
 | Telona | Abre sempre em 3,6 m a 3,0 m; aumentar puxando os cantos para ler melhor |
+| Home da telona | Abrir a Sala: aparece a Home. Mirar e clicar em Navegador e Moonlight; Home e Voltar retornam; sair e voltar ao Moonlight reconecta. Conferir se os emojis das peças aparecem |
 
 ## 6. O que ficou com ressalvas
 
@@ -117,7 +124,7 @@ Testes no aparelho que dependem do usuário.
 |---|---|
 | Cabeça | O campo de visão padrão (90°) vem do original, mas pode não bater com as lentes do VR Box: isso também daria movimento desproporcional fora do modo câmera. Não é divergência; é calibração por aparelho |
 | Sala VR | O navegador interno (WKWebView no lugar do WebView) só foi conferido por cima: botões e teclado sim, comportamento das páginas não |
-| Sala VR | Ainda não portados (já listados no `PHASE_8_CHECKLIST.md`): tela inicial da telona sem PC (TvHome) e StormSaber dentro da telona |
+| Sala VR | Ainda não portado (já listado no `PHASE_8_CHECKLIST.md`): StormSaber dentro da telona (a peça mostra um aviso) |
 | Mãos → PC | O pacote das mãos enviado ao SteamVR (KBH1, `PcLink.handLoop`) não foi auditado neste setor: fica para a auditoria de Streaming e PC |
 | Controles | "Controle com bolinhas" (fonte do 6DoF das mãos = `DotDetector`) existe no original e não foi portado (já listado em "Ainda não portado" no `PHASE_8_CHECKLIST.md`) |
 | StormSaber | A "cabeça fixa" do original (`VrState.freezeHead`) ainda não foi conferida no iOS (fica para a auditoria do StormSaber) |
