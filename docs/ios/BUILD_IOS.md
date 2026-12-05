@@ -1,6 +1,6 @@
 # StormVR iOS — Compilação, IPA, assinatura e instalação
 
-> Atualizado na Fase 2 (2026-12-03). O workflow **rodou com sucesso** no repositório privado `uBrone/StormVR-iOS` (run 47180020325, runner `macos-15`, Xcode 26.3) e gerou o IPA arm64. Os resultados estão em `PHASE_2_REPORT.md` §11.
+> Atualizado na Fase 2 (2026-12-03). O workflow **rodou com sucesso** no repositório de desenvolvimento (run 47180020325, runner `macos-15`, Xcode 26.3) e gerou o IPA arm64. Os resultados estão em `PHASE_2_REPORT.md` §11.
 > Restrições: desenvolvimento em Windows, sem Mac físico; build no GitHub Actions (runner macOS); instalação sem jailbreak pelo Sideloadly ou SideStore; nenhum segredo no CI.
 
 ## 1. Simulador ≠ dispositivo
