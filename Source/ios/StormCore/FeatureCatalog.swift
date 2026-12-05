@@ -48,7 +48,7 @@ public enum FeatureCatalog {
     /// (MainActivity.kt:96-104). IDs e fases: docs/ios/FEATURE_PARITY.md e ROADMAP.md.
     public static let homeTiles: [Feature] = [
         Feature(id: "F-UI-02", emoji: "🥽", title: "Sala VR", subtitle: "navegador, TV e mãos",
-                availability: .partial(ready: "telona do PC ou navegador com mãos, controles, teclado, barra, passthrough e gamepad (abre pelo Moonlight)", remainingPhase: 8)),
+                availability: .partial(ready: "Home da telona com navegador e Moonlight, mãos, controles, teclado, barra, passthrough e gamepad", remainingPhase: 8)),
         Feature(id: "F-SAB-04", emoji: "⚔️", title: "StormSaber", subtitle: "jogo de sabres",
                 availability: .partial(ready: "jogo completo com os dedos ou controles ESP32/celular como sabres, importação de músicas, paredes e resultado", remainingPhase: 8)),
         Feature(id: "F-CTL-04", emoji: "🕹", title: "Modo controle", subtitle: "este celular vira controle",

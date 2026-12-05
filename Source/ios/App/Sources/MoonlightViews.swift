@@ -246,6 +246,7 @@ struct MoonlightHostsView: View {
     var body: some View {
         List {
             StreamQualitySection(store: model.store)
+            TvRoomSection(store: model.store)
             Section(header: Text("PCs encontrados na rede"),
                     footer: Text("Busca automática do Apollo/Sunshine na rede local (Bonjour). Se nada aparecer: o Apollo precisa estar aberto, o celular na mesma rede e a permissão de Rede Local ativada. Pelo cabo (Acesso Pessoal), se o PC não aparecer, adicione pelo IP.")) {
                 if model.discovered.isEmpty {
@@ -433,7 +434,8 @@ final class MoonlightAppsModel: ObservableObject {
 struct MoonlightAppsView: View {
     @StateObject private var model: MoonlightAppsModel
     @State private var selected: NvApp?
-    /// 0 = tela cheia, 1 = Sala VR (telona, mãos, cursor), 2 = Modo PC (SteamVR: vídeo do driver + rastreamento).
+    /// 0 = tela cheia, 2 = Modo PC (SteamVR: vídeo do driver + rastreamento). A Sala VR abre pela tela inicial (sem PC),
+    /// como no original; o antigo 1 (Sala VR) vale como tela cheia.
     @AppStorage("ios.openmode") private var openMode = 0
     let title: String
 
@@ -448,7 +450,7 @@ struct MoonlightAppsView: View {
                 Text("Toque num app para transmitir em tela cheia. No menu ■: encerrar a sessão, só sair, modo do mouse e estatísticas.")
                     .font(.footnote).foregroundColor(.secondary)
                 Picker("Abrir em", selection: $openMode) {
-                    Text("Tela cheia").tag(0); Text("Sala VR").tag(1); Text("Modo PC (SteamVR)").tag(2)
+                    Text("Tela cheia").tag(0); Text("Modo PC (SteamVR)").tag(2)
                 }.pickerStyle(.segmented)
                 if let e = model.error { Text(e).foregroundColor(.red).textSelection(.enabled) }
                 if model.loading { ProgressView("Carregando apps…") }
@@ -467,10 +469,10 @@ struct MoonlightAppsView: View {
         .onAppear { if model.apps.isEmpty { model.load() } }
         .fullScreenCover(item: $selected) { app in
             if let client = try? model.store.client(for: model.ip) {
-                if openMode == 0 {
-                    StreamScreen(client: client, app: app, store: model.store)
+                if openMode == 2 {
+                    VRRoomScreen(pcClient: client, app: app, store: model.store)
                 } else {
-                    VRRoomScreen(kind: openMode == 1 ? .room : .pc, client: client, app: app, store: model.store)
+                    StreamScreen(client: client, app: app, store: model.store)
                 }
             } else {
                 Text("Não foi possível abrir a identidade deste aparelho (Keychain).").padding()
@@ -496,6 +498,42 @@ struct MoonlightAppsView: View {
 }
 
 /// Qualidade da transmissão (MoonlightStore.java: mesmas chaves e padrões do Android).
+/// "TV da Sala 3D (modo TV)" do MoonlightActivity: app aberto pela peça Moonlight da telona e "perguntar o app".
+struct TvRoomSection: View {
+    let store: MoonlightStore
+    @State private var app = "Desktop"
+    @State private var ask = true
+    @State private var names: [String] = []
+    @State private var choosing = false
+    @State private var msg = ""
+
+    var body: some View {
+        Section(header: Text("TV da Sala VR (modo TV)")) {
+            Button("App aberto na TV: \(app)  (tocar para trocar)") { chooseApp() }
+            Toggle("Perguntar o app ao abrir na Sala VR", isOn: $ask).onChange(of: ask) { store.askApp = $0 }
+            if !msg.isEmpty { Text(msg).font(.footnote).foregroundColor(.secondary) }
+        }
+        .onAppear { app = store.tvApp; ask = store.askApp }
+        .confirmationDialog("App para a TV da Sala VR", isPresented: $choosing, titleVisibility: .visible) {
+            ForEach(names, id: \.self) { n in Button(n) { store.tvApp = n; app = n } }
+        }
+    }
+
+    /// `chooseTvApp`: lista os apps do primeiro PC pareado.
+    private func chooseApp() {
+        guard let ip = store.firstPairedHost() else { msg = "Pareie um PC primeiro."; return }
+        msg = "Buscando apps de \(ip)..."
+        Task { @MainActor in
+            do {
+                let list = try await store.client(for: ip).appList().map { $0.appName }
+                msg = list.isEmpty ? "Nenhum app no PC." : ""
+                names = list
+                choosing = !list.isEmpty
+            } catch { msg = "Erro: \((error as? NvHTTPError)?.description ?? error.localizedDescription)" }
+        }
+    }
+}
+
 struct StreamQualitySection: View {
     let store: MoonlightStore
     @State private var res = "1920x1080"

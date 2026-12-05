@@ -19,7 +19,7 @@ final class VRPanelPainter {
     init(device: MTLDevice) { self.device = device }
 
     func update(room: VRRoomController, status lines: (String, String)) {
-        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.browserActive)\(room.urlText)"
+        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.urlText)"
         if tbs != sigTb { sigTb = tbs; toolbar = paint(w: Int(VRToolbarLayout.width), h: Int(VRToolbarLayout.height), old: toolbar) { drawToolbar($0, room) } }
         if room.kbVisible {
             let kbs = "\(room.shift)\(room.kbFocus)\(room.kbFlash)\(room.kbHover)"
@@ -31,7 +31,7 @@ final class VRPanelPainter {
         }
     }
 
-    private func paint(w: Int, h: Int, old: MTLTexture?, _ draw: (CGContext) -> Void) -> MTLTexture? {
+    func paint(w: Int, h: Int, old: MTLTexture?, _ draw: (CGContext) -> Void) -> MTLTexture? {
         let cs = CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: cs,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return old }

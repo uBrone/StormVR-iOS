@@ -1,4 +1,5 @@
 @testable import StormRender
+@testable import StormStreaming
 import CoreVideo
 import XCTest
 
@@ -52,5 +53,23 @@ final class VRTvHomeTests: XCTestCase {
         let row = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
         XCTAssertGreaterThan(y[2 * row + 5], 200)                               // em cima: branco (235)
         XCTAssertLessThan(y[30 * row + 5], 30)                                  // embaixo: preto (16)
+    }
+
+    /// Opções da TV da Sala (`MoonlightStore.java`): app "Desktop" e perguntar = sim por padrão; primeiro PC pareado.
+    func testTvOptionsDefaultsAndFirstPairedHost() throws {
+        let suite = "tvhome.\(UUID().uuidString)"
+        let d = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        let s = MoonlightStore(defaults: d, secrets: InMemorySecretStore())
+        XCTAssertEqual(s.tvApp, "Desktop")
+        XCTAssertTrue(s.askApp)
+        s.tvApp = "Steam Big Picture"; s.askApp = false
+        XCTAssertEqual(s.tvApp, "Steam Big Picture")
+        XCTAssertFalse(s.askApp)
+        XCTAssertNil(s.firstPairedHost())
+        XCTAssertTrue(s.addHost("192.168.0.10"))
+        XCTAssertTrue(s.addHost("192.168.0.20"))
+        try s.saveCert("192.168.0.20", der: [1, 2, 3])
+        XCTAssertEqual(s.firstPairedHost(), "192.168.0.20")
     }
 }

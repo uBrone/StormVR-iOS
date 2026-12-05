@@ -122,6 +122,13 @@ public final class MoonlightStore {
     public func ptrMode(_ k: Int) -> Int { min(max(int("ptrmode\(k == 0 ? 0 : 1)", 0), 0), 1) }
     public func setPtrMode(_ k: Int, _ m: Int) { defaults.set(m, forKey: "ptrmode\(k == 0 ? 0 : 1)") }
 
+    /// TV da Sala VR: app aberto no PC pela peça "Moonlight" da telona (`tvapp`, padrão "Desktop") e se pergunta qual app
+    /// abrir quando há mais de um (`askapp`, padrão sim) — `MoonlightStore.java`.
+    public var tvApp: String { get { defaults.string(forKey: "tvapp") ?? "Desktop" } set { defaults.set(newValue, forKey: "tvapp") } }
+    public var askApp: Bool { get { bool("askapp", true) } set { defaults.set(newValue, forKey: "askapp") } }
+    /// Primeiro PC pareado (`hosts().firstOrNull { paired(it) }`), o que a TV da Sala VR usa.
+    public func firstPairedHost() -> String? { hosts().first { paired($0) } }
+
     private func int(_ k: String, _ def: Int) -> Int { defaults.object(forKey: k) == nil ? def : defaults.integer(forKey: k) }
     private func bool(_ k: String, _ def: Bool) -> Bool { defaults.object(forKey: k) == nil ? def : defaults.bool(forKey: k) }
 

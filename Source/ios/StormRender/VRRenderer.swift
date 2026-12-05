@@ -161,6 +161,16 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         view.delegate = self
     }
 
+    private var tvOverlay: MTLTexture?
+    private var tvOverlayRect: CGRect?
+    /// Camada sobre o conteúdo da telona (o "■ Encerrar sessão" do MoonlightPane), em pixels da telona (1600 × 900);
+    /// `nil` tira. Thread principal. `draw` recebe um contexto do tamanho de `rect`, origem em cima, fundo transparente.
+    public func setTvOverlay(_ rect: CGRect?, draw: ((CGContext) -> Void)? = nil) {
+        guard let r = rect, let d = draw else { tvOverlayRect = nil; return }
+        tvOverlay = painter.paint(w: Int(r.width.rounded()), h: Int(r.height.rounded()), old: tvOverlay, d)
+        tvOverlayRect = r
+    }
+
     /// Imagem decodificada mais recente (thread qualquer). Guarda só a última: sem fila de vídeo.
     public func setVideo(_ pb: CVPixelBuffer) {
         videoLock.lock(); pendingVideo = pb; videoLock.unlock()
@@ -400,6 +410,12 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             let uvt: SIMD4<Float> = sbs && eye >= 0 ? SIMD4(0.5, 0.5 * Float(eye), 0, 0) : SIMD4(1, 0, 0, 0)
             bindVideo(enc, yTex, cTex)
             drawSurf(enc, surfVideoPS, s0: g.cx, z0: g.cz, w: g.w, h: g.h, depth: 0, uvt: uvt)
+            if let t = tvOverlay, let r = tvOverlayRect {
+                enc.setFragmentTexture(t, index: 2)
+                let fx = Float(r.midX) / VRScreen.texW - 0.5, fz = Float(r.midY) / VRScreen.texH - 0.5
+                drawSurf(enc, surfTexPS, s0: g.cx + fx * g.w, z0: g.cz - fz * g.h, w: Float(r.width) / VRScreen.texW * g.w,
+                         h: Float(r.height) / VRScreen.texH * g.h, depth: 0.001)
+            }
         }
         // cantos de redimensionar e barra de mover
         let L = room.lasers

@@ -1,4 +1,5 @@
 import StormCore
+import StormStreaming
 import SwiftUI
 
 /// Tela inicial — mesma estrutura do Android (MainActivity.buildUi, MainActivity.kt:58-112):
@@ -7,6 +8,8 @@ import SwiftUI
 struct HomeView: View {
     @State private var host: String
     @State private var sixDof: Bool
+    /// Sala VR aberta pelo atalho (sem PC, na Home da telona), como o tile "Sala VR" do MainActivity.
+    @State private var roomOpen = false
     private let settings: StormSettings
 
     init(settings: StormSettings = StormSettings()) {
@@ -27,10 +30,15 @@ struct HomeView: View {
                 Text("O que você quer fazer?").font(.system(size: 15)).foregroundColor(.white).padding(.top, 4)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(Array(FeatureCatalog.homeTiles.enumerated()), id: \.element.id) { index, feature in
-                        NavigationLink(destination: destination(for: feature)) {
-                            Tile(feature: feature, highlight: index == 0)
+                        if feature.id == "F-UI-02" {
+                            Button { roomOpen = true } label: { Tile(feature: feature, highlight: index == 0) }
+                                .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(destination: destination(for: feature)) {
+                                Tile(feature: feature, highlight: index == 0)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 NavigationLink(destination: SupportView()) {
@@ -51,6 +59,7 @@ struct HomeView: View {
         }
         .background(Theme.screenBackground)
         .navigationBarHidden(true)
+        .fullScreenCover(isPresented: $roomOpen) { VRRoomScreen(store: MoonlightStore()) }
     }
 
     // MARK: topo: logo + nome + 💜 + ⚙
@@ -122,7 +131,7 @@ struct HomeView: View {
     @ViewBuilder
     private func destination(for feature: Feature) -> some View {
         switch feature.id {
-        case "F-ML-01", "F-UI-02": MoonlightHostsView()                // a Sala VR abre pelo app do PC (seletor Sala VR)
+        case "F-ML-01": MoonlightHostsView()
         case "F-SAB-04": StormSaberScreen()
         case "F-CTL-07": GamepadView()
         case "F-CTL-04": ControllerModeView()
