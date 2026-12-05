@@ -7,7 +7,7 @@ Roteiro: `PHASE_3_REVIEW_DEVICE_TEST.md`. **A Fase 4 não foi iniciada.**
 Builds usados:
 - **c6fd26c** (CI 47323308764, build 7): R1–R8.
 - **3440e0b** (CI 47335455197, build 8, 94 testes, 0 falhas, 1 pulado): correção de dois achados deste roteiro (R1 e R5c), conferida de novo no aparelho.
-  IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-3440e0b-unsigned.ipa`, SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`.
+  IPA `artifacts/StormVR-3440e0b-unsigned.ipa`, SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`.
 
 Evidência: relatórios copiados do app ("Copiar relatório e registro"), log do `vrserver.txt` e estado do PC lido por PowerShell. Pacotes do teste de conexão são **sintéticos**: provam transporte e recepção pelo driver, não rastreamento real.
 
@@ -29,11 +29,11 @@ Evidência: relatórios copiados do app ("Copiar relatório e registro"), log do
 
 ## R7 — Regressão
 
-- Os 4 canais chegaram ao driver pela rede Wi-Fi de visitantes (iPhone 192.168.6.53): log do `vrserver.txt`.
+- Os 4 canais chegaram ao driver pela rede Wi-Fi de visitantes (iPhone <IP-do-iPhone>): log do `vrserver.txt`.
 - Moonlight pelo cabo (172.20.10.2): o pareamento **sobreviveu à atualização do IPA** (c6fd26c instalado por cima). Apps e capas carregaram.
 - "Remover da lista" pede confirmação quando há pareamento.
 
-**Observação de rede (não é defeito do app):** na rede de visitantes, o Moonlight para 192.168.6.237 deu "Tempo esgotado: sem conexão em 3s". No PC: Apollo escutando em 0.0.0.0, firewall com regra de entrada liberada e sem regra de bloqueio. Um monitor de conexões no PC **não viu nenhum TCP** vindo do iPhone, enquanto o UDP do mesmo iPhone chegava. Inferência [I]: a rede de visitantes bloqueia TCP entre clientes. Não comprovado (sem acesso ao roteador). Pelo cabo, tudo funcionou.
+**Observação de rede (não é defeito do app):** na rede de visitantes, o Moonlight para <IP-do-PC> deu "Tempo esgotado: sem conexão em 3s". No PC: Apollo escutando em 0.0.0.0, firewall com regra de entrada liberada e sem regra de bloqueio. Um monitor de conexões no PC **não viu nenhum TCP** vindo do iPhone, enquanto o UDP do mesmo iPhone chegava. Inferência [I]: a rede de visitantes bloqueia TCP entre clientes. Não comprovado (sem acesso ao roteador). Pelo cabo, tudo funcionou.
 
 ## R1 — Rede pelo cabo USB
 

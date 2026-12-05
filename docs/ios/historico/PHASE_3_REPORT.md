@@ -46,7 +46,7 @@ Pelas strings do binário público (sem executar nem descompilar): o driver v0.4
 - Execuções anteriores com falha, corrigidas: 47259440535 (init de `PCLink.ChannelStatus` inacessível ao alvo de testes) e 47260387024 (o servidor **simulado** lia a porta 0 do `NWListener` antes de ficar pronto; o código do app não mudou).
 
 ## 6. IPA
-- Arquivo: **`C:\Projetos\StormVR-iOS\artifacts\StormVR-f30a0c5a07db-unsigned.ipa`** (25.234.527 bytes; SHA-256 `3bf913a07996574ff0cb64030892c7ca75115e62df974f5761843d720fed3660`).
+- Arquivo: **`artifacts/StormVR-f30a0c5a07db-unsigned.ipa`** (25.234.527 bytes; SHA-256 `3bf913a07996574ff0cb64030892c7ca75115e62df974f5761843d720fed3660`).
 - Sem assinatura: o Sideloadly assina com o seu Apple ID na instalação. Verificação automática do IPA no CI (`ipa-verification.json`): arm64, `iphoneos`, iOS mínimo 15.0, permissões de câmera, movimento e Rede Local presentes → OK.
 
 ## 6.1 Resultado no aparelho — Parte A (SteamVR), 2026-12-04

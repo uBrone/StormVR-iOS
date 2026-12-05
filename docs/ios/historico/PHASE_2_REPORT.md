@@ -3,7 +3,7 @@
 > Data: 2026-12-03. Ambiente de trabalho: Windows 11, **sem Mac e sem compilador C/C++/Swift local**.
 > **Estado em uma linha (atualizado em 2026-12-03):** **Fase 2 concluída.** O CI ficou **verde** (bibliotecas nativas compiladas, 13 testes XCTest aprovados, IPA arm64 gerado e verificado), e o app foi **instalado com o Sideloadly e aberto no iPhone do usuário**. A tela Diagnóstico mostrou os valores esperados, e o MediaPipe rodou no aparelho (§1).
 >
-> IPA: `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`, SHA-256 `a0a1876d81bbb6967f7cce3244151ed965e19e27488fcb065c2d2aab3c94f820`. Run: <https://github.com/uBrone/StormVR-iOS/actions/runs/47180020325> (commit `e5b2a5a`). Detalhes em §11.
+> IPA: `artifacts/StormVR-e5b2a5a0cc62-unsigned-ipa/StormVR-e5b2a5a0cc62-unsigned.ipa`, SHA-256 `a0a1876d81bbb6967f7cce3244151ed965e19e27488fcb065c2d2aab3c94f820`. Run: <https://github.com/uBrone/StormVR-iOS/actions/runs/47180020325> (commit `e5b2a5a`). Detalhes em §11.
 
 Legenda de evidência: **[USUÁRIO]** confirmado pelo usuário no aparelho; **[EXEC]** executado de fato, com o resultado mostrado; **[ESCRITO]** código/arquivo criado mas não executado; **[PENDENTE]** depende de execução no CI ou no iPhone.
 
@@ -66,7 +66,7 @@ São cerca de 1.200 linhas de Swift/C/C++ e cerca de 1.300 de scripts, `project.
 | `LIMITATIONS.md` | AGPL-3.0; novo **L-19** (driver v0.4 com agente de autorização) |
 
 ### 2.3 Repositório Git local
-`git init -b main` em `C:\Projetos\StormVR-iOS`, com `core.autocrlf=false`. **Nenhum commit e nenhum remoto** (não autorizados). O `git add -n .` lista 489 arquivos: 433 originais, 43 em `Source/ios`, 3 na raiz/`.github` e 10 documentos em `docs/ios`. Nenhum `build/`, `.gradle/`, `.idea/` ou `.cxx/` entra **[EXEC]**. Os únicos binários originais incluídos são as `.a` pré-compiladas de OpenSSL/Opus para Android, que fazem parte do fonte upstream e são necessárias ao build Android.
+`git init -b main` na pasta do projeto, com `core.autocrlf=false`. **Nenhum commit e nenhum remoto** (não autorizados). O `git add -n .` lista 489 arquivos: 433 originais, 43 em `Source/ios`, 3 na raiz/`.github` e 10 documentos em `docs/ios`. Nenhum `build/`, `.gradle/`, `.idea/` ou `.cxx/` entra **[EXEC]**. Os únicos binários originais incluídos são as `.a` pré-compiladas de OpenSSL/Opus para Android, que fazem parte do fonte upstream e são necessárias ao build Android.
 
 ---
 
@@ -174,7 +174,7 @@ Os itens 1 a 4 foram corrigidos antes da primeira execução. **Na execução re
 1. No navegador, crie um repositório **vazio**: <https://github.com/new>, nome `StormVR-iOS`, **Private**, **sem** README, `.gitignore` ou licença.
 2. No PowerShell:
    ```powershell
-   cd C:\Projetos\StormVR-iOS
+   cd <pasta-do-projeto>
    git config user.name  "Seu Nome"
    git config user.email "seu-email-do-github"
    git add -A
@@ -285,8 +285,8 @@ Nenhum teste ou verificação foi desativado. A única mudança entre a falha e 
 No plano gratuito, em repositório privado, o GitHub desconta os minutos de macOS com multiplicador (documentação de cobrança: 10×), o que dá cerca de **40 minutos equivalentes** dos 2.000 mensais. O token do `gh` não tem o escopo `user`, então não consegui ler o saldo real pela API. Confira em *Settings → Billing → Usage*. **Não alterei nenhuma configuração de cobrança nem limite de gastos.** Os próximos builds usam cache das bibliotecas nativas e do SPM.
 
 ### 11.7 Artefatos baixados (`gh run download`)
-- `C:\Projetos\StormVR-iOS\artifacts\StormVR-e5b2a5a0cc62-unsigned-ipa\StormVR-e5b2a5a0cc62-unsigned.ipa`
+- `artifacts/StormVR-e5b2a5a0cc62-unsigned-ipa/StormVR-e5b2a5a0cc62-unsigned.ipa`
 - `…\BUILD_INFO.txt`, `…\ipa-verification.json`
-- `C:\Projetos\StormVR-iOS\artifacts\logs-2\` (logs do `xcodebuild`, `.xcresult`, manifesto nativo)
+- `artifacts/logs-2/` (logs do `xcodebuild`, `.xcresult`, manifesto nativo)
 
 A pasta `artifacts/` está no `.gitignore`.

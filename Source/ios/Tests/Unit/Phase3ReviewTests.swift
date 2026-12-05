@@ -33,7 +33,7 @@ final class PCLinkReviewTests: XCTestCase {
 
         XCTAssertTrue(PCLinkDiagnostics.isPersonalHotspotAddress("172.20.10.2"))
         XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("172.20.10.16"))
-        XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("192.168.25.26"))
+        XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("192.168.0.10"))
         XCTAssertFalse(PCLinkDiagnostics.isPersonalHotspotAddress("172.20.10"))
     }
 
@@ -170,7 +170,7 @@ final class PCLinkReviewTests: XCTestCase {
 
 final class PCDiscoveryTests: XCTestCase {
     func testIPv4IsExtractedFromResolvedEndpoints() {
-        XCTAssertEqual(PCDiscovery.ipv4(.hostPort(host: .ipv4(IPv4Address("192.168.25.26")!), port: 47989)), "192.168.25.26")
+        XCTAssertEqual(PCDiscovery.ipv4(.hostPort(host: .ipv4(IPv4Address("192.168.0.10")!), port: 47989)), "192.168.0.10")
         XCTAssertEqual(PCDiscovery.ipv4(.hostPort(host: .ipv6(IPv6Address("::ffff:172.20.10.2")!), port: 47989)), "172.20.10.2")
         XCTAssertNil(PCDiscovery.ipv4(.hostPort(host: .ipv6(IPv6Address("fe80::1")!), port: 47989)))
         XCTAssertNil(PCDiscovery.ipv4(.hostPort(host: .name("pc.local", nil), port: 47989)))

@@ -14,7 +14,7 @@ Marcadores de evidência: **[V]** verificado (código-fonte lido, teste executad
 
 Nada aqui é dado como resolvido só porque foi documentado. Onde a correção depende do aparelho, o estado diz isso.
 
-Build desta revisão: CI **47323308764**, IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-c6fd26c2e51c-unsigned.ipa` (ver §14). Depois do roteiro físico: CI **47335455197**, commit 3440e0b, com duas correções achadas no aparelho.
+Build desta revisão: CI **47323308764**, IPA `artifacts/StormVR-c6fd26c2e51c-unsigned.ipa` (ver §14). Depois do roteiro físico: CI **47335455197**, commit 3440e0b, com duas correções achadas no aparelho.
 
 **Resultados do roteiro físico (2026-12-04): `PHASE_3_REVIEW_DEVICE_RESULTS.md`.**
 
@@ -353,7 +353,7 @@ Ajuste feito: o rótulo agora diz "Apollo" quando detecta as extensões do Apoll
 - Verificação local: `Source/ios/scripts/check_project.py` → OK (inclui o novo `NSBonjourServices`).
 - Não há compilador Swift no Windows. O código foi revisado manualmente e compilado só no CI.
 - CI: run 47323308764 (commit c6fd26c, Xcode 26.3, macos-15): 92 testes no simulador, 0 falhas, 1 pulado (Keychain, com a mensagem nova); vetores dourados (protocol.h e PairingManager.java) OK; 433/433 originais idênticos; testes do verificador de IPA 11/11. O run anterior (47322829154) falhou só no teste do verificador de IPA, cuja fixture não tinha `NSBonjourServices`; o build iOS nem chegou a rodar. Fixture corrigida, mais um teste de ausência.
-- IPA: `C:\Projetos\StormVR-iOS\artifacts\StormVR-c6fd26c2e51c-unsigned.ipa` (arm64, iphoneos, sem assinatura, `NSBonjourServices` presente; SHA-256 `80f24a0e8ba34c360af967e84e9a4c34eb9a6fcdf9de8d4452de6b7a3bcf01ae`; verify_ipa.py OK no CI e localmente)
+- IPA: `artifacts/StormVR-c6fd26c2e51c-unsigned.ipa` (arm64, iphoneos, sem assinatura, `NSBonjourServices` presente; SHA-256 `80f24a0e8ba34c360af967e84e9a4c34eb9a6fcdf9de8d4452de6b7a3bcf01ae`; verify_ipa.py OK no CI e localmente)
 
 ## 15. Roteiro físico (o que você precisa executar)
 

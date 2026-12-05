@@ -1,4 +1,4 @@
-# Arquivos ORIGINAIS do StormVR que ficam só na cópia local (C:\Projetos\StormVR-iOS)
+# Arquivos ORIGINAIS do StormVR que ficam só na cópia local
 # e NÃO são enviados ao repositório remoto. Nenhum deles é usado pelo build iOS.
 # Os mesmos caminhos estão no .gitignore da raiz.
 # Formato: <categoria>  <caminho ou glob relativo à raiz>

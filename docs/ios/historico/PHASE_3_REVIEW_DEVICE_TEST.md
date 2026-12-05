@@ -1,12 +1,12 @@
 # StormVR iOS — Roteiro físico da revisão da Fase 3 (R1–R8)
 
-**IPA:** `C:\Projetos\StormVR-iOS\artifacts\StormVR-c6fd26c2e51c-unsigned.ipa`
+**IPA:** `artifacts/StormVR-c6fd26c2e51c-unsigned.ipa`
 - Commit c6fd26c, CI 47323308764.
 - SHA-256 `80f24a0e8ba34c360af967e84e9a4c34eb9a6fcdf9de8d4452de6b7a3bcf01ae`.
 
 Os commits posteriores (cbe5c16 e seguintes) só mudam documentação: este IPA corresponde ao código atual.
 
-**Resultados (2026-12-04): `PHASE_3_REVIEW_DEVICE_RESULTS.md`.** Build atual depois do roteiro: 3440e0b (CI 47335455197), IPA `C:\Projetos\StormVR-iOS\artifacts\StormVR-3440e0b-unsigned.ipa`. Use-o para o R5a.
+**Resultados (2026-12-04): `PHASE_3_REVIEW_DEVICE_RESULTS.md`.** Build atual depois do roteiro: 3440e0b (CI 47335455197), IPA `artifacts/StormVR-3440e0b-unsigned.ipa`. Use-o para o R5a.
 
 **Nota do R8:** o zip da v0.4 não traz `driver.vrdrivermanifest` nem `resources/`. Ao instalar, copie esses dois do backup para a pasta nova (ver resultados).
 

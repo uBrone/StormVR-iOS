@@ -7,7 +7,7 @@
 ## 0. Antes de começar
 
 1. **Instale o IPA novo** pelo Sideloadly, como na Fase 2 (`INSTALAR_NO_IPHONE.md`). O arquivo está em
-   `C:\Projetos\StormVR-iOS\artifacts\StormVR-f30a0c5a07db-unsigned.ipa`. Ele substitui o app anterior.
+   `artifacts/StormVR-f30a0c5a07db-unsigned.ipa`. Ele substitui o app anterior.
 2. **Mesma rede:** o iPhone e o PC precisam estar no **mesmo Wi-Fi** (não use a rede de convidados do roteador).
 3. **IP do PC:** no PC, abra o PowerShell e rode:
    ```powershell

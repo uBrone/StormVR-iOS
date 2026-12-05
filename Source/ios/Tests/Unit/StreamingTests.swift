@@ -248,11 +248,11 @@ final class StreamPlanTests: XCTestCase {
     }
 
     func testSubnetComparison() {
-        let pc = StreamNetwork.ipv4("192.168.25.26")!, phone = StreamNetwork.ipv4("192.168.25.40")!
+        let pc = StreamNetwork.ipv4("192.168.0.10")!, phone = StreamNetwork.ipv4("192.168.0.40")!
         let mask = StreamNetwork.ipv4("255.255.255.0")!
-        XCTAssertEqual(pc, 0xC0A8_191A)
+        XCTAssertEqual(pc, 0xC0A8_000A)
         XCTAssertTrue(StreamNetwork.sameSubnet(pc, phone, mask: mask))
-        XCTAssertFalse(StreamNetwork.sameSubnet(pc, StreamNetwork.ipv4("192.168.26.26")!, mask: mask))
+        XCTAssertFalse(StreamNetwork.sameSubnet(pc, StreamNetwork.ipv4("192.168.1.10")!, mask: mask))
         XCTAssertFalse(StreamNetwork.sameSubnet(pc, phone, mask: 0))
         XCTAssertNil(StreamNetwork.ipv4("pc.local"))
     }
