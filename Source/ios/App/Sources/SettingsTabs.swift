@@ -46,65 +46,28 @@ struct HeadsetSettingsView: View {
     }
 }
 
+/// Página "🥽 Sala VR" dos Ajustes (`pageRoom` do SettingsActivity.kt): as opções ficam no painel que abre antes de
+/// entrar na sala (VRRoomStartPanel); aqui só os atalhos, com os textos do original.
 struct RoomSettingsView: View {
-    private let settings = StormSettings()
-    @State private var v = VRPrefs().load()
-    @State private var handsOn = StormSettings().handsOn
-    @State private var twoHands = StormSettings().twoHands
-    @State private var handScale = StormSettings().handScale
-    @State private var leanOn = StormSettings().leanOn
-    @State private var leanCm = Double(StormSettings().leanCm)
-    @State private var baroOn = StormSettings().baroOn
-    @State private var baroGain = StormSettings().baroGain
-    @State private var extrasSteam = StormSettings().extrasToSteam
+    @State private var roomOpen = false
 
     var body: some View {
         Form {
-            Section(header: Text("Tela")) {
-                slider("Distância", $v.screen.distance, 1.5...4.5, "%.1f m")
-                slider("Largura", $v.screen.width, 1.2...7.5, "%.1f m")
-                Toggle("Tela curva", isOn: $v.screen.curved).onChange(of: v.screen.curved) { _ in save() }
-                Toggle("Conteúdo 3D lado a lado", isOn: $v.sbs).onChange(of: v.sbs) { _ in save() }
-                Toggle("Passthrough (câmera ao fundo, monocular)", isOn: $v.passthrough).onChange(of: v.passthrough) { _ in save() }
-                Toggle("Modo leve (70 % da resolução)", isOn: $v.lite).onChange(of: v.lite) { _ in save() }
+            Section(header: Text("🥽 Sala VR"),
+                    footer: Text("Navegador, TV, mãos, tela curva, posição e giro da tela, lente e estéreo. As opções ficam no painel que abre antes de entrar na sala, separadas por abas.")) {
+                Button("Abrir a Sala VR") { roomOpen = true }
             }
-            Section(header: Text("Clique")) {
-                slider("Tolerância do clique", $v.tolPct, 0...100, "%.0f %%")
-                Toggle("Clicar olhando (1,2 s)", isOn: $v.dwell).onChange(of: v.dwell) { _ in save() }
+            Section(header: Text("⚔️ StormSaber"),
+                    footer: Text("Músicas em Arquivos › No meu iPhone › StormVR › Playlists/. Ajuste o tamanho, a posição da mão e o alcance do sabre dentro do jogo (“Ajustar sabres”).")) {
+                NavigationLink("Abrir o StormSaber", destination: StormSaberScreen())
             }
-            Section(header: Text("Mãos")) {
-                Toggle("Mãos pela câmera", isOn: $handsOn).onChange(of: handsOn) { settings.handsOn = $0 }
-                Toggle("Duas mãos", isOn: $twoHands).onChange(of: twoHands) { settings.twoHands = $0 }
-                VStack(alignment: .leading) {
-                    // VrRoomActivity: barra 80–130% (guarda 0,3–3)
-                    Text("Tamanho da mão (calibra a distância das mãos): \(Int((handScale * 100).rounded()))%")
-                    Slider(value: $handScale, in: 0.8...1.3, step: 0.01) { e in if !e { settings.handScale = handScale } }
-                }
-            }
-            Section(header: Text("Extras do 3DoF"), footer: Text("Inclinar a cabeça vira deslocamento lateral; o barômetro estima quando você agacha. No iPhone o barômetro é o CMAltimeter (altitude relativa).")) {
-                Toggle("Inclinar para o lado", isOn: $leanOn).onChange(of: leanOn) { settings.leanOn = $0 }
-                VStack(alignment: .leading) {
-                    Text("Deslocamento máximo: \(Int(leanCm)) cm")
-                    Slider(value: $leanCm, in: 2...60, step: 1) { e in if !e { settings.leanCm = Int(leanCm) } }
-                }
-                Toggle("Barômetro (agachar)", isOn: $baroOn).onChange(of: baroOn) { settings.baroOn = $0 }
-                VStack(alignment: .leading) {
-                    Text(String(format: "Ganho do barômetro: %.1f×", baroGain))
-                    Slider(value: $baroGain, in: 0.3...3) { e in if !e { settings.baroGain = baroGain } }
-                }
-                Toggle("Enviar os extras ao SteamVR", isOn: $extrasSteam).onChange(of: extrasSteam) { settings.extrasToSteam = $0 }
+            Section(header: Text("📱 Apps do Android na TV"),
+                    footer: Text("Abra apps do celular numa janela da Sala 3D (precisa de root).")) {
+                Text("Apps: não disponível no iOS").foregroundColor(.secondary)
             }
         }
         .navigationTitle("Sala VR")
-    }
-
-    private func save() { VRPrefs().save(v) }
-
-    private func slider(_ t: String, _ b: Binding<Float>, _ r: ClosedRange<Float>, _ f: String) -> some View {
-        VStack(alignment: .leading) {
-            Text("\(t): \(String(format: f, b.wrappedValue))")
-            Slider(value: b, in: r) { e in if !e { save() } }
-        }
+        .fullScreenCover(isPresented: $roomOpen) { VRRoomScreen(store: MoonlightStore()) }
     }
 }
 

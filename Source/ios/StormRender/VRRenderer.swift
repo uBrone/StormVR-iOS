@@ -33,6 +33,10 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     public var sbs = false
     /// Passthrough: a imagem da câmera no lugar da sala (a mesma nos dois olhos: não é estéreo real).
     public var passthrough = false
+    /// Suavização da bolinha da pinça (0 = cola no meio dos dedos, 1 = bem suave; `st.pinchSmooth`).
+    public var pinchSmooth: Float = 0.5
+    private var ballS = [SIMD3<Float>](repeating: .zero, count: 2), ballInit = [false, false]
+    private var lastBall: Double = 0
     /// Pixels por milímetro da tela (para o deslocamento das imagens em mm).
     public var pixelsPerMm: Float = 326 / 25.4
     public let room: VRRoomController
@@ -483,6 +487,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         }
         // mãos
         var spheres: [SIMD4<Float>] = [], colors: [SIMD4<Float>] = [], lines: [Float] = []
+        for h in 0..<2 where !(input.handValid[h] && input.handPts[h].count >= 63) { ballInit[h] = false }   // mão perdida: a bolinha recomeça
         for h in 0..<2 where input.handValid[h] && input.handPts[h].count >= 63 {
             let p = input.handPts[h]
             let col: SIMD4<Float> = h == 0 ? SIMD4(0.35, 0.6, 1, 1) : SIMD4(1, 0.6, 0.25, 1)
@@ -498,8 +503,16 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             }
             if room.handLasers {                                          // bolinha entre os dedos: branca → verde ao fechar
                 let t: Float = input.handPinch[h] ? 1 : min(max((0.95 - input.handRatio[h]) / (0.95 - 0.40), 0), 1)
-                let bx = (p[12] + p[24]) / 2, by = (p[13] + p[25]) / 2, bz = (p[14] + p[26]) / 2
-                spheres.append(SIMD4(bx, by, bz, 0.0058 + 0.0014 * t)); colors.append(SIMD4(1 - 0.7 * t, 1, 1 - 0.45 * t, 1))
+                let target = SIMD3((p[12] + p[24]) / 2, (p[13] + p[25]) / 2, (p[14] + p[26]) / 2)
+                // suavização da bolinha (VrRenderer: tau = pinchSmooth · 0,18 s)
+                let bnow = ProcessInfo.processInfo.systemUptime
+                let bdt: Float = lastBall == 0 || bnow - lastBall > 0.2 ? 0.016 : min(max(Float(bnow - lastBall), 0.001), 0.1)
+                if h == 1 || !input.handValid[1] { lastBall = bnow }
+                let tau = pinchSmooth * 0.18
+                let ba: Float = tau < 0.003 || !ballInit[h] ? 1 : 1 - exp(-bdt / tau)
+                if !ballInit[h] { ballS[h] = target; ballInit[h] = true } else { ballS[h] += (target - ballS[h]) * ba }
+                let b = ballS[h]
+                spheres.append(SIMD4(b.x, b.y, b.z, 0.0058 + 0.0014 * t)); colors.append(SIMD4(1 - 0.7 * t, 1, 1 - 0.45 * t, 1))
             }
         }
         if !lines.isEmpty {

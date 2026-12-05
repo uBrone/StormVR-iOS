@@ -16,7 +16,7 @@ struct VRPrefs {
     struct Values {
         var optics = VROptics()
         var screen = VRScreen()
-        var fsFill = false, sbs = false, dwell = false, lite = false, passthrough = false
+        var fsFill = false, sbs = false, dwell = false
         var tolPct: Float = 50
         var clickFreezeMs: Double = 120
         /// Previsão da rotação ao desenhar (ms): `Prefs.predictionMs` do Android, padrão 30.
@@ -25,6 +25,12 @@ struct VRPrefs {
         var fingerCtl = true
         /// "MODO PC (SteamVR)": envia cabeça e mãos ao driver (`pcmode`, padrão desligado).
         var pcMode = false
+        /// Controles ESP32/celular: trocar mãos (`swap`), inverter o apontar (`iy`, `ip`).
+        var swap = false, invYaw = false, invPitch = false
+        /// 6DoF assistido pelo acelerômetro (`imupos`, padrão ligado).
+        var imuPos = true
+        /// Suavização da bolinha da pinça (`pinchsmooth`, 0..1, padrão 0,5).
+        var pinchSmooth: Float = 0.5
         static let predOptions = [0, 15, 22, 30, 40, 60]
     }
     private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
@@ -37,12 +43,14 @@ struct VRPrefs {
         v.screen.yaw = min(max(f("scryaw", 0), -180), 180); v.screen.pitch = min(max(f("scrpitch", 0), -180), 180)
         v.screen.roll = min(max(f("scrroll", 0), -180), 180)
         v.fsFill = d.bool(forKey: "fsfill"); v.sbs = d.bool(forKey: "sbs"); v.dwell = d.bool(forKey: "dwell")
-        v.lite = d.bool(forKey: "ios.lite"); v.passthrough = d.bool(forKey: "ios.passthrough")
         v.tolPct = Float(d.object(forKey: "tol") == nil ? 50 : min(max(d.integer(forKey: "tol"), 0), 100))
         v.clickFreezeMs = Double(d.object(forKey: "clickfreeze") == nil ? 120 : min(max(d.integer(forKey: "clickfreeze"), 0), 400))
         v.predMs = d.object(forKey: "predms") == nil ? 30 : min(max(d.integer(forKey: "predms"), 0), 80)
         v.fingerCtl = d.object(forKey: "fingerctl") == nil ? true : d.bool(forKey: "fingerctl")
         v.pcMode = d.bool(forKey: "pcmode")
+        v.swap = d.bool(forKey: "swap"); v.invYaw = d.bool(forKey: "iy"); v.invPitch = d.bool(forKey: "ip")
+        v.imuPos = d.object(forKey: "imupos") == nil ? true : d.bool(forKey: "imupos")
+        v.pinchSmooth = min(max(f("pinchsmooth", 0.5), 0), 1)
         return v
     }
     func save(_ v: Values) {
@@ -51,10 +59,17 @@ struct VRPrefs {
         d.set(v.screen.az, forKey: "scraz"); d.set(v.screen.el, forKey: "screl")
         d.set(v.screen.yaw, forKey: "scryaw"); d.set(v.screen.pitch, forKey: "scrpitch"); d.set(v.screen.roll, forKey: "scrroll")
         d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
-        d.set(v.lite, forKey: "ios.lite"); d.set(v.passthrough, forKey: "ios.passthrough")
         d.set(Int(v.tolPct), forKey: "tol"); d.set(Int(v.clickFreezeMs), forKey: "clickfreeze")
         d.set(v.predMs, forKey: "predms"); d.set(v.fingerCtl, forKey: "fingerctl"); d.set(v.pcMode, forKey: "pcmode")
+        d.set(v.swap, forKey: "swap"); d.set(v.invYaw, forKey: "iy"); d.set(v.invPitch, forKey: "ip")
+        d.set(v.imuPos, forKey: "imupos"); d.set(v.pinchSmooth, forKey: "pinchsmooth")
     }
+}
+
+/// Opções que no original valem só enquanto a Sala está aberta e voltam ao padrão a cada abertura (`VrState`: stereo,
+/// curved, handsOn, handLasers, twoHands, lite, passthrough). A curva fica em `VRPrefs.Values.screen`, que também não salva.
+struct VRSessionOptions {
+    var stereo = true, handsOn = true, handLasers = true, twoHands = false, lite = false, passthrough = false
 }
 
 /// Ponte das ações da sala para o app da telona: Home, navegador ou PC (sem isolamento de ator: thread principal).
@@ -170,6 +185,12 @@ final class VRSessionModel: ObservableObject {
     @Published var status = "Conectando…"
     @Published var menu = false
     @Published var prefsV: VRPrefs.Values
+    /// Opções da abertura (painel inicial e barra).
+    @Published var sess = VRSessionOptions()
+    /// Na VR (true) ou no painel inicial (false), como `vrMode` do original.
+    @Published private(set) var inVR = false
+    /// Endereço do campo "Navegador" do painel (`urlField`, começa no Google a cada abertura).
+    @Published var urlField = "https://www.google.com"
     @Published var info = ""
     @Published var fullscreen = false
     @Published var padToPC = false
@@ -250,7 +271,7 @@ final class VRSessionModel: ObservableObject {
         bridge.onTile = { [weak self] a in self?.showTv(a) }
         bridge.moonLive = { [weak self] in self.map { $0.tvApp == .moonlight && $0.stream?.currentState == .streaming } ?? false }
         room.onPadAction = { [weak self] b in self?.padAction(b) }
-        tracking = makeTracking()
+        ControllerHub.shared.swapHands = prefsV.swap
         renderer?.inputProvider = { [weak self] in self?.frame() ?? VRFrameInput() }
     }
 
@@ -263,14 +284,15 @@ final class VRSessionModel: ObservableObject {
 
     private func makeTracking() -> HeadTrackingSession {
         let trackHost = settings.host.trimmingCharacters(in: .whitespaces)       // `prefs.host`: o IP da tela inicial
-        let hands: HeadTrackingSession.Config.Hands? = settings.handsOn
-            ? .init(tracker: .init(maxHands: settings.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
+        let hands: HeadTrackingSession.Config.Hands? = sess.handsOn
+            ? .init(tracker: .init(maxHands: sess.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
                     sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch)
             : nil
         var c = HeadTrackingSession.Config(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
                                            mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
                                            rateHz: min(max(settings.rateHz, 50), 120), hands: hands)   // headHz = rateHz.coerceIn(50, 120)
-        c.cameraAlways = kind == .room && prefsV.passthrough
+        c.cameraAlways = kind == .room && sess.passthrough
+        c.useAccelerometer = prefsV.imuPos
         c.sendToPC = pcModeOn && !trackHost.isEmpty
         return HeadTrackingSession(config: c)
     }
@@ -288,7 +310,8 @@ final class VRSessionModel: ObservableObject {
         }
         t.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: settings.extrasToSteam)
         t.cameraHub?.add(feed)
-        if kind == .room { ControllerHub.shared.start() }
+        // `enterVr`: na sala sempre; em tela cheia + Modo PC só se for reenviar os controles Bluetooth ao PC
+        if kind == .room && (!fullscreen || BtForward.preference) { ControllerHub.shared.start() }
         updateToggles()
     }
 
@@ -302,10 +325,10 @@ final class VRSessionModel: ObservableObject {
     private func updateToggles() {
         var t = Set<VRToolbarLayout.Button>()
         if settings.sixDof { t.insert(.dof) }
-        if settings.handsOn { t.insert(.hands) }
-        if settings.twoHands { t.insert(.twoHands) }
-        if prefsV.lite { t.insert(.lite) }
-        if prefsV.passthrough { t.insert(.camera) }
+        if sess.handsOn { t.insert(.hands) }
+        if sess.twoHands { t.insert(.twoHands) }
+        if sess.lite { t.insert(.lite) }
+        if sess.passthrough { t.insert(.camera) }
         room.toggles = t
     }
 
@@ -326,11 +349,60 @@ final class VRSessionModel: ObservableObject {
         }
     }
 
+    /// Sala: fica no painel inicial até "ENTRAR NO MODO VR" / "TELA CHEIA". Modo PC (`trackSession`): telona em tela
+    /// cheia com o Moonlight direto.
     func start() {
-        startTracking()
-        if kind == .pc { tvApp = .moonlight; bridge.app = .moonlight; openMoonlight() }
-        else { status = ""; showTv(.home, force: true) }
+        mtkView.isPaused = true
+        if kind == .pc { tvApp = .moonlight; bridge.app = .moonlight; enterVr(fullscreen: true); openMoonlight() }
+        else { status = "" }
+    }
+
+    private var tvStarted = false
+
+    /// `enterVr`: liga sensores, câmera, envio ao PC e controles; a telona continua como estava (navegador, PC).
+    func enterVr(fullscreen fs: Bool) {
+        guard !inVR, !stopped, let r = renderer else { return }
+        if kind == .room {
+            VRBrowser.homeURL = BrowserURL.normalize(urlField)
+            r.mode = fs ? .fullscreen : .room
+            fullscreen = fs
+            r.stereo = sess.stereo
+            room.handLasers = sess.handLasers
+        }
+        applyPrefs()
+        if kind == .room && !tvStarted { tvStarted = true; showTv(.home, force: true) }
+        // tela cheia comum = só a página com toque direto; tela cheia + Modo PC = cabeça e mãos (sem controles na tela)
+        if kind == .pc || !fs || pcModeOn {
+            tracking = makeTracking()
+            startTracking()
+            tracking?.recenter()                                     // `state.recenter = true`
+        }
+        lastFrame = ProcessInfo.processInfo.systemUptime
+        mtkView.isPaused = false
+        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
+        inVR = true
+    }
+
+    /// `exitVr`: desliga sensores, câmera, envio e controles e volta ao painel; o navegador e a transmissão continuam.
+    func exitVr() {
+        guard inVR else { return }
+        if kind == .pc { exitRequested = true; return }              // Modo PC: Voltar fecha (`trackSession`)
+        syncFromRoom(); applySettings()
+        timer?.invalidate(); timer = nil
+        tracking?.cameraHub?.remove(feed)
+        tracking?.stop(reason: "saiu do modo VR")
+        tracking = nil
+        ControllerHub.shared.stop()
+        room.releaseTouches()
+        screenInput.releaseAll()
+        fAim.reset()
+        room.kbVisible = false
+        bridge.urlEditing = false
+        fullscreen = false
+        renderer?.mode = .room
+        mtkView.isPaused = true
+        inVR = false
     }
 
     private func tick() {
@@ -358,7 +430,7 @@ final class VRSessionModel: ObservableObject {
         let e = t.engine.eyeInScene
         // modo câmera: rotação do instante da imagem (mesmo atraso do vídeo), como o Android: a telona não "nada"
         // sobre o mundo real
-        let sync = kind == .room && prefsV.passthrough ? feed.syncTime(now: now) : nil
+        let sync = kind == .room && sess.passthrough ? feed.syncTime(now: now) : nil
         t.engine.setCameraSync(sync != nil)
         // fora dele: rotação prevista `predMs` à frente (VrRenderer.predictRotation)
         let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? t.engine.predictedEyeRotation(ms: Double(prefsV.predMs))).m
@@ -378,8 +450,8 @@ final class VRSessionModel: ObservableObject {
         var inp = VRRoomInput()
         inp.head = f.head
         inp.gaze = -f.eyeToScene.columns.2
-        inp.handsOn = settings.handsOn
-        inp.handState = settings.handsOn ? (h.valid[0] || h.valid[1] ? 3 : 2) : 0
+        inp.handsOn = sess.handsOn
+        inp.handState = sess.handsOn ? (h.valid[0] || h.valid[1] ? 3 : 2) : 0
         inp.handValid = h.valid; inp.handPinch = h.pinch; inp.handClosing = h.closing; inp.handRatio = h.ratio; inp.handPts = h.pts
         inp.now = now; inp.dt = dt
         handlePad(&inp, now: now, dt: dt)
@@ -446,10 +518,13 @@ final class VRSessionModel: ObservableObject {
             var yaw = c.yaw - hubYaw0[i]
             while yaw > 180 { yaw -= 360 }
             while yaw < -180 { yaw += 360 }
+            var pitch = c.pitch
+            if prefsV.invYaw { yaw = -yaw }                          // "Controles: inverter esquerda/direita do apontar"
+            if prefsV.invPitch { pitch = -pitch }                    // "Controles: inverter cima/baixo do apontar"
             var ey = yaw - hubSY[i]
             while ey > 180 { ey -= 360 }
             while ey < -180 { ey += 360 }
-            let ep = c.pitch - hubSP[i], err = (ey * ey + ep * ep).squareRoot()
+            let ep = pitch - hubSP[i], err = (ey * ey + ep * ep).squareRoot()
             let al = 1 - exp(-min(max(dt, 0.001), 0.05) / (0.05 / (1 + err / 6)))
             hubSY[i] += ey * al; hubSP[i] += ep * al
             let yr = hubSY[i] * .pi / 180, pr = hubSP[i] * .pi / 180
@@ -471,7 +546,7 @@ final class VRSessionModel: ObservableObject {
         switch b {
         case .y: recenter()
         case .start: renderer?.stereo.toggle()
-        case .select: exitRequested = true
+        case .select: if room.kbVisible { room.kbVisible = false } else { exitVr() }   // Select = sair do VR
         case .b: browser?.back()                                     // B = Voltar e X = Recarregar no navegador (padButton)
         case .x: browser?.reload()
         default: break
@@ -485,20 +560,21 @@ final class VRSessionModel: ObservableObject {
     private func toolbarAction(_ b: VRToolbarLayout.Button) {
         switch b {
         case .dof: settings.sixDof.toggle(); restartTracking()
-        case .hands: settings.handsOn.toggle(); restartTracking()
-        case .twoHands: settings.twoHands.toggle(); restartTracking()
-        case .camera: syncFromRoom(); prefsV.passthrough.toggle(); applySettings(); restartTracking()
-        case .lite: syncFromRoom(); prefsV.lite.toggle(); applySettings()
+        case .hands: sess.handsOn.toggle(); restartTracking()
+        case .twoHands: sess.twoHands.toggle(); restartTracking()
+        case .camera: sess.passthrough.toggle(); applyPrefs(); restartTracking()
+        case .lite: sess.lite.toggle(); applyPrefs()
+        case .laser: sess.handLasers = room.handLasers
         case .tvHome: showTv(.home)                                  // Home = tela inicial da telona (a sala já reabriu a tela)
         case .home: if tvApp != .browser { showTv(.browser) }; browser?.home()   // Início = página inicial do navegador
         case .back: if tvApp == .browser { browser?.back() } else if tvApp != .home { showTv(.home) }
         case .fwd: browser?.forward()
         case .reload: browser?.reload()
         case .url: bridge.startURL(); room.kbVisible = true
-        case .zoomIn: (browser ?? makeBrowser()).stepWidth(-1); syncDensity()     // o WebView do original sempre existe
-        case .zoomOut: (browser ?? makeBrowser()).stepWidth(1); syncDensity()
+        case .zoomIn: stepScale(-1)
+        case .zoomOut: stepScale(1)
         case .center: recenter()
-        case .exit: exitRequested = true
+        case .exit: exitVr()
         default: break
         }
         updateToggles()
@@ -507,7 +583,7 @@ final class VRSessionModel: ObservableObject {
     func recenter() { tracking?.recenter() }
 
     /// "MODO PC" ligado/desligado: recria o rastreamento com ou sem envio (`startPcLink`/`stopPcLink`).
-    func pcModeChanged() { restartTracking() }
+    func pcModeChanged() { if inVR { restartTracking() } }
 
     // MARK: navegador
 
@@ -545,9 +621,21 @@ final class VRSessionModel: ObservableObject {
     }
 
     /// A densidade da telona acompanha a largura da página do navegador (`dpiFor`).
+    /// Largura da página (`widthIdx`, começa em 1280 px a cada abertura): Zoom do painel e da barra.
+    @Published private(set) var widthIdx = 2
+
+    /// `stepScale`: −1 = mais zoom (página mais estreita), +1 = menos zoom.
+    func stepScale(_ d: Int) {
+        let n = min(max(widthIdx + d, 0), VRBrowser.widths.count - 1)
+        guard n != widthIdx else { return }
+        widthIdx = n
+        if inVR { let b = browser ?? makeBrowser(); b.stepWidth(n - b.widthIdx) }   // o WebView do original sempre existe
+        else if let b = browser { b.stepWidth(n - b.widthIdx) }
+        syncDensity()
+    }
+
     private func syncDensity() {
-        let i = browser?.widthIdx ?? 2
-        tvMoon.setDensity(VRTvMoonlight.density(pageWidth: VRBrowser.widths[i]))
+        tvMoon.setDensity(VRTvMoonlight.density(pageWidth: VRBrowser.widths[widthIdx]))
     }
 
     /// `MoonlightPane.close`.
@@ -597,6 +685,7 @@ final class VRSessionModel: ObservableObject {
         bridge.onURLText = { [weak self] t in self?.room.urlText = t }
         bridge.onURLGo = { [weak self] t in self?.browser?.load(t); self?.room.kbVisible = false }
         browser = b
+        if widthIdx != b.widthIdx { b.stepWidth(widthIdx - b.widthIdx) }
         return b
     }
 
@@ -605,13 +694,15 @@ final class VRSessionModel: ObservableObject {
         r.optics = prefsV.optics
         r.fullscreenFill = prefsV.fsFill
         r.sbs = prefsV.sbs
-        r.passthrough = prefsV.passthrough && kind == .room
+        r.passthrough = sess.passthrough && kind == .room
+        r.pinchSmooth = prefsV.pinchSmooth
         room.screen = prefsV.screen
         room.dwell = prefsV.dwell
         room.tolPct = prefsV.tolPct
         room.clickFreezeMs = prefsV.clickFreezeMs
         // modo leve: 70 % da resolução (applyLite)
-        mtkView.contentScaleFactor = UIScreen.main.nativeScale * (prefsV.lite ? 0.7 : 1)
+        mtkView.contentScaleFactor = UIScreen.main.nativeScale * (sess.lite ? 0.7 : 1)
+        ControllerHub.shared.swapHands = prefsV.swap
     }
 
     /// Aplica e salva os ajustes do menu (antes de abrir o menu, `syncFromRoom` traz a tela movida pelas mãos).
@@ -683,6 +774,7 @@ final class VRSessionModel: ObservableObject {
         browser?.close(); browser = nil; bridge.browser = nil
         if kind == .room { ControllerHub.shared.stop() }
         tracking?.stop(reason: "saiu da sessão VR")
+        inVR = false
         tvMoon.close()
         renderer?.setTvOverlay(nil)
         guard let s = stream else { return }
@@ -774,24 +866,32 @@ struct VRRoomScreen: View {
                 Text(t).font(.footnote).foregroundColor(.white).padding(8).background(Color.black.opacity(0.7)).cornerRadius(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 20)
             }
-            if (model.fullscreen || model.fingersActive) && !model.menu {   // sem botão Voltar no iPhone: abre o menu
+            if model.kind == .room && model.inVR {                       // sem botão Voltar no iPhone: Voltar = sair do VR
+                Button { model.exitVr() } label: { Image(systemName: "chevron.backward.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
+                    .padding(12)
+            } else if model.kind == .pc && (model.fullscreen || model.fingersActive) && !model.menu {
                 Button { model.syncFromRoom(); model.menu = true } label: { Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
                     .padding(12)
             }
             if model.menu { menu.frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if model.kind == .room && !model.inVR {
+                VRRoomStartPanel(model: model) { presentation.wrappedValue.dismiss() }
+            }
         }
         .statusBar(hidden: true)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            OrientationLock.set(OrientationLock.mask(for: model.landscape))
+            // Sala: o painel inicial fica em pé; a VR vira de lado ao entrar
+            OrientationLock.set(model.kind == .pc ? OrientationLock.mask(for: model.landscape) : .portrait)
             let v = model.mtkView
-            v.onTap = { if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
+            v.onTap = { guard model.kind == .pc else { return }; if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
             v.onTouch = { [weak v] k, ph, p in model.fullscreenTouch(k, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
             v.onFinger = { [weak v] id, ph, p in model.fingerTouch(id: id, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
             v.direct = model.fullscreen
             v.fingers = model.fingersActive
             model.start()
         }
+        .onChange(of: model.inVR) { on in OrientationLock.set(on ? OrientationLock.mask(for: model.landscape) : .portrait) }
         .onChange(of: model.fullscreen) { f in model.mtkView.direct = f; model.mtkView.fingers = model.fingersActive }
         .onChange(of: model.prefsV.pcMode) { _ in model.pcModeChanged() }
         .onChange(of: model.prefsV.fingerCtl) { on in model.mtkView.fingers = model.fingersActive; if !on { model.fAim.reset() } }
@@ -811,7 +911,7 @@ struct VRRoomScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(model.kind == .pc ? "Modo PC (SteamVR)" : "Sala VR").font(.headline)
+                    Text("Modo PC (SteamVR)").font(.headline)
                     Spacer()
                     Button("Fechar") { model.menu = false }
                 }
@@ -838,18 +938,6 @@ struct VRRoomScreen: View {
                 slider("Lente k1", $model.prefsV.optics.k1, 0...0.8, "%.2f")
                 slider("Lente k2", $model.prefsV.optics.k2, 0...1, "%.2f")
                 slider("Distância entre as imagens", $model.prefsV.optics.sepMm, -20...20, "%.1f mm")
-                if model.kind == .room {
-                    slider("Tolerância do clique", $model.prefsV.tolPct, 0...100, "%.0f %%")
-                    toggle("Tela curva", $model.prefsV.screen.curved)
-                    toggle("Clicar olhando (1,2 s)", $model.prefsV.dwell)
-                    toggle("MODO PC (SteamVR): enviar cabeça e mãos ao driver (IP do PC: o da tela inicial)", $model.prefsV.pcMode)
-                    toggle("Dedos na tela como controles (metade esquerda = esquerdo, direita = direito). Tocar = clique; segurar um instante e arrastar = mover a mira", $model.prefsV.fingerCtl)
-                    toggle("Conteúdo 3D lado a lado", $model.prefsV.sbs)
-                    Button("Tela de volta à frente") {
-                        model.prefsV.screen.az = 0; model.prefsV.screen.el = 0; model.prefsV.screen.yaw = 0
-                        model.prefsV.screen.pitch = 0; model.prefsV.screen.roll = 0; model.applySettings()
-                    }
-                }
                 toggle("Esticar em tela cheia", $model.prefsV.fsFill)
                 if model.kind == .pc {
                     Text("No Modo PC a imagem já vem do SteamVR com os dois olhos e a lente do driver: os ajustes ópticos valem só para a Sala VR. A lente do SteamVR se ajusta no painel do driver (hmd_k1, hmd_k2, hmd_sep).")
