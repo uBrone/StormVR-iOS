@@ -555,7 +555,7 @@ struct SaberDiffChip: SaberNode {
         }
     }
     func place(x: CGFloat, y: CGFloat, shift: CGFloat?, into out: inout [SaberUI.Placed]) {
-        let i = inner, f = font, t = label, sel = selected, col = SaberUI.color(name), padV = padV
+        let i = inner, f = font, t = label, sel = selected, col = SaberDiffChip.color(name), padV = padV
         let r = CGRect(x: x + mH, y: y + mV, width: i.width, height: i.height)
         out.append(SaberUI.Placed(rect: r, draw: { c in
             SaberUI.round(c, r, 70, fill: sel ? col : SaberUI.rgb(24, 12, 44, 150), stroke: col, width: sel ? 4 : 2)
