@@ -1,4 +1,5 @@
 import StormCore
+import StormInput
 import StormStreaming
 import StormTracking
 import SwiftUI
@@ -107,17 +108,32 @@ struct RoomSettingsView: View {
 }
 
 struct ControlsSettingsView: View {
+    @State private var status = ControllerHub.shared.summary()
+    @State private var ble = ControllerHub.shared.bleStatus
+    @State private var swap = ControllerHub.shared.swapHands
+    @State private var listening = false
+    private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+
     var body: some View {
         Form {
             Section(header: Text("Gamepad")) {
                 NavigationLink("Gamepad (estado ao vivo)", destination: GamepadView())
             }
-            Section(header: Text("Controles StormVR (ESP32) e celular como controle"),
-                    footer: Text("Ainda não portados: Bluetooth LE do ESP32, controle por UDP e o modo controle (este celular como controle). Pendentes para a próxima fase.")) {
-                Text("Indisponível nesta versão").foregroundColor(.secondary)
+            Section(header: Text("Controles StormVR (ESP32 por Bluetooth/Wi-Fi) e outro celular"),
+                    footer: Text("Wi-Fi: o controle envia para o IP deste iPhone, porta 5555 (direita) ou 5558 (esquerda). Bluetooth: o iPhone procura o serviço do StormVR e conecta até dois controles.")) {
+                Toggle("Escutar controles agora", isOn: $listening)
+                    .onChange(of: listening) { on in if on { ControllerHub.shared.start() } else { ControllerHub.shared.stop() } }
+                Toggle("Trocar direita ↔ esquerda", isOn: $swap).onChange(of: swap) { ControllerHub.shared.swapHands = $0 }
+                Text(status).font(.system(.footnote, design: .monospaced))
+                Text(ble).font(.footnote).foregroundColor(.secondary)
+            }
+            Section(header: Text("Este celular como controle")) {
+                NavigationLink("Modo controle", destination: ControllerModeView())
             }
         }
         .navigationTitle("Controles")
+        .onReceive(timer) { _ in status = ControllerHub.shared.summary(); ble = ControllerHub.shared.bleStatus }
+        .onDisappear { if listening { ControllerHub.shared.stop() } }
     }
 }
 

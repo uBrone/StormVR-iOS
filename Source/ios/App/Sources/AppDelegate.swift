@@ -36,7 +36,7 @@ enum OrientationLock {
 
     static func orientation(for mask: UIInterfaceOrientationMask) -> UIInterfaceOrientation {
         if mask == .landscapeLeft { return .landscapeLeft }
-        if mask == .landscapeRight { return .landscapeRight }
+        if mask == .landscapeRight || mask == .landscape { return .landscapeRight }
         return .portrait
     }
 

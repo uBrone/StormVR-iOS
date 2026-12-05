@@ -33,6 +33,11 @@ get "$MEDIAPIPE_LICENSE_URL" "$MEDIAPIPE_LICENSE_SHA256" "$IOS/Resources/License
 # Licença do próprio StormVR (AGPL-3.0), copiada do arquivo original da raiz.
 cp "$IOS/../../LICENSE" "$IOS/Resources/Licenses/generated/StormVR-LICENSE.txt"
 
+# stb_vorbis (incluído no repositório, StormStreaming/Native/third_party): o texto da licença vem do próprio arquivo.
+sed -n '/^This software is available under 2 licenses/,$p' "$IOS/StormStreaming/Native/third_party/stb_vorbis.c"   > "$IOS/Resources/Licenses/generated/stb_vorbis-LICENSE.txt"
+# OpenSaberVR (MIT), base do StormSaber: a mesma licença que o app Android embute.
+cp "$IOS/../android/app/src/main/assets/opensaber/LICENSE_OpenSaberVR.txt" "$IOS/Resources/Licenses/generated/OpenSaberVR-LICENSE.txt"
+
 # Licenças das bibliotecas nativas (copiadas por build_native.sh) vão para o app.
 if [ -d "$HERE/build/licenses" ]; then
   cp "$HERE/build/licenses/"*.txt "$IOS/Resources/Licenses/generated/"

@@ -62,6 +62,8 @@ enum LicenseCatalog {
         Entry(component: "OpenSSL 3.5", license: "Apache-2.0", file: "OpenSSL-LICENSE"),
         Entry(component: "Opus 1.5.2", license: "BSD-3-Clause", file: "Opus-COPYING"),
         Entry(component: "MediaPipe Tasks Vision e modelo Hand Landmarker", license: "Apache-2.0", file: "MediaPipe-LICENSE"),
+        Entry(component: "stb_vorbis 1.25 (Sean Barrett)", license: "domínio público / MIT", file: "stb_vorbis-LICENSE"),
+        Entry(component: "OpenSaberVR (base do StormSaber)", license: "MIT", file: "OpenSaberVR-LICENSE"),
     ]
 
     static func text(for entry: Entry) -> String? {

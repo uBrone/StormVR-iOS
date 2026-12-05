@@ -52,14 +52,13 @@ final class FeatureCatalogTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    /// Fase 8: Moonlight (tela cheia, Sala VR, Modo PC), 6DoF e gamepad completos; Sala VR (falta o navegador) e StormSaber
-    /// (faltam os controles ESP32/celular) são PARCIAIS; modo controle continua indisponível (regra: não simular funcionamento).
+    /// Fase 8: Moonlight (tela cheia, Sala VR, Modo PC), 6DoF, gamepad e abas de ajustes completos; Sala VR (falta o navegador),
+    /// StormSaber (falta o ponteiro do sabre nos menus) e modo controle (falta a posição 6DoF) são PARCIAIS.
     func testOnlyPortedFeaturesAreAvailable() {
         let available = FeatureCatalog.all.filter { $0.availability.isAvailable }.map(\.id)
-        XCTAssertEqual(available, ["F-ML-01", "F-CTL-07", "F-PC-01", "F-PC-03", "F-PC-DIAG", "F-UI-04/headset", "F-UI-04/sala", "F-UI-04/moonlight", "F-UI-05"])
+        XCTAssertEqual(available, ["F-ML-01", "F-CTL-07", "F-PC-01", "F-PC-03", "F-PC-DIAG", "F-UI-04/headset", "F-UI-04/sala", "F-UI-04/controles", "F-UI-04/moonlight", "F-UI-05"])
         let partial = FeatureCatalog.all.filter { $0.availability.isUsable && !$0.availability.isAvailable }
-        XCTAssertEqual(partial.map(\.id), ["F-UI-02", "F-SAB-04", "F-UI-04/controles"])
-        XCTAssertEqual(FeatureCatalog.homeTiles.first { $0.id == "F-CTL-04" }?.availability, .notYetPorted(phase: 9))
+        XCTAssertEqual(partial.map(\.id), ["F-UI-02", "F-SAB-04", "F-CTL-04"])
     }
 
     /// Mesmos atalhos e na mesma ordem da tela inicial do Android (MainActivity.kt:96-104).

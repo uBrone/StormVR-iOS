@@ -1,0 +1,108 @@
+import StormCore
+@testable import StormInput
+import XCTest
+
+/// Fase 8: controles (porte de ControllerHub.kt, ControllerUdp.kt, BleController.kt, PhoneOrientation.kt e
+/// ControllerSender.kt). Esperados pelas regras do original; pacotes de entrada montados byte a byte no BLE.
+final class ControllerHubTests: XCTestCase {
+    func testHandAssignmentAndFallbackToTheFreeHand() {
+        let h = ControllerHub()
+        XCTAssertEqual(h.submit(key: "a", wantLeft: false, buttons: 1, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "A", now: 0), false)
+        // a segunda fonte também pede a direita: vai para a esquerda, que está livre
+        XCTAssertEqual(h.submit(key: "b", wantLeft: false, buttons: 2, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "B", now: 0.1), true)
+        // uma terceira não tem lugar
+        XCTAssertNil(h.submit(key: "c", wantLeft: true, buttons: 0, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "C", now: 0.2))
+        XCTAssertEqual(h.right.buttons, 1); XCTAssertEqual(h.left.buttons, 2)
+        // "a" some por mais de 600 ms: "c" pode ocupar a direita
+        XCTAssertEqual(h.submit(key: "b", wantLeft: false, buttons: 2, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "B", now: 0.9), true)
+        XCTAssertEqual(h.submit(key: "c", wantLeft: false, buttons: 3, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "C", now: 0.9), false)
+        XCTAssertEqual(h.summary(now: 0.95), "direita: C  |  esquerda: B")
+    }
+
+    func testSwapHands() {
+        let h = ControllerHub(); h.swapHands = true
+        XCTAssertEqual(h.submit(key: "a", wantLeft: false, buttons: 0, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "A", now: 0), true)
+    }
+
+    func testQuatToEuler() {
+        let s = Float(sin(Double.pi / 4)), c = Float(cos(Double.pi / 4))
+        let yaw = ControllerHub.quatToEuler(w: c, x: 0, y: 0, z: s)                 // 90° em z
+        XCTAssertEqual(yaw.yaw, 90, accuracy: 1e-3); XCTAssertEqual(yaw.roll, 0, accuracy: 1e-3)
+        let pitch = ControllerHub.quatToEuler(w: c, x: 0, y: s, z: 0)
+        XCTAssertEqual(pitch.pitch, 90, accuracy: 1e-2)
+    }
+
+    func testUdpPacketFromPhoneAndFromLeftPort() {
+        let h = ControllerHub()
+        let p = KbtPacket(buttons: Kbt.Button.trigger, joyX: 4095, joyY: 0, rpy: KbtVec3(1, 2, 3), flags: Kbt.Flag.calibrated)
+        XCTAssertEqual(h.ingestUdp(p.encode(), ip: "10.0.0.2", port: Kbt.portPC, now: 0), false)
+        XCTAssertEqual(h.right.source, "celular Wi-Fi")                             // giroscópio e RSSI zerados
+        XCTAssertEqual(h.right.joyX, 2047.0 / 2048, accuracy: 1e-5); XCTAssertEqual(h.right.joyY, 1, accuracy: 1e-5)
+        XCTAssertEqual(h.right.yaw, 3)
+        // mesma fonte na porta 5558: é outra chave e é sempre a mão esquerda
+        var esp = p; esp.rssi = -60
+        XCTAssertEqual(h.ingestUdp(esp.encode(), ip: "10.0.0.2", port: Kbt.portPCLeft, now: 0), true)
+        XCTAssertEqual(h.left.source, "ESP32 Wi-Fi")
+        XCTAssertNil(h.ingestUdp([1, 2, 3], ip: "10.0.0.3", port: Kbt.portPC, now: 0))
+    }
+
+    func testBlePacketsAngleAndQuaternionForms() {
+        let h = ControllerHub()
+        // 14 B: botões, jx, jy, roll×100, pitch×100, yaw×100, flags, seq (little-endian)
+        var a: [UInt8] = [0x02, 0x00, 0x00, 0x08, 0x00, 0x08]
+        for v in [Int16(1050), -2000, 9000] { a += [UInt8(truncatingIfNeeded: v), UInt8(truncatingIfNeeded: v >> 8)] }
+        a += [Kbt.Flag.handLeft, 7]
+        XCTAssertEqual(h.ingestBle(a, id: "X", now: 0), true)
+        XCTAssertEqual(h.left.roll, 10.5, accuracy: 1e-4); XCTAssertEqual(h.left.pitch, -20, accuracy: 1e-4); XCTAssertEqual(h.left.yaw, 90, accuracy: 1e-4)
+        XCTAssertEqual(h.left.joyX, 0, accuracy: 1e-6); XCTAssertEqual(h.left.buttons, 2)
+        // 16 B: quatérnio identidade × 32767 → ângulos zero; mão direita
+        var q: [UInt8] = [0, 0, 0, 0x08, 0, 0x08, 0xFF, 0x7F, 0, 0, 0, 0, 0, 0, 0, 1]
+        XCTAssertEqual(h.ingestBle(q, id: "Y", now: 0), false)
+        XCTAssertEqual(h.right.yaw, 0, accuracy: 1e-3)
+        q = Array(q.prefix(10))
+        XCTAssertNil(h.ingestBle(q, id: "Z", now: 0))                               // curto demais
+    }
+}
+
+final class PhoneControllerTests: XCTestCase {
+    /// Celular deitado em cima da mesa com a ponta para o norte (identidade): yaw 0 no recentro, pitch 0, roll 0.
+    func testAnglesFromRotation() {
+        let id: [Double] = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+        let (a, psi) = PhoneAngles.from(r: id, psi0: 90)
+        XCTAssertEqual(psi, 90, accuracy: 1e-9)                                     // ponta (eixo y) aponta para +y do mundo
+        XCTAssertEqual(a.yaw, 0, accuracy: 1e-5); XCTAssertEqual(a.pitch, 0, accuracy: 1e-5); XCTAssertEqual(a.roll, 0, accuracy: 1e-5)
+        // girado 90° em z (ponta para −x = oeste): yaw +90 (esquerda)
+        let rz: [Double] = [0, -1, 0, 1, 0, 0, 0, 0, 1]
+        XCTAssertEqual(PhoneAngles.from(r: rz, psi0: 90).0.yaw, 90, accuracy: 1e-4)
+        // ponta para cima (giro de 90° em x): pitch +90
+        let rx: [Double] = [1, 0, 0, 0, 0, -1, 0, 1, 0]
+        XCTAssertEqual(PhoneAngles.from(r: rx, psi0: 90).0.pitch, 90, accuracy: 1e-4)
+    }
+
+    func testConventionFollowsGravity() {
+        // giro de 90° em x: o eixo z do mundo aparece no aparelho como +y; deitado assim, a gravidade no aparelho é −y
+        let s = sin(Double.pi / 4), c = cos(Double.pi / 4)
+        let m = PhoneAngles.deviceToWorld(qw: c, qx: s, qy: 0, qz: 0, gravity: (0, -1, 0))
+        XCTAssertEqual(m[7], 1, accuracy: 1e-9)                                     // linha 2 = −gravidade
+        let t = PhoneAngles.deviceToWorld(qw: c, qx: s, qy: 0, qz: 0, gravity: (0, 1, 0))
+        XCTAssertEqual(t[7], -1, accuracy: 1e-9)                                    // a outra convenção (transposta)
+    }
+
+    func testPacketMatchesControllerSender() {
+        var c = PhoneControllerSender.Config(destinations: ["10.0.0.1"], leftHand: true)
+        c.axSrc = [2, 1, 0]; c.axInv = [false, true, false]
+        let p = PhoneControllerSender.packet(bits: Int(Kbt.Button.a | Kbt.Button.trigger), x: 1, y: 1, angles: PhoneAngles(roll: 10, pitch: 20, yaw: 30),
+                                             config: c, uptimeMs: 1234)
+        XCTAssertEqual(p.buttons, Kbt.Button.a | Kbt.Button.trigger)
+        XCTAssertEqual(p.joyX, 4095); XCTAssertEqual(p.joyY, 1)                     // direita = ADC maior; cima = ADC menor
+        XCTAssertEqual(p.rpy, KbtVec3(30, -20, 10))
+        XCTAssertEqual(p.flags, Kbt.Flag.calibrated | Kbt.Flag.handLeft)
+        XCTAssertEqual(p.encode().count, Kbt.Size.packet)
+    }
+
+    func testStateMergesPadAndGamepad() {
+        let s = PhoneControllerState()
+        s.setPad(bits: 1, x: 0.2, y: 0); s.setGamepad(bits: 4, x: -0.5, y: 0.1)
+        XCTAssertEqual(s.bits, 5); XCTAssertEqual(s.x, -0.5); XCTAssertEqual(s.y, 0.1)
+    }
+}

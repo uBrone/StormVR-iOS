@@ -125,6 +125,7 @@ struct HomeView: View {
         case "F-ML-01", "F-UI-02": MoonlightHostsView()                // a Sala VR abre pelo app do PC (seletor Sala VR)
         case "F-SAB-04": StormSaberScreen()
         case "F-CTL-07": GamepadView()
+        case "F-CTL-04": ControllerModeView()
         default: FeatureStatusView(feature: feature)
         }
     }

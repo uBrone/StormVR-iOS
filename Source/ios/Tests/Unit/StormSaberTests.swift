@@ -8,23 +8,34 @@ final class ZipArchiveTests: XCTestCase {
     /// ZIP mínimo: (nome, dados, comprimir?) → bytes. CRC fica 0 (o leitor não confere, como o ZipInputStream não precisa).
     static func makeZip(_ files: [(String, Data, Bool)]) -> Data {
         var out = Data(), central = Data()
-        func le16(_ v: Int) -> Data { Data([UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)]) }
-        func le32(_ v: Int) -> Data { le16(v & 0xFFFF) + le16(v >> 16 & 0xFFFF) }
+        func u16(_ d: inout Data, _ v: Int) { d.append(UInt8(v & 0xFF)); d.append(UInt8((v >> 8) & 0xFF)) }
+        func u32(_ d: inout Data, _ v: Int) { u16(&d, v & 0xFFFF); u16(&d, (v >> 16) & 0xFFFF) }
         for (name, data, deflate) in files {
             var payload = data
             if deflate {
                 var buf = [UInt8](repeating: 0, count: data.count + 1024)
-                let n = data.withUnsafeBytes { compression_encode_buffer(&buf, buf.count, $0.bindMemory(to: UInt8.self).baseAddress!, data.count, nil, COMPRESSION_ZLIB) }
+                let n: Int = data.withUnsafeBytes { (src: UnsafeRawBufferPointer) -> Int in
+                    compression_encode_buffer(&buf, buf.count, src.bindMemory(to: UInt8.self).baseAddress!, data.count, nil, COMPRESSION_ZLIB)
+                }
                 payload = Data(buf[0..<n])
             }
-            let nm = Data(name.utf8), off = out.count, method = deflate ? 8 : 0
-            out += le32(0x0403_4b50) + le16(20) + le16(0x800) + le16(method) + le32(0) + le32(0) + le32(payload.count) + le32(data.count) + le16(nm.count) + le16(0) + nm + payload
-            central += le32(0x0201_4b50) + le16(20) + le16(20) + le16(0x800) + le16(method) + le32(0) + le32(0) + le32(payload.count) + le32(data.count)
-                + le16(nm.count) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(off) + nm
+            let nm = Data(name.utf8)
+            let off = out.count
+            let method = deflate ? 8 : 0
+            // cabeçalho local
+            u32(&out, 0x0403_4b50); u16(&out, 20); u16(&out, 0x800); u16(&out, method); u32(&out, 0); u32(&out, 0)
+            u32(&out, payload.count); u32(&out, data.count); u16(&out, nm.count); u16(&out, 0)
+            out.append(nm); out.append(payload)
+            // diretório central
+            u32(&central, 0x0201_4b50); u16(&central, 20); u16(&central, 20); u16(&central, 0x800); u16(&central, method)
+            u32(&central, 0); u32(&central, 0); u32(&central, payload.count); u32(&central, data.count)
+            u16(&central, nm.count); u16(&central, 0); u16(&central, 0); u16(&central, 0); u16(&central, 0); u32(&central, 0); u32(&central, off)
+            central.append(nm)
         }
         let cd = out.count
-        out += central
-        out += le32(0x0605_4b50) + le16(0) + le16(0) + le16(files.count) + le16(files.count) + le32(central.count) + le32(cd) + le16(0)
+        out.append(central)
+        u32(&out, 0x0605_4b50); u16(&out, 0); u16(&out, 0); u16(&out, files.count); u16(&out, files.count)
+        u32(&out, central.count); u32(&out, cd); u16(&out, 0)
         return out
     }
 

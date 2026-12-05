@@ -1,5 +1,6 @@
 import CoreMotion
 import StormCore
+import StormInput
 import StormSaber
 import StormTracking
 import SwiftUI
@@ -50,6 +51,7 @@ final class SaberSession: ObservableObject {
     let landscape: HeadsetLandscape
     private var yawRef: Float?
     private(set) var headYaw: Float = 0, headPitch: Float = 0
+    private var yaw0: [Float] = [0, 0], sy: [Float] = [0, 0], sp: [Float] = [0, 0], have = [false, false]
     private(set) var curSong: SongLibrary.Song?
     private(set) var curDiff: SongLibrary.Diff?
 
@@ -72,6 +74,7 @@ final class SaberSession: ObservableObject {
     // MARK: cabeça
 
     func start() {
+        ControllerHub.shared.start()
         yawRef = nil
         engine.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: false)
         engine.requestRecenter()
@@ -111,6 +114,7 @@ final class SaberSession: ObservableObject {
     func recenter() { yawRef = nil; engine.requestRecenter() }
 
     func stop() {
+        ControllerHub.shared.stop()
         motion.stopDeviceMotionUpdates()
         altimeter.stopRelativeAltitudeUpdates()
         game.stop()
@@ -166,6 +170,21 @@ final class SaberSession: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         if screen == .playing {
             for i in 0..<2 {
+                let c = ControllerHub.shared.hand(left: i == 0)
+                if c.active(now: now) {
+                    // controle real (ESP32 ou celular): yaw relativo ao primeiro pacote, com a suavização adaptativa da Sala 3D
+                    if !have[i] { have[i] = true; yaw0[i] = c.yaw; sy[i] = 0; sp[i] = c.pitch }
+                    var ey = c.yaw - yaw0[i] - sy[i]
+                    while ey > 180 { ey -= 360 }
+                    while ey < -180 { ey += 360 }
+                    let ep = c.pitch - sp[i], err = (ey * ey + ep * ep).squareRoot()
+                    let al = 1 - exp(-dt / (0.05 / (1 + err / 6)))
+                    sy[i] += ey * al; sp[i] += ep * al
+                    let yr = sy[i] * .pi / 180, pr = sp[i] * .pi / 180
+                    game.setSaber(i, dx: -sin(yr) * cos(pr), dy: cos(yr) * cos(pr), dz: sin(pr), on: true)
+                    continue
+                }
+                have[i] = false
                 if fingerSabers && aim.used[i] {
                     let yr = aim.yaw[i] * .pi / 180, pr = aim.pitch[i] * .pi / 180
                     game.setSaber(i, dx: sin(yr) * cos(pr), dy: cos(yr) * cos(pr), dz: sin(pr), on: true)
