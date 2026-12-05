@@ -53,6 +53,8 @@ final class SaberSession: ObservableObject {
     private let settings = StormSettings()
     let landscape: HeadsetLandscape
     private var yawRef: Float?
+    /// "StormSaber: cabeça fixa": a cena não acompanha o 3DoF (`lookFixed`, lido ao abrir).
+    private var lookFixed = false
     private(set) var headYaw: Float = 0, headPitch: Float = 0
     private var yaw0: [Float] = [0, 0], sy: [Float] = [0, 0], sp: [Float] = [0, 0], have = [false, false]
     private(set) var curSong: SongLibrary.Song?
@@ -79,6 +81,7 @@ final class SaberSession: ObservableObject {
     func start() {
         ControllerHub.shared.start()
         yawRef = nil
+        lookFixed = settings.saberLookFixed
         engine.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: false)
         engine.requestRecenter()
         if motion.isDeviceMotionAvailable {
@@ -108,7 +111,7 @@ final class SaberSession: ObservableObject {
         var dy = yaw - (yawRef ?? 0)
         while dy > 180 { dy -= 360 }
         while dy < -180 { dy += 360 }
-        headYaw = dy; headPitch = pitch
+        if lookFixed { headYaw = 0; headPitch = 0 } else { headYaw = dy; headPitch = pitch }
         let e = engine.extrasValue
         game.bodyX = settings.leanOn ? e.lean : 0
         game.bodyZ = settings.baroOn ? e.drop : 0
@@ -168,13 +171,21 @@ final class SaberSession: ObservableObject {
         screen = .playing
     }
 
-    /// Um quadro do jogo (chamado pelo desenho).
+    /// Gatilho de cada sabre (`setTrigger`): nos menus em estéreo clica no que o sabre aponta.
+    private(set) var trig = [false, false]
+
+    /// O sabre `i` está sendo mantido pelo dedo (`fingerHolds`): fica onde parou ao tirar o dedo.
+    func fingerHolds(_ i: Int) -> Bool { fingerSabers && !drivenExternally && aim.used[i] && screen == .playing }
+
+    /// Um quadro: controles → sabres e gatilho (`StormSaberActivity.tick`, também nos menus), dedos → sabres no jogo, e
+    /// o passo do jogo.
     func tick(dt: Float) {
         let now = ProcessInfo.processInfo.systemUptime
-        if screen == .playing {
-            for i in 0..<2 where !drivenExternally {
+        if !drivenExternally {
+            for i in 0..<2 {
                 let c = ControllerHub.shared.hand(left: i == 0)
                 if c.active(now: now) {
+                    trig[i] = c.buttons & Int(Kbt.Button.trigger) != 0
                     // controle real (ESP32 ou celular): yaw relativo ao primeiro pacote, com a suavização adaptativa da Sala 3D
                     if !have[i] { have[i] = true; yaw0[i] = c.yaw; sy[i] = 0; sp[i] = c.pitch }
                     var ey = c.yaw - yaw0[i] - sy[i]
@@ -188,11 +199,14 @@ final class SaberSession: ObservableObject {
                     continue
                 }
                 have[i] = false
-                if fingerSabers && aim.used[i] {
+                if fingerHolds(i) {                                  // applyAim; toque curto = gatilho
                     let yr = aim.yaw[i] * .pi / 180, pr = aim.pitch[i] * .pi / 180
                     game.setSaber(i, dx: sin(yr) * cos(pr), dy: cos(yr) * cos(pr), dz: sin(pr), on: true)
-                } else { game.setSaber(i, dx: 0, dy: 1, dz: 0, on: false) }
+                    trig[i] = aim.click(i, now: now)
+                } else { game.setSaber(i, dx: 0, dy: 1, dz: 0, on: false); trig[i] = false }
             }
+        }
+        if screen == .playing {
             game.step(dt: dt, now: now)
             if let r = game.result { _ = r; audio.stop(); screen = .result }
         }
@@ -215,14 +229,17 @@ final class SaberSession: ObservableObject {
     }
 }
 
-/// Tela do jogo avulso: toque → sabres e desenho pela `SaberScene`.
+/// Tela do jogo avulso (`StormSaberActivity`): o `SaberPane` ocupando o celular inteiro, em pixels da tela.
 final class SaberCanvas: UIView {
-    weak var session: SaberSession?
+    var session: SaberSession?
+    var onQuit: (() -> Void)?
+    var onImport: (() -> Void)?
+    private var pane: SaberPane?
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
-    private let scene = SaberScene()
     private var touchIds: [ObjectIdentifier: Int] = [:]
     private var nextId = 0
+    private let px = UIScreen.main.nativeScale                         // pixels por ponto (o original mede em pixels)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -232,6 +249,17 @@ final class SaberCanvas: UIView {
         isOpaque = true
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let s = session, bounds.width > 0 else { return }
+        let w = (bounds.width * px).rounded(), h = (bounds.height * px).rounded()
+        if pane?.width != w || pane?.height != h {
+            let p = SaberPane(session: s, width: w, height: h, handleTouch: true)
+            p.onQuit = onQuit; p.onImport = onImport
+            pane = p
+        }
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -246,28 +274,20 @@ final class SaberCanvas: UIView {
     @objc private func frameTick(_ l: CADisplayLink) {
         let dt = last == 0 ? 0.016 : min(max(Float(l.timestamp - last), 0.001), 0.05)
         last = l.timestamp
-        guard let s = session else { return }
-        s.tick(dt: dt)
-        scene.advance(dt: dt, playing: s.screen == .playing)
+        pane?.step(dt: dt)
         setNeedsDisplay()
     }
 
-    // MARK: toque → sabres (metade esquerda/direita)
-
     private func touchesUpdate(_ touches: Set<UITouch>, phase: Int) {
-        guard let s = session, s.screen == .playing, s.fingerSabers else { return }
-        do {
-            let now = ProcessInfo.processInfo.systemUptime
-            let w = Float(bounds.width), h = Float(bounds.height)
-            for t in touches {
-                let p = t.location(in: self)
-                let key = ObjectIdentifier(t)
-                switch phase {
-                case 0: let id = nextId; nextId += 1; touchIds[key] = id; s.aim.down(id: id, x: Float(p.x), y: Float(p.y), w: w, h: h, now: now)
-                case 1: if let id = touchIds[key] { s.aim.move(id: id, x: Float(p.x), y: Float(p.y), w: w, h: h, now: now) }
-                default: if let id = touchIds.removeValue(forKey: key) { s.aim.up(id: id, cancelled: phase == 3, now: now) }
-                }
-            }
+        guard let p = pane else { return }
+        for t in touches {
+            let q = t.location(in: self)
+            let key = ObjectIdentifier(t)
+            let id: Int
+            if phase == 0 { id = nextId; nextId += 1; touchIds[key] = id }
+            else if phase >= 2 { guard let i = touchIds.removeValue(forKey: key) else { continue }; id = i }
+            else { guard let i = touchIds[key] else { continue }; id = i }
+            p.touch(id: id, phase: phase, x: q.x * px, y: q.y * px)
         }
     }
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { touchesUpdate(t, phase: 0) }
@@ -276,8 +296,10 @@ final class SaberCanvas: UIView {
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { touchesUpdate(t, phase: 3) }
 
     override func draw(_ rect: CGRect) {
-        guard let s = session, let c = UIGraphicsGetCurrentContext() else { return }
-        scene.draw(c, s, w: bounds.width, h: bounds.height)
+        guard let p = pane, let c = UIGraphicsGetCurrentContext() else { return }
+        c.saveGState(); c.scaleBy(x: 1 / px, y: 1 / px)                   // o painel desenha em pixels da tela
+        p.draw(c)
+        c.restoreGState()
     }
 }
 
@@ -550,21 +572,15 @@ enum SaberFormat {
         return f.string(from: NSNumber(value: n)) ?? "\(n)"
     }
     static func diff(_ s: String) -> String { s.replacingOccurrences(of: "ExpertPlus", with: "Expert+") }
-    static func diffColor(_ name: String) -> Color {
-        switch name.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "+", with: "plus") {
-        case "easy": return Color(red: 76 / 255, green: 175 / 255, blue: 80 / 255)
-        case "normal": return Color(red: 33 / 255, green: 150 / 255, blue: 243 / 255)
-        case "hard": return Color(red: 1, green: 152 / 255, blue: 0)
-        case "expert": return Color(red: 244 / 255, green: 67 / 255, blue: 54 / 255)
-        case "expertplus": return Color(red: 186 / 255, green: 85 / 255, blue: 1)
-        default: return Color(red: 168 / 255, green: 85 / 255, blue: 247 / 255)
-        }
-    }
 }
 
 struct SaberCanvasView: UIViewRepresentable {
     let session: SaberSession
-    func makeUIView(context: Context) -> SaberCanvas { let v = SaberCanvas(frame: .zero); v.session = session; return v }
+    var onQuit: () -> Void
+    var onImport: () -> Void
+    func makeUIView(context: Context) -> SaberCanvas {
+        let v = SaberCanvas(frame: .zero); v.session = session; v.onQuit = onQuit; v.onImport = onImport; return v
+    }
     func updateUIView(_ v: SaberCanvas, context: Context) {}
 }
 
@@ -586,204 +602,29 @@ struct SaberImporter: UIViewControllerRepresentable {
     }
 }
 
-/// Tela do StormSaber (StormSaberActivity + menus do StormSaberPane). Em estéreo, o menu aparece em cada olho.
+/// StormSaber em tela cheia do celular, já em ESTÉREO para usar dentro do headset (`StormSaberActivity`): controles
+/// reais pelo ControllerHub, cabeça 3DoF, e os botões "Visão", "Sabres" e "Menu" no canto (tocar ou apontar o sabre).
 struct StormSaberScreen: View {
-    @StateObject private var s = SaberSession()
+    @StateObject private var s: SaberSession = { let x = SaberSession(); x.stereo = true; return x }()
     @Environment(\.presentationMode) private var presentation
-    private let purple = Color(red: 168 / 255, green: 85 / 255, blue: 247 / 255)
 
     var body: some View {
-        ZStack {
-            SaberCanvasView(session: s).ignoresSafeArea()
-            if s.screen != .playing {
-                if s.stereo {
-                    HStack(spacing: 0) {
-                        menuPanel.scaleEffect(0.5).frame(maxWidth: .infinity, maxHeight: .infinity)
-                        menuPanel.scaleEffect(0.5).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }.ignoresSafeArea()
-                } else { menuPanel }
+        SaberCanvasView(session: s, onQuit: { presentation.wrappedValue.dismiss() }, onImport: { s.importing = true })
+            .ignoresSafeArea()
+            .statusBar(hidden: true)
+            .navigationBarHidden(true)
+            .sheet(isPresented: $s.importing) { SaberImporter { s.importItems($0) } }
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+                OrientationLock.set(OrientationLock.mask(for: s.landscape))
+                s.start()
             }
-            if s.screen == .playing {
-                VStack {
-                    HStack {
-                        Spacer()
-                        chip("Menu") { s.endGame() }
-                    }
-                    Spacer()
-                }.padding(12)
+            .onDisappear {
+                s.stop()
+                UIApplication.shared.isIdleTimerDisabled = false
+                OrientationLock.set(.portrait)
             }
-        }
-        .statusBar(hidden: true)
-        .navigationBarHidden(true)
-        .sheet(isPresented: $s.importing) { SaberImporter { s.importItems($0) } }
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-            OrientationLock.set(OrientationLock.mask(for: s.landscape))
-            s.start()
-        }
-        .onDisappear {
-            s.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
-            OrientationLock.set(.portrait)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in s.audio.pause() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in s.audio.resume() }
-    }
-
-    private func chip(_ t: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) {
-            Text(t).font(.system(size: 14, weight: .semibold)).foregroundColor(.white).padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Capsule().fill(Color(red: 30 / 255, green: 16 / 255, blue: 56 / 255).opacity(0.75)))
-                .overlay(Capsule().stroke(purple, lineWidth: 1))
-        }
-    }
-
-    private func btn(_ t: String, primary: Bool = false, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) {
-            Text(t).font(.system(size: primary ? 18 : 15, weight: .semibold)).foregroundColor(.white)
-                .padding(.horizontal, 22).padding(.vertical, 9)
-                .background(Capsule().fill(primary ? AnyShapeStyle(LinearGradient(colors: [Color(red: 104 / 255, green: 36 / 255, blue: 206 / 255),
-                                                                                             Color(red: 176 / 255, green: 96 / 255, blue: 1)],
-                                                                                    startPoint: .leading, endPoint: .trailing))
-                                           : AnyShapeStyle(Color(red: 34 / 255, green: 18 / 255, blue: 62 / 255).opacity(0.85))))
-                .overlay(Capsule().stroke(purple.opacity(0.7), lineWidth: 1))
-        }
-    }
-
-    private var menuPanel: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 10) {
-                switch s.screen {
-                case .title: title
-                case .options: options
-                case .adjust: adjust
-                case .songs: songsView
-                case .result: result
-                case .playing: EmptyView()
-                }
-                if !s.status.isEmpty { Text(s.status).font(.footnote).foregroundColor(.orange).multilineTextAlignment(.center) }
-            }
-            .padding(20)
-            .frame(minWidth: 380)
-            .background(RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(red: 30 / 255, green: 14 / 255, blue: 62 / 255).opacity(0.92),
-                                                                                         Color(red: 12 / 255, green: 6 / 255, blue: 26 / 255).opacity(0.92)],
-                                                                                startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(purple.opacity(0.8), lineWidth: 1.5))
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: 560)
-    }
-
-    private var title: some View {
-        VStack(spacing: 10) {
-            Text("STORMSABER").font(.system(size: 40, weight: .heavy)).foregroundColor(purple)
-            Text("Corte os blocos no ritmo da música").font(.subheadline).foregroundColor(Color(red: 220 / 255, green: 200 / 255, blue: 1))
-            btn("▶   Jogar", primary: true) { s.showSongs() }
-            btn("⚙   Opções") { s.screen = .options }
-            btn("Sair") { presentation.wrappedValue.dismiss() }
-            Text("Porte do OpenSaberVR (MIT © 2019 Daniel Isenmann)").font(.caption2).foregroundColor(.gray)
-        }
-    }
-
-    private func toggleBtn(_ label: String, _ on: Bool, _ a: @escaping () -> Void) -> some View {
-        btn((on ? "●  " : "○  ") + label + (on ? ": LIGADO" : ": DESLIGADO"), a)
-    }
-
-    private var options: some View {
-        VStack(spacing: 8) {
-            Text("Opções").font(.title2.bold()).foregroundColor(purple)
-            btn(s.stereo ? "Visão: ESTÉREO SBS" : "Visão: MONO") { s.stereo.toggle() }
-            btn("Sabres: " + (s.twoSabers ? "2" : "1")) { s.twoSabers.toggle() }
-            toggleBtn("Dedos movem os sabres", s.fingerSabers) { s.fingerSabers.toggle() }
-            toggleBtn("Obstáculos (paredes)", s.wallsOn) { s.wallsOn.toggle() }
-            Text("Metade esquerda da tela = sabre esquerdo · metade direita = sabre direito. Segure um instante e arraste para mirar; toque curto = gatilho.")
-                .font(.caption).foregroundColor(Color(red: 210 / 255, green: 190 / 255, blue: 240 / 255)).multilineTextAlignment(.center)
-            btn("Ajustar sabres (tamanho e posição)") { s.screen = .adjust }
-            btn("Recentralizar a cabeça") { s.recenter() }
-            btn("‹  Voltar") { s.screen = .title }
-        }
-    }
-
-    private func row(_ name: String, _ v: Float, unit: String = " m", _ minus: @escaping () -> Void, _ plus: @escaping () -> Void) -> some View {
-        HStack {
-            btn("−", minus)
-            Text("\(name): \(String(format: "%.2f", v))\(unit)").foregroundColor(.white).frame(width: 230)
-            btn("+", plus)
-        }
-    }
-
-    private var adjust: some View {
-        VStack(spacing: 6) {
-            Text("Ajustar sabres").font(.title2.bold()).foregroundColor(purple)
-            row("Comprimento", s.tuning.length, { s.tuning.length -= 0.1; s.tuning.clamp() }, { s.tuning.length += 0.1; s.tuning.clamp() })
-            row("Afastamento lateral", s.tuning.handX, { s.tuning.handX -= 0.03; s.tuning.clamp() }, { s.tuning.handX += 0.03; s.tuning.clamp() })
-            row("Altura da mão", s.tuning.handZ, { s.tuning.handZ -= 0.05; s.tuning.clamp() }, { s.tuning.handZ += 0.05; s.tuning.clamp() })
-            row("Distância da mão", s.tuning.handD, { s.tuning.handD -= 0.05; s.tuning.clamp() }, { s.tuning.handD += 0.05; s.tuning.clamp() })
-            row("Alcance (ângulo ×)", s.tuning.aimGain, unit: " ×", { s.tuning.aimGain -= 0.1; s.tuning.clamp() }, { s.tuning.aimGain += 0.1; s.tuning.clamp() })
-            HStack { btn("Restaurar") { s.tuning = SaberGame.SaberTuning() }; btn("‹  Voltar") { s.screen = .options } }
-        }
-    }
-
-    @ViewBuilder private var songsView: some View {
-        if s.songs.isEmpty {
-            Text("Nenhuma música encontrada").font(.title2.bold()).foregroundColor(purple)
-            Text("Baixe músicas do BeatSaver / BeastSaber e importe o .zip (ou a pasta) aqui, ou coloque em Arquivos › No meu iPhone › StormVR › Playlists.")
-                .font(.footnote).foregroundColor(.white).multilineTextAlignment(.center)
-            HStack { btn("Importar…", primary: true) { s.importing = true }; btn("Atualizar lista") { s.rescan(); s.showSongs() }; btn("‹  Voltar") { s.showTitle() } }
-        } else {
-            let song = s.songs[min(max(s.songIdx, 0), s.songs.count - 1)]
-            Text("ESCOLHA A MÚSICA").font(.caption).foregroundColor(Color(red: 200 / 255, green: 170 / 255, blue: 250 / 255))
-            HStack(spacing: 14) {
-                btn("◀") { s.nextSong(-1) }
-                cover(song).frame(width: 130, height: 130).clipShape(RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(purple, lineWidth: 2))
-                btn("▶") { s.nextSong(1) }
-            }
-            Text(song.name).font(.title3.bold()).foregroundColor(.white).lineLimit(2).multilineTextAlignment(.center)
-            Text(song.artist).font(.subheadline).foregroundColor(purple).lineLimit(1)
-            Text("♪ \(Int(song.bpm)) BPM    ·    \(s.songIdx + 1) / \(s.songs.count)").font(.caption).foregroundColor(Color(red: 220 / 255, green: 200 / 255, blue: 1))
-            HStack(spacing: 6) {
-                ForEach(Array(song.diffs.enumerated()), id: \.offset) { k, d in
-                    let sel = k == s.diffIdx, c = SaberFormat.diffColor(d.name)
-                    Button { s.diffIdx = k } label: {
-                        Text(SaberFormat.diff(d.name)).font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 5)
-                            .background(Capsule().fill(sel ? c : Color(red: 24 / 255, green: 12 / 255, blue: 44 / 255).opacity(0.6)))
-                            .overlay(Capsule().stroke(c, lineWidth: sel ? 2 : 1))
-                    }
-                }
-            }
-            HStack { btn("▶   Jogar", primary: true) { s.play() }; btn("Importar…") { s.importing = true }; btn("‹  Voltar") { s.showTitle() } }
-        }
-    }
-
-    @ViewBuilder private func cover(_ song: SongLibrary.Song) -> some View {
-        if let u = song.cover, let img = UIImage(contentsOfFile: u.path) {
-            Image(uiImage: img).resizable().scaledToFill()
-        } else { Color(red: 30 / 255, green: 16 / 255, blue: 56 / 255) }
-    }
-
-    private func stat(_ k: String, _ v: String, _ c: Color = .white) -> some View {
-        HStack { Text(k).foregroundColor(Color(red: 200 / 255, green: 180 / 255, blue: 240 / 255)); Spacer(); Text(v).bold().foregroundColor(c) }.frame(width: 320)
-    }
-
-    private var result: some View {
-        let g = s.game, fail = g.failed, pct = g.finalPercent
-        let green = Color(red: 120 / 255, green: 230 / 255, blue: 140 / 255), redc = Color(red: 1, green: 110 / 255, blue: 120 / 255)
-        return VStack(spacing: 6) {
-            Text(fail ? "VOCÊ PERDEU" : "MÚSICA CONCLUÍDA").font(.title2.bold()).foregroundColor(fail ? Color(red: 1, green: 90 / 255, blue: 100 / 255) : purple)
-            Text((s.curSong?.name ?? "") + "  ·  " + SaberFormat.diff(s.curDiff?.name ?? "")).font(.caption).foregroundColor(.white).lineLimit(1)
-            Text(SaberGame.rank(pct, fail: fail)).font(.system(size: 64, weight: .heavy))
-                .foregroundColor(fail ? Color(red: 1, green: 90 / 255, blue: 100 / 255) : Color(red: 1, green: 214 / 255, blue: 90 / 255))
-            stat("Pontuação", SaberFormat.points(g.score))
-            stat("Precisão", String(format: "%.1f %%", pct), Color(red: 1, green: 214 / 255, blue: 90 / 255))
-            stat("Acertos", "\(g.hits) / \(g.totalNotes)", green)
-            stat("Erros", "\(g.misses)", g.misses == 0 ? green : redc)
-            stat("Melhor combo", "\(g.maxCombo)")
-            if !g.walls.isEmpty { stat("Paredes batidas", "\(g.wallHits)", g.wallHits == 0 ? green : .orange) }
-            if fail { stat("Notas restantes", "\(max(g.totalNotes - g.processed, 0))") }
-            HStack { btn("↻   Tentar de novo", primary: true) { s.retry() }; btn("Músicas") { s.showSongs() } }
-        }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in s.audio.pause() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in s.audio.resume() }
     }
 }
