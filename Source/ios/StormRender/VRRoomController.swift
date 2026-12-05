@@ -61,6 +61,10 @@ public struct VRRoomInput {
     public var ctlDir = [SIMD3<Float>](repeating: SIMD3(0, 1, 0), count: 2)
     public var ctlButtons = [0, 0]
     public var ctlJoyY: [Float] = [0, 0]
+    /// Dedos na tela como controles (`FingerAim` / `updateFingerControllers`): lado usado, direção na cena e clique.
+    public var fingerUsed = [false, false]
+    public var fingerDir = [SIMD3<Float>](repeating: SIMD3(0, 1, 0), count: 2)
+    public var fingerClick = [false, false]
     public var now: Double = 0                             // s
     public var dt: Float = 0.016
     public init() {}
@@ -164,6 +168,7 @@ public final class VRRoomController {
         moveAim(inp)
         updateHands(inp)
         updateControllers(inp)
+        updateFingers(inp)
         updateGaze(inp)
         updateGeom(inp)
         for i in 0..<2 { pick(i, inp) }
@@ -275,6 +280,22 @@ public final class VRRoomController {
                 handPressed = has && pinch
             }
             lasers[i].pressed = trig || handPressed
+        }
+    }
+
+    /// Dedos na tela como os controles que não estão conectados (`VrRoomActivity.updateFingerControllers`): controle
+    /// real e laser da mão têm prioridade; nasce no mesmo lugar do controle; toque curto = gatilho.
+    private func updateFingers(_ inp: VRRoomInput) {
+        let e = inp.head
+        for i in 0..<2 {
+            guard inp.fingerUsed[i], !inp.ctlActive[i], !lasers[i].fromHand else { continue }
+            let o = SIMD3(e.x + (i == 0 ? -0.22 : 0.22), e.y + 0.40, e.z - 0.35)
+            lasers[i].origin = o; rayOrigin[i] = o
+            let d = inp.fingerDir[i]
+            if let h = screen.intersect(origin: o, direction: d / max(simd_length(d), 1e-4)) {
+                lasers[i].ax = min(max(h.x, -7), 7); lasers[i].az = min(max(h.y, -3), 3.6)
+            }
+            if inp.fingerClick[i] { lasers[i].pressed = true }
         }
     }
 

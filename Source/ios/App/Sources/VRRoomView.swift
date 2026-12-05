@@ -3,6 +3,7 @@ import MetalKit
 import StormCore
 import StormInput
 import StormRender
+import StormSaber
 import StormStreaming
 import StormTracking
 import SwiftUI
@@ -20,6 +21,8 @@ struct VRPrefs {
         var clickFreezeMs: Double = 120
         /// Previsão da rotação ao desenhar (ms): `Prefs.predictionMs` do Android, padrão 30.
         var predMs: Int = 30
+        /// Dedos na tela como controles (`fingerctl`, padrão ligado no Android).
+        var fingerCtl = true
         static let predOptions = [0, 15, 22, 30, 40, 60]
     }
     private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
@@ -38,6 +41,7 @@ struct VRPrefs {
         v.tolPct = Float(d.object(forKey: "tol") == nil ? 50 : min(max(d.integer(forKey: "tol"), 0), 100))
         v.clickFreezeMs = Double(d.object(forKey: "clickfreeze") == nil ? 120 : min(max(d.integer(forKey: "clickfreeze"), 0), 400))
         v.predMs = d.object(forKey: "predms") == nil ? 30 : min(max(d.integer(forKey: "predms"), 0), 80)
+        v.fingerCtl = d.object(forKey: "fingerctl") == nil ? true : d.bool(forKey: "fingerctl")
         return v
     }
     func save(_ v: Values) {
@@ -49,7 +53,7 @@ struct VRPrefs {
         d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
         d.set(v.lite, forKey: "ios.lite"); d.set(v.passthrough, forKey: "ios.passthrough")
         d.set(Int(v.tolPct), forKey: "tol"); d.set(Int(v.clickFreezeMs), forKey: "clickfreeze")
-        d.set(v.predMs, forKey: "predms")
+        d.set(v.predMs, forKey: "predms"); d.set(v.fingerCtl, forKey: "fingerctl")
     }
 }
 
@@ -160,6 +164,10 @@ final class VRSessionModel: ObservableObject {
     private let bridge: VRRoomBridge
     private let feed = VRPassthroughFeed()
     private let pad = VRGamepad()
+    /// Dedos na tela como mira (`fAim = FingerAim(40f, 28f)` do VrRoomActivity).
+    let fAim = FingerAim(yawRange: 40, pitchRange: 28)
+    /// Dedos valem na Sala (não no Modo PC nem em tela cheia).
+    var fingersActive: Bool { kind == .room && !fullscreen && prefsV.fingerCtl }
     private var timer: Timer?
     private let prefs = VRPrefs()
     private var stopped = false
@@ -312,6 +320,14 @@ final class VRSessionModel: ObservableObject {
         inp.now = now; inp.dt = dt
         handlePad(&inp, now: now, dt: dt)
         hubControllers(&inp, now: now, dt: dt)
+        if fingersActive {                                           // updateFingerControllers
+            for i in 0..<2 where fAim.used[i] {
+                let yr = fAim.yaw[i] * .pi / 180, pr = fAim.pitch[i] * .pi / 180
+                inp.fingerUsed[i] = true
+                inp.fingerDir[i] = SIMD3(sin(yr) * cos(pr), cos(yr) * cos(pr), sin(pr))
+                inp.fingerClick[i] = fAim.click(i, now: now)
+            }
+        }
         room.update(inp)
         if bridge.urlEditing && !room.kbVisible { bridge.urlEditing = false; room.urlText = browser?.web.url?.absoluteString ?? "" }
         screenInput.step(dt: dt)
@@ -500,6 +516,19 @@ final class VRSessionModel: ObservableObject {
         screenInput.ptrSame = true; screenInput.ptrMode = [m, m]
     }
 
+    // MARK: dedos na tela (Sala)
+
+    /// `fingerTouch`: fase 0 encostou, 1 moveu, 2 soltou, 3 cancelado.
+    func fingerTouch(id: Int, phase: Int, x: CGFloat, y: CGFloat, size: CGSize) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let w = Float(max(size.width, 1)), h = Float(max(size.height, 1))
+        switch phase {
+        case 0: fAim.down(id: id, x: Float(x), y: Float(y), w: w, h: h, now: now)
+        case 1: fAim.move(id: id, x: Float(x), y: Float(y), w: w, h: h, now: now)
+        default: fAim.up(id: id, cancelled: phase == 3, now: now)
+        }
+    }
+
     // MARK: toque direto (tela cheia)
 
     /// Tela cheia: o dedo vira toque na imagem, com a mesma conversão de proporção do desenho (`forwardFullscreenTouch`).
@@ -540,12 +569,24 @@ final class VRSessionModel: ObservableObject {
     }
 }
 
-/// View do Metal com toques: na sala, um toque abre o menu; em tela cheia, os dedos viram toque na imagem do PC.
+/// View do Metal com toques: em tela cheia, os dedos viram toque na imagem do PC; na sala com "dedos na tela", viram
+/// mira (`onFinger`); sem isso, um toque abre o menu.
 final class VRTouchMTKView: MTKView {
     var onTap: (() -> Void)?
     var onTouch: ((Int, Int, CGPoint) -> Void)?          // dedo (0/1), fase (0 encostou, 1 moveu, 2 soltou), ponto
+    var onFinger: ((Int, Int, CGPoint) -> Void)?         // id do toque, fase (0/1/2, 3 = cancelado), ponto
     var direct = false
+    var fingers = false
     private var ids: [ObjectIdentifier: Int] = [:]
+    private var fingerIds: [ObjectIdentifier: Int] = [:], nextFinger = 0
+    private func finger(_ touches: Set<UITouch>, _ phase: Int) {
+        for t in touches {
+            let k = ObjectIdentifier(t)
+            if phase == 0 { fingerIds[k] = nextFinger; nextFinger += 1 }
+            guard let id = phase >= 2 ? fingerIds.removeValue(forKey: k) : fingerIds[k] else { continue }
+            onFinger?(id, phase, t.location(in: self))
+        }
+    }
     override init(frame: CGRect, device: MTLDevice?) { super.init(frame: frame, device: device); isMultipleTouchEnabled = true }
     required init(coder: NSCoder) { super.init(coder: coder); isMultipleTouchEnabled = true }
     private func slot(_ t: UITouch) -> Int? {
@@ -555,18 +596,25 @@ final class VRTouchMTKView: MTKView {
         return free
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !direct && fingers { finger(touches, 0); return }
         guard direct else { if touches.count == 1 { onTap?() }; return }
         for t in touches { if let k = slot(t) { onTouch?(k, 0, t.location(in: self)) } }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !fingerIds.isEmpty { finger(touches, 1) }
         guard direct else { return }
         for t in touches { if let k = ids[ObjectIdentifier(t)] { onTouch?(k, 1, t.location(in: self)) } }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !fingerIds.isEmpty { finger(touches, 2) }
         guard direct else { return }
         for t in touches { if let k = ids.removeValue(forKey: ObjectIdentifier(t)) { onTouch?(k, 2, t.location(in: self)) } }
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !fingerIds.isEmpty { finger(touches, 3) }
+        guard direct else { return }
+        for t in touches { if let k = ids.removeValue(forKey: ObjectIdentifier(t)) { onTouch?(k, 2, t.location(in: self)) } }
+    }
 }
 
 struct VRMetalView: UIViewRepresentable {
@@ -597,7 +645,7 @@ struct VRRoomScreen: View {
                 Text(t).font(.footnote).foregroundColor(.white).padding(8).background(Color.black.opacity(0.7)).cornerRadius(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 20)
             }
-            if model.fullscreen && !model.menu {
+            if (model.fullscreen || model.fingersActive) && !model.menu {   // sem botão Voltar no iPhone: abre o menu
                 Button { model.syncFromRoom(); model.menu = true } label: { Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
                     .padding(12)
             }
@@ -610,10 +658,13 @@ struct VRRoomScreen: View {
             let v = model.mtkView
             v.onTap = { if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
             v.onTouch = { [weak v] k, ph, p in model.fullscreenTouch(k, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
+            v.onFinger = { [weak v] id, ph, p in model.fingerTouch(id: id, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
             v.direct = model.fullscreen
+            v.fingers = model.fingersActive
             model.start()
         }
-        .onChange(of: model.fullscreen) { f in model.mtkView.direct = f }
+        .onChange(of: model.fullscreen) { f in model.mtkView.direct = f; model.mtkView.fingers = model.fingersActive }
+        .onChange(of: model.prefsV.fingerCtl) { on in model.mtkView.fingers = model.fingersActive; if !on { model.fAim.reset() } }
         .onChange(of: model.exitRequested) { e in if e { presentation.wrappedValue.dismiss() } }
         .onDisappear {
             model.syncFromRoom(); model.applySettings()
@@ -661,6 +712,7 @@ struct VRRoomScreen: View {
                     slider("Tolerância do clique", $model.prefsV.tolPct, 0...100, "%.0f %%")
                     toggle("Tela curva", $model.prefsV.screen.curved)
                     toggle("Clicar olhando (1,2 s)", $model.prefsV.dwell)
+                    toggle("Dedos na tela como controles (metade esquerda = esquerdo, direita = direito). Tocar = clique; segurar um instante e arrastar = mover a mira", $model.prefsV.fingerCtl)
                     toggle("Conteúdo 3D lado a lado", $model.prefsV.sbs)
                     Button("Tela de volta à frente") {
                         model.prefsV.screen.az = 0; model.prefsV.screen.el = 0; model.prefsV.screen.yaw = 0

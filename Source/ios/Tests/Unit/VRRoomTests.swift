@@ -70,6 +70,23 @@ final class VRRoomControllerTests: XCTestCase {
         XCTAssertEqual(sink.calls.last, "up 0")
     }
 
+    /// Dedos na tela (`updateFingerControllers`): miram e clicam pelo lado sem controle; o controle tem prioridade.
+    func testFingersAimAndClickWhenNoControllerIsActive() {
+        var i = VRRoomInput()
+        i.fingerUsed = [false, true]
+        i.fingerDir[1] = simd_normalize(room.screen.point(s: 0.5, z: 0.5) - SIMD3(0.22, 0.40, -0.35))
+        frames(i, 2)
+        XCTAssertEqual(room.lasers[1].ax, 0.5, accuracy: 1e-3)
+        XCTAssertEqual(room.lasers[1].az, 0.5, accuracy: 1e-3)
+        XCTAssertFalse(room.lasers[1].pressed)
+        i.fingerClick = [false, true]
+        frames(i, 1)
+        XCTAssertTrue(room.lasers[1].pressed)
+        i.ctlActive = [false, true]; i.ctlDir[1] = SIMD3(0, 1, 0); i.fingerClick = [false, false]
+        frames(i, 1)
+        XCTAssertEqual(room.lasers[1].ax, 0.22, accuracy: 1e-3)          // controle reto à frente, não o dedo
+    }
+
     /// A mira se comporta igual com o celular ligado há uma semana (tempo em Float relativo ao início, como o Android).
     func testAimFilterDoesNotDependOnUptime() {
         func run(from start: Double) -> Float {
