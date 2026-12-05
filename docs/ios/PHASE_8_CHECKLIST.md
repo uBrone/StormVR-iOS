@@ -42,7 +42,7 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 | 17 | SteamVR com os dois olhos: `P7-2_ROTEIRO_STEAMVR.md` | |
 
 ## Ainda não portado na Fase 8 (código, não teste)
-- ~~Grade de apps da telona (TvHome)~~: portada em dc240d7. Falta abrir a Sala sem PC (ver `REGISTRO_DO_PORT.md` §4.3).
+- ~~Sala VR aberta sem PC, com a grade de apps (TvHome)~~: portada em dc240d7 e 88b51f0 (Moonlight dentro da telona).
 - StormSaber dentro da telona.
 - Ponteiro do sabre nos menus do StormSaber.
 - Posição 6DoF do celular-controle.

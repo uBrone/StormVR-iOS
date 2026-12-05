@@ -35,6 +35,8 @@ Mudanças feitas para o iOS ficar igual ao original (ou porque faltava algo).
 | Sala VR | Tela inicial da telona (Home): degradê, "StormVR", "Escolha o que abrir na tela" e as peças Navegador, Moonlight, StormSaber e Apps, com as medidas do original. A Sala abre nela; sair do Moonlight desconecta e reabrir conecta de novo | dc240d7 | `TvApps.kt` `TvHome`; `VrRoomActivity.showTv` |
 | Sala VR | Barra sempre com Voltar, Avançar, Recarregar, Início e URL (antes, com o PC na telona, escondia esses botões). Voltar fora do navegador volta à Home; Início abre o navegador na página inicial; Home volta à Home | dc240d7 | `VrUi.layoutToolbar`; `VrRoomActivity.toolbarAction` |
 | Sala VR | Teclado vai ao PC só com a transmissão ativa e na telona; fora disso, ao navegador. B/X do gamepad = Voltar/Recarregar do navegador sempre | dc240d7 | `VrRoomActivity.moonLive`, `padButton` |
+| Sala VR | A Sala abre pelo atalho "Sala VR" da tela inicial, sem PC. A peça Moonlight usa o primeiro PC pareado e o app da TV (padrão "Desktop") ou, com "Perguntar o app" ligado e mais de um app, o seletor "Qual app abrir no PC?" na telona (imagens do Sunshine, rolagem lateral). Mensagens ("Conectando a…", "Nenhum PC pareado…", "Transmissão encerrada… Toque em ⌂ e abra de novo.") aparecem na telona. "■ Encerrar sessão" fica no canto da telona, fecha o app no PC e volta à Home | 88b51f0 | `TvApps.kt` `MoonlightPane` (`open`, `showPicker`, `endSession`, `onEnded`); `MainActivity` tile "Sala VR" |
+| Moonlight | Opções "TV da Sala VR (modo TV)": app aberto na TV (lista do primeiro PC pareado) e "Perguntar o app ao abrir na Sala VR" | 88b51f0 | `MoonlightActivity` `chooseTvApp`, `refreshTv`; `MoonlightStore.tvApp/askApp` |
 | Sala VR | **Revertido**: segurar 0,6 s nos liga/desliga, telona a 2,5 m, margem "grudenta" na barra, bolas menores nas mãos (0433c8d). Eram regras novas, não do original | 6067b9b | — |
 
 ## 2. O que validamos
@@ -102,8 +104,8 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Setor | Diferença | Situação |
 |---|---|---|
 | Sala VR | ~~Com o PC na telona, a barra esconde Voltar e Início~~ | **Resolvido em dc240d7**: barra igual à do original |
-| Sala VR | A Sala ainda entra pela tela Moonlight (escolhendo PC e app), e a peça "Moonlight" abre esse app. No original a Sala abre sem PC e a peça usa o primeiro PC pareado com o app da TV (`tvapp`, padrão "Desktop") ou o seletor "Qual app abrir no PC?" (`askapp`) | Recomendação: portar a entrada sem PC + `tvapp`/`askapp` + seletor na telona. Aguarda decisão do usuário |
-| Sala VR | "Encerrar sessão" fica no menu da Sala e fecha a Sala; no original o "■ Encerrar sessão" fica no canto da telona do Moonlight e volta à Home | Vem junto do item acima |
+| Sala VR | ~~A Sala entrava pela tela Moonlight; "Encerrar sessão" no menu~~ | **Resolvido em 88b51f0** (decisão do usuário: portar como o original) |
+| Moonlight | A tela Moonlight do iOS tem "Abrir em: Tela cheia / Modo PC". O "Sala VR" saiu dali (a Sala abre pela tela inicial). O Modo PC ainda abre o PC e o app escolhidos nessa tela; no original ele abre pelo "Abrir rastreamento 6DoF" e usa o painel Moonlight (primeiro PC pareado + app da TV) | Fica para a auditoria de Streaming e PC (Fase 10) |
 
 ## 5. Esperando confirmação
 Testes no aparelho que dependem do usuário.
@@ -116,7 +118,8 @@ Testes no aparelho que dependem do usuário.
 | Dedos na tela (Sala VR) | Tocar na metade esquerda/direita = clique; segurar e arrastar = mover a mira; o "…" abre o menu |
 | 6DoF ao perder e recuperar o rastreamento | Cobrir a câmera e descobrir: anotar se a imagem dá um pulo (o salto agora vale, como no original) |
 | Telona | Abre sempre em 3,6 m a 3,0 m; aumentar puxando os cantos para ler melhor |
-| Home da telona | Abrir a Sala: aparece a Home. Mirar e clicar em Navegador e Moonlight; Home e Voltar retornam; sair e voltar ao Moonlight reconecta. Conferir se os emojis das peças aparecem |
+| Home da telona | Abrir a Sala pela tela inicial: aparece a Home. Mirar e clicar em Navegador e Moonlight; Home e Voltar retornam; sair e voltar ao Moonlight reconecta. Conferir se os emojis das peças aparecem |
+| Moonlight na telona | Com "Perguntar o app" ligado: o seletor aparece com as imagens, rola arrastando e abre o app clicado. Desligado: abre o app da TV. "■ Encerrar sessão" fecha o app no PC e volta à Home. Sem PC pareado: aparece o aviso |
 
 ## 6. O que ficou com ressalvas
 
@@ -125,6 +128,8 @@ Testes no aparelho que dependem do usuário.
 | Cabeça | O campo de visão padrão (90°) vem do original, mas pode não bater com as lentes do VR Box: isso também daria movimento desproporcional fora do modo câmera. Não é divergência; é calibração por aparelho |
 | Sala VR | O navegador interno (WKWebView no lugar do WebView) só foi conferido por cima: botões e teclado sim, comportamento das páginas não |
 | Sala VR | Ainda não portado (já listado no `PHASE_8_CHECKLIST.md`): StormSaber dentro da telona (a peça mostra um aviso) |
+| Sala VR | Medidas do painel Moonlight que no original dependem da densidade do display virtual (texto do "■ Encerrar sessão" em 15 sp, rolagem a partir de 8 dp) usam a densidade da largura padrão do navegador (1,25). Na "Tela cheia" da Sala o botão "■ Encerrar sessão" não aparece (só na telona) |
+| Sala VR | Sem IP do PC nos ajustes, o rastreamento da Sala usa o primeiro PC pareado (antes usava o PC da transmissão); no original o rastreamento usa sempre o IP da tela inicial |
 | Mãos → PC | O pacote das mãos enviado ao SteamVR (KBH1, `PcLink.handLoop`) não foi auditado neste setor: fica para a auditoria de Streaming e PC |
 | Controles | "Controle com bolinhas" (fonte do 6DoF das mãos = `DotDetector`) existe no original e não foi portado (já listado em "Ainda não portado" no `PHASE_8_CHECKLIST.md`) |
 | StormSaber | A "cabeça fixa" do original (`VrState.freezeHead`) ainda não foi conferida no iOS (fica para a auditoria do StormSaber) |
