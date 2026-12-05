@@ -1,6 +1,6 @@
 import StormCore
-import StormRender
-import StormStreaming
+@testable import StormRender
+@testable import StormStreaming
 @testable import StormTracking
 import XCTest
 import simd

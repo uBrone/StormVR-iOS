@@ -44,7 +44,7 @@ struct HomeView: View {
                     NavigationLink(destination: AboutView()) { Text("ℹ️  Sobre") }
                         .buttonStyle(StormButtonStyle())
                 }
-                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 5 do porte para iOS: rastreamento real da cabeça (3DoF pelo giroscópio, 6DoF com ARKit) e das mãos pela câmera (MediaPipe), teste de conexão com o SteamVR (pacotes de teste) e pareamento com o Apollo. Streaming e a sala VR ainda não foram portados e aparecem como indisponíveis.")
+                Text("Toque na engrenagem ⚙ para ajustes. Versão da Fase 8 do porte para iOS: rastreamento 3DoF/6DoF e das mãos, transmissão do PC (Moonlight/Apollo) em tela cheia, na Sala VR e no Modo PC (SteamVR), gamepad e StormSaber. Itens ainda não portados aparecem como indisponíveis.")
                     .font(.system(size: 12)).foregroundColor(Theme.muted)
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 24)
@@ -121,7 +121,12 @@ struct HomeView: View {
 
     @ViewBuilder
     private func destination(for feature: Feature) -> some View {
-        if feature.id == "F-ML-01" { MoonlightHostsView() } else { FeatureStatusView(feature: feature) }
+        switch feature.id {
+        case "F-ML-01", "F-UI-02": MoonlightHostsView()                // a Sala VR abre pelo app do PC (seletor Sala VR)
+        case "F-SAB-04": StormSaberScreen()
+        case "F-CTL-07": GamepadView()
+        default: FeatureStatusView(feature: feature)
+        }
     }
 
     private var statusText: String {

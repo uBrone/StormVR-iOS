@@ -119,6 +119,13 @@ int storm_input_touch(int type, unsigned int pointerId, float x, float y, float 
 int storm_input_controller(short number, short mask, int buttons, unsigned char leftTrigger, unsigned char rightTrigger,
                            short lx, short ly, short rx, short ry);
 
+
+// Ogg Vorbis (StormSaber): devolve o número de amostras por canal (< 0 = erro); PCM 16 bits intercalado,
+// liberado com storm_vorbis_free.
+int storm_vorbis_decode_file(const char *path, int *channels, int *sampleRate, short **pcm);
+int storm_vorbis_decode_memory(const unsigned char *data, int length, int *channels, int *sampleRate, short **pcm);
+void storm_vorbis_free(short *pcm);
+
 #ifdef __cplusplus
 }
 #endif

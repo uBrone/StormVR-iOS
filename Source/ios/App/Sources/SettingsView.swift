@@ -1,8 +1,7 @@
 import StormCore
 import SwiftUI
 
-/// Configurações — mesmas abas do Android (SettingsActivity.kt:31-38). Cada aba que ainda
-/// não foi portada abre a explicação de indisponibilidade; "Apoie e redes" já funciona.
+/// Configurações — mesmas abas do Android (SettingsActivity.kt:31-38). Abas não portadas abrem a explicação.
 struct SettingsView: View {
     var body: some View {
         ScrollView {
@@ -29,7 +28,14 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func destination(for tab: Feature) -> some View {
-        if tab.id == "F-UI-05" { SupportView() } else { FeatureStatusView(feature: tab) }
+        switch tab.id {
+        case "F-UI-05": SupportView()
+        case "F-UI-04/headset": HeadsetSettingsView()
+        case "F-UI-04/sala": RoomSettingsView()
+        case "F-UI-04/controles": ControlsSettingsView()
+        case "F-UI-04/moonlight": MoonlightSettingsView()
+        default: FeatureStatusView(feature: tab)
+        }
     }
 
     private func row(_ f: Feature) -> some View {

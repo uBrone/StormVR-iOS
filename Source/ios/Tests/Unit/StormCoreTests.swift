@@ -52,15 +52,14 @@ final class FeatureCatalogTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    /// Fase 4: rastreamento 3DoF, diagnóstico do PCLink e apoio completos; Moonlight (tela cheia; falta a TV na Sala VR) e 6DoF (cabeça e mãos; falta o PC na tela do headset)
-    /// são PARCIAIS. Sala VR, saber, controles etc. continuam indisponíveis (regra: não simular funcionamento).
+    /// Fase 8: Moonlight (tela cheia, Sala VR, Modo PC), 6DoF e gamepad completos; Sala VR (falta o navegador) e StormSaber
+    /// (faltam os controles ESP32/celular) são PARCIAIS; modo controle continua indisponível (regra: não simular funcionamento).
     func testOnlyPortedFeaturesAreAvailable() {
         let available = FeatureCatalog.all.filter { $0.availability.isAvailable }.map(\.id)
-        XCTAssertEqual(available, ["F-PC-01", "F-PC-DIAG", "F-UI-05"])
+        XCTAssertEqual(available, ["F-ML-01", "F-CTL-07", "F-PC-01", "F-PC-03", "F-PC-DIAG", "F-UI-04/headset", "F-UI-04/sala", "F-UI-04/moonlight", "F-UI-05"])
         let partial = FeatureCatalog.all.filter { $0.availability.isUsable && !$0.availability.isAvailable }
-        XCTAssertEqual(partial.map(\.id), ["F-ML-01", "F-PC-03"])
-        XCTAssertEqual(partial.first?.availability, .partial(ready: "pareamento, apps e transmissão em tela cheia (vídeo, áudio, mouse)", remainingPhase: 7))
-        XCTAssertEqual(FeatureCatalog.headTracking6DoF.availability, .partial(ready: "cabeça e mãos (ARKit + MediaPipe); falta o PC na tela do headset", remainingPhase: 7))
+        XCTAssertEqual(partial.map(\.id), ["F-UI-02", "F-SAB-04", "F-UI-04/controles"])
+        XCTAssertEqual(FeatureCatalog.homeTiles.first { $0.id == "F-CTL-04" }?.availability, .notYetPorted(phase: 9))
     }
 
     /// Mesmos atalhos e na mesma ordem da tela inicial do Android (MainActivity.kt:96-104).

@@ -131,6 +131,9 @@ targets:
         # Busca automática de PCs (Apollo/Sunshine anunciam _nvstream._tcp por mDNS, como o GameStream). Só esta chave e a
         # de Rede Local: o NWBrowser usa o mDNSResponder do sistema e não precisa do entitlement de multicast.
         NSBonjourServices: ["_nvstream._tcp"]
+        # Músicas do StormSaber: a pasta Documentos do app aparece no app Arquivos (Playlists/ com pastas ou .zip do BeatSaver).
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         NSBluetoothAlwaysUsageDescription: "O Bluetooth conecta os controles StormVR (ESP32) e gamepads."
         # --- Metadados do build (lidos por StormCore.AppInfo) ---
         StormVRGitCommit: $(STORMVR_GIT_COMMIT)
@@ -170,7 +173,7 @@ targets:
     platform: iOS
     sources:
       - path: StormStreaming/Native
-        excludes: ["include/module.modulemap"]
+        excludes: ["include/module.modulemap", "third_party/**"]
     settings:
       base:
         PRODUCT_NAME: StormNative
@@ -216,9 +219,17 @@ targets:
     type: framework.static
     platform: iOS
     sources: [StormSaber]
-    dependencies: [{ target: StormCore, link: false }]
+    dependencies:
+      - target: StormCore
+        link: false
+      - target: StormNative
+        link: false
     settings:
-      base: { PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).saber, GENERATE_INFOPLIST_FILE: YES }
+      groups: [nativeLinking]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STORMVR_BUNDLE_ID).saber
+        GENERATE_INFOPLIST_FILE: YES
+        OTHER_LDFLAGS: ""
 
   # ---------------------------------------------------------------- testes
   # Bundle de testes independente (sem app hospedeiro): liga os módulos, as bibliotecas

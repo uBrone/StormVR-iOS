@@ -48,17 +48,17 @@ public enum FeatureCatalog {
     /// (MainActivity.kt:96-104). IDs e fases: docs/ios/FEATURE_PARITY.md e ROADMAP.md.
     public static let homeTiles: [Feature] = [
         Feature(id: "F-UI-02", emoji: "🥽", title: "Sala VR", subtitle: "navegador, TV e mãos",
-                availability: .notYetPorted(phase: 8)),
+                availability: .partial(ready: "telona do PC com mãos, teclado, barra, passthrough e gamepad (abre pelo Moonlight)", remainingPhase: 9)),
         Feature(id: "F-SAB-04", emoji: "⚔️", title: "StormSaber", subtitle: "jogo de sabres",
-                availability: .notYetPorted(phase: 8)),
+                availability: .partial(ready: "jogo completo com os dedos como sabres, importação de músicas, paredes e resultado", remainingPhase: 9)),
         Feature(id: "F-CTL-04", emoji: "🕹", title: "Modo controle", subtitle: "este celular vira controle",
-                availability: .notYetPorted(phase: 8)),
+                availability: .notYetPorted(phase: 9)),
         Feature(id: "F-ML-01", emoji: "📺", title: "Moonlight", subtitle: "espelhar o PC",
-                availability: .partial(ready: "pareamento, apps e transmissão em tela cheia (vídeo, áudio, mouse)", remainingPhase: 7)),
+                availability: .available),
         Feature(id: "F-AND-01", emoji: "📱", title: "Aplicativos", subtitle: "apps do Android na TV",
                 availability: .unsupportedOnIOS(reason: "O iOS não permite abrir outros apps dentro de uma tela virtual (sem VirtualDisplay, Shizuku ou root). Ver docs/ios/LIMITATIONS.md.")),
         Feature(id: "F-CTL-07", emoji: "🎮", title: "Gamepad", subtitle: "mapear botões",
-                availability: .notYetPorted(phase: 8)),
+                availability: .available),
     ]
 
     /// Botão "Iniciar rastreamento" da tela inicial (MainActivity.kt:136-152).
@@ -67,20 +67,20 @@ public enum FeatureCatalog {
                                                  subtitle: "só rotação pelo giroscópio", availability: .available)
     public static let headTracking6DoF = Feature(id: "F-PC-03", emoji: "📍", title: "Rastreamento 6DoF",
                                                  subtitle: "posição + rotação + mãos pela câmera",
-                                                 availability: .partial(ready: "cabeça e mãos (ARKit + MediaPipe); falta o PC na tela do headset", remainingPhase: 7))
+                                                 availability: .available)
 
     /// Abas de configurações do Android (SettingsActivity.kt:31-38), item F-UI-04.
     public static let settingsTabs: [Feature] = [
         Feature(id: "F-UI-04/headset", emoji: "🎧", title: "Headset", subtitle: "posição do celular, lentes, IPD",
-                availability: .notYetPorted(phase: 8)),
+                availability: .available),
         Feature(id: "F-UI-04/sala", emoji: "🥽", title: "Sala VR", subtitle: "ambiente, tela, mãos",
-                availability: .notYetPorted(phase: 8)),
+                availability: .available),
         Feature(id: "F-UI-04/controles", emoji: "🕹", title: "Controles", subtitle: "ESP32, Bluetooth, gamepad",
-                availability: .notYetPorted(phase: 8)),
+                availability: .partial(ready: "gamepad", remainingPhase: 9)),
         Feature(id: "F-CTL-11", emoji: "✒️", title: "S Pen", subtitle: "caneta Samsung",
                 availability: .unsupportedOnIOS(reason: "O SDK S Pen Remote é exclusivo de aparelhos Samsung Android.")),
         Feature(id: "F-UI-04/moonlight", emoji: "📺", title: "Moonlight", subtitle: "resolução, FPS, bitrate",
-                availability: .notYetPorted(phase: 6)),
+                availability: .available),
         Feature(id: "F-UI-05", emoji: "💜", title: "Apoie e redes", subtitle: "LivePix e redes do criador",
                 availability: .available),
         Feature(id: "F-AND-02", emoji: "🔐", title: "Shizuku", subtitle: "permissões avançadas do Android",

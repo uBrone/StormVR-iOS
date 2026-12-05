@@ -1,8 +1,7 @@
 import StormCore
 
-/// Módulo StormSaber — StormSaber (porte do OpenSaberVR, MIT).
-/// Fase 2: só a estrutura do módulo. Nenhuma funcionalidade foi portada ainda;
-/// a interface mostra o recurso como indisponível (FeatureCatalog).
+/// Módulo StormSaber — porte do OpenSaberVR (MIT) a partir de StormSaberPane.kt/SongLibrary.kt (Fase 8).
 public enum StormSaberModule {
-    public static let availability: FeatureAvailability = .notYetPorted(phase: 8)
+    public static let availability: FeatureAvailability =
+        .partial(ready: "jogo completo com os dedos como sabres, importação de músicas, paredes e resultado", remainingPhase: 9)
 }
