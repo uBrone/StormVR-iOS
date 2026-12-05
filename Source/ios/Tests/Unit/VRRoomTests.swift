@@ -295,19 +295,18 @@ final class VRPanelLayoutTests: XCTestCase {
 
     func testCompactToolbarAndMenu() {
         var t = VRToolbarLayout()
-        XCTAssertEqual(t.at(u: 0.5, v: 0.5), .keyboard)
+        XCTAssertEqual(t.at(u: 0.5, v: 0.5), .tvHome)
         XCTAssertNil(t.at(u: 0.05, v: 0.5))
         t.layout(menuOpen: true)
         XCTAssertEqual(t.label(.menu), "Fechar")
         XCTAssertFalse(t.rects[VRToolbarLayout.Button.exit.rawValue].isEmpty)
-        XCTAssertTrue(t.rects[VRToolbarLayout.Button.reload.rawValue].isEmpty)   // PC na telona: sem os botões do navegador
+        XCTAssertFalse(t.rects[VRToolbarLayout.Button.reload.rawValue].isEmpty)  // como o original: os do navegador sempre
     }
 
-    /// Navegador na telona: layout do VrUi.layoutToolbar (compacta: Voltar, Início, Home, Teclado, Menu; aberta: navegador à
-    /// esquerda, URL no meio, o resto à direita).
-    func testBrowserToolbarMatchesTheOriginal() {
+    /// Layout do VrUi.layoutToolbar, seja qual for o app na telona (compacta: Voltar, Início, Home, Teclado, Menu; aberta:
+    /// navegador à esquerda, URL no meio, o resto à direita).
+    func testToolbarMatchesTheOriginal() {
         var t = VRToolbarLayout()
-        t.browser = true
         t.layout(menuOpen: false)
         let order = VRToolbarLayout.Button.allCases.filter { !t.rects[$0.rawValue].isEmpty }.sorted { t.rects[$0.rawValue].minX < t.rects[$1.rawValue].minX }
         XCTAssertEqual(order, [.back, .home, .tvHome, .keyboard, .menu])

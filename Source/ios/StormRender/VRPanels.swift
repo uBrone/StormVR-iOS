@@ -97,8 +97,7 @@ public struct VRKeyboardLayout {
     }
 }
 
-/// Barra de ferramentas (VrUi.layoutToolbar, toolbarAt). Com o navegador na telona (`browser`), o layout é o do Android
-/// (Voltar, Avançar, Recarregar, Início e o campo de URL); com o Moonlight, os botões do navegador ficam fora.
+/// Barra de ferramentas (VrUi.layoutToolbar, toolbarAt): o mesmo layout seja qual for o app na telona.
 public struct VRToolbarLayout {
     public enum Button: Int, CaseIterable {
         case back = 0, fwd, reload, home, url, zoomOut, zoomIn, keyboard, curve, dof, hands, laser, twoHands, lite, camera, center, exit, tvHome, menu, hide
@@ -109,7 +108,6 @@ public struct VRToolbarLayout {
     public private(set) var rects = [CGRect](repeating: .zero, count: Button.allCases.count)
     public private(set) var menuOpen = false
     public var screenHidden = false
-    public var browser = false
     public var urlText = ""
 
     public init(menuOpen: Bool = false, screenHidden: Bool = false) {
@@ -135,8 +133,8 @@ public struct VRToolbarLayout {
         rects = [CGRect](repeating: .zero, count: Button.allCases.count)
         let pad: CGFloat = 12, gap: CGFloat = 8, top: CGFloat = 12, bot = Self.height - 12
         if !open {
-            // compacta e centralizada: Voltar, Início, Home, Teclado, Menu (sem os do navegador: Home, Teclado, Menu)
-            let ids: [Button] = browser ? [.back, .home, .tvHome, .keyboard, .menu] : [.tvHome, .keyboard, .menu]
+            // compacta e centralizada: Voltar, Início, Home, Teclado, Menu
+            let ids: [Button] = [.back, .home, .tvHome, .keyboard, .menu]
             let bw: CGFloat = 250
             var x = (Self.width - (CGFloat(ids.count) * bw + CGFloat(ids.count - 1) * gap)) / 2
             for id in ids { rects[id.rawValue] = CGRect(x: x, y: top, width: bw, height: bot - top); x += bw + gap }
@@ -144,7 +142,7 @@ public struct VRToolbarLayout {
         }
         func bw(_ b: Button) -> CGFloat { Self.textWidth(label(b)) + 36 }
         var x = pad
-        let left: [Button] = browser ? [.back, .fwd, .reload, .home, .tvHome, .keyboard] : [.tvHome, .keyboard]
+        let left: [Button] = [.back, .fwd, .reload, .home, .tvHome, .keyboard]
         for b in left { rects[b.rawValue] = CGRect(x: x, y: top, width: bw(b), height: bot - top); x += bw(b) + gap }
         var xr = Self.width - pad
         for b in [Button.menu, .hide, .exit, .center, .camera, .lite, .twoHands, .laser, .hands, .dof, .curve, .zoomIn, .zoomOut] {
@@ -152,7 +150,7 @@ public struct VRToolbarLayout {
             rects[b.rawValue] = CGRect(x: xr - w, y: top, width: w, height: bot - top)
             xr -= w + gap
         }
-        if browser { rects[Button.url.rawValue] = CGRect(x: x, y: top, width: max(xr - x, 0), height: bot - top) }
+        rects[Button.url.rawValue] = CGRect(x: x, y: top, width: max(xr - x, 0), height: bot - top)
     }
 
     public func at(u: Float, v: Float) -> Button? {

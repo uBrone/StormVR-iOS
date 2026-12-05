@@ -1,5 +1,6 @@
 import Accelerate
 import StormCore
+import StormRender
 import CoreVideo
 import UIKit
 import WebKit
@@ -23,8 +24,7 @@ final class VRBrowser: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private(set) var widthIdx = 2
     private var timer: Timer?
     private var busy = false
-    private var pool: CVPixelBufferPool?
-    private var convInfo = vImage_ARGBToYpCbCr()
+    private let nv12 = NV12Converter(width: VRBrowser.outW, height: VRBrowser.outH)
     private var downXY = CGPoint.zero, lastXY = CGPoint.zero, dragging = false, pressed = false
     private var lastHover = 0.0
     private var urlObs: NSKeyValueObservation?
@@ -82,10 +82,6 @@ final class VRBrowser: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         web.isUserInteractionEnabled = false                                   // a entrada vem da sala
         web.backgroundColor = .white
         urlObs = web.observe(\.url, options: [.new]) { [weak self] w, _ in self?.onURL?(w.url?.absoluteString ?? "") }
-        var range = vImage_YpCbCrPixelRange(Yp_bias: 16, CbCr_bias: 128, YpRangeMax: 235, CbCrRangeMax: 240,
-                                            YpMax: 235, YpMin: 16, CbCrMax: 240, CbCrMin: 16)
-        vImageConvert_ARGBToYpCbCr_GenerateConversion(kvImage_ARGBToYpCbCrMatrix_ITU_R_709_2, &range, &convInfo,
-                                                      kvImageARGB8888, kvImage420Yp8_CbCr8, vImage_Flags(kvImageNoFlags))
     }
 
     /// Põe o navegador na janela (atrás de `cover`, coberto pela cena) e começa a capturar.
@@ -190,50 +186,9 @@ final class VRBrowser: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         web.takeSnapshot(with: c) { [weak self] img, _ in
             guard let self = self else { return }
             defer { self.busy = false }
-            guard let cg = img?.cgImage, let pb = self.nv12(cg) else { return }
+            guard let cg = img?.cgImage, let pb = self.nv12.render(image: cg) else { return }
             self.onFrame?(pb)
         }
-    }
-
-    /// CGImage → BGRA → NV12 (420v) BT.709, faixa de vídeo, como o vídeo do Moonlight.
-    private func nv12(_ img: CGImage) -> CVPixelBuffer? {
-        let w = Self.outW, h = Self.outH
-        if pool == nil {
-            let attrs: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                                        kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h,
-                                        kCVPixelBufferMetalCompatibilityKey as String: true,
-                                        kCVPixelBufferIOSurfacePropertiesKey as String: [:]]
-            CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
-        }
-        guard let pool = pool else { return nil }
-        var out: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
-        guard let pb = out else { return nil }
-        let rowBytes = w * 4
-        var bgra = [UInt8](repeating: 255, count: rowBytes * h)
-        let ok: Bool = bgra.withUnsafeMutableBytes { raw in
-            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: rowBytes,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-            else { return false }
-            ctx.setFillColor(UIColor.white.cgColor); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-            ctx.interpolationQuality = .medium
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard ok else { return nil }
-        CVPixelBufferLockBaseAddress(pb, [])
-        defer { CVPixelBufferUnlockBaseAddress(pb, []) }
-        let err: vImage_Error = bgra.withUnsafeMutableBytes { raw in
-            var src = vImage_Buffer(data: raw.baseAddress, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: rowBytes)
-            var yp = vImage_Buffer(data: CVPixelBufferGetBaseAddressOfPlane(pb, 0), height: vImagePixelCount(h), width: vImagePixelCount(w),
-                                   rowBytes: CVPixelBufferGetBytesPerRowOfPlane(pb, 0))
-            var cbcr = vImage_Buffer(data: CVPixelBufferGetBaseAddressOfPlane(pb, 1), height: vImagePixelCount(h / 2), width: vImagePixelCount(w / 2),
-                                     rowBytes: CVPixelBufferGetBytesPerRowOfPlane(pb, 1))
-            var perm: [UInt8] = [3, 2, 1, 0]                                   // BGRA na memória → ARGB
-            return vImageConvert_ARGB8888To420Yp8_CbCr8(&src, &yp, &cbcr, &convInfo, &perm, vImage_Flags(kvImageNoFlags))
-        }
-        return err == kvImageNoError ? pb : nil
     }
 
     // MARK: delegados

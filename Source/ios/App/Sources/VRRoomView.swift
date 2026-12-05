@@ -54,33 +54,50 @@ struct VRPrefs {
     }
 }
 
-/// Ponte das ações da sala para a entrada do PC ou para o navegador (sem isolamento de ator: thread principal).
+/// Ponte das ações da sala para o app da telona: Home, navegador ou PC (sem isolamento de ator: thread principal).
 final class VRRoomBridge: VRRoomSink {
     let input: VRScreenInput
     var onToolbar: ((VRToolbarLayout.Button) -> Void)?
-    /// Navegador na telona: a entrada vai para ele em vez do PC.
+    /// Peça da Home escolhida (`TvHome.onOpen`).
+    var onTile: ((VRTvApp) -> Void)?
     var browser: VRBrowser?
-    var browserOn = false { didSet { webOwner = -1 } }
+    /// App mostrado na telona (`tvApp`): só ele recebe os toques.
+    var app = VRTvApp.home { didSet { webOwner = -1; homeDown = [nil, nil] } }
+    /// PC transmitindo e na telona (`moonLive`): o teclado vai para ele; fora disso, para o navegador.
+    var moonLive: () -> Bool = { false }
+    private var homeDown: [VRTvApp?] = [nil, nil]
     /// Teclado digitando no campo de URL (`kbTargetUrl` do Android).
     var urlEditing = false
     private(set) var urlBuffer = ""
     var onURLText: ((String) -> Void)?
     var onURLGo: ((String) -> Void)?
     init(input: VRScreenInput) { self.input = input }
-    private var web: VRBrowser? { browserOn ? browser : nil }
+    private var web: VRBrowser? { app == .browser ? browser : nil }
+    private var pc: Bool { app == .moonlight }
     /// No navegador só um ponteiro por vez (o primeiro que encostou), como o mouse do MoonlightPane.
     private var webOwner = -1
     func pointerDown(_ k: Int, u: Float, v: Float) {
-        if let w = web { if webOwner == -1 { webOwner = k; w.pointerDown(u: u, v: v) } } else { input.pointerDown(k, u: u, v: v) }
+        if let w = web { if webOwner == -1 { webOwner = k; w.pointerDown(u: u, v: v) } }
+        else if pc { input.pointerDown(k, u: u, v: v) }
+        else if app == .home { homeDown[k == 0 ? 0 : 1] = VRTvHome.tileAt(u: u, v: v) }
     }
-    func pointerMove(_ k: Int, u: Float, v: Float) { if let w = web { if webOwner == k { w.pointerMove(u: u, v: v) } } else { input.pointerMove(k, u: u, v: v) } }
+    func pointerMove(_ k: Int, u: Float, v: Float) {
+        if let w = web { if webOwner == k { w.pointerMove(u: u, v: v) } } else if pc { input.pointerMove(k, u: u, v: v) }
+    }
     func pointerUp(_ k: Int, u: Float, v: Float) {
-        if let w = web { if webOwner == k { webOwner = -1; w.pointerUp(u: u, v: v) } } else { input.pointerUp(k, u: u, v: v) }
+        if let w = web { if webOwner == k { webOwner = -1; w.pointerUp(u: u, v: v) } }
+        else if pc { input.pointerUp(k, u: u, v: v) }
+        else if app == .home {
+            // clique de view do Android: soltar em cima da mesma peça em que encostou
+            let i = k == 0 ? 0 : 1, a = homeDown[i]
+            homeDown[i] = nil
+            if let a = a, VRTvHome.tileAt(u: u, v: v) == a { onTile?(a) }
+        }
     }
-    func hover(u: Float, v: Float) { if let w = web { w.hover(u: u, v: v) } else { input.hover(u: u, v: v) } }
-    func scroll(up: Bool) { if let w = web { w.scroll(up: up) } else { input.scroll(up: up) } }
+    func hover(u: Float, v: Float) { if let w = web { w.hover(u: u, v: v) } else if pc { input.hover(u: u, v: v) } }
+    func scroll(up: Bool) { if let w = web { w.scroll(up: up) } else if pc { input.scroll(up: up) } }
     func typeText(_ s: String) {
-        if urlEditing { urlBuffer += s; onURLText?(urlBuffer) } else if let w = web { w.text(s) } else { input.text(s) }
+        if urlEditing { urlBuffer += s; onURLText?(urlBuffer) } else if moonLive() { input.text(s) } else { browser?.text(s) }
     }
     func virtualKey(_ vk: Int) {
         if urlEditing {
@@ -89,11 +106,11 @@ final class VRRoomBridge: VRRoomSink {
             case 0x0D: let t = urlBuffer; urlEditing = false; onURLGo?(t)
             default: break
             }
-        } else if let w = web { w.vk(vk) } else { input.vk(vk) }
+        } else if moonLive() { input.vk(vk) } else { browser?.vk(vk) }
     }
     func startURL() { urlBuffer = ""; urlEditing = true; onURLText?("") }
     func toolbar(_ b: VRToolbarLayout.Button) { onToolbar?(b) }
-    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { if web == nil { input.gripRight(k, pressed: pressed, u: u, v: v) } }
+    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { if pc { input.gripRight(k, pressed: pressed, u: u, v: v) } }
 }
 
 /// Quadros da câmera para o passthrough (consumidor da câmera compartilhada: sem segunda captura).
@@ -154,7 +171,11 @@ final class VRSessionModel: ObservableObject {
     let mtkView = VRTouchMTKView(frame: .zero, device: nil)
     let room = VRRoomController()
     private(set) var renderer: VRRenderer?
-    let stream: StreamSession
+    /// Transmissão do PC na telona. O `StreamSession` não recomeça depois de parado: cada abertura do Moonlight usa um novo.
+    private(set) var stream: StreamSession
+    private var streamOpen = false, streamUsed = false
+    private let client: NvHTTPClient
+    private let streamApp: NvApp
     private(set) var tracking: HeadTrackingSession?
     private let settings = StormSettings()
     private let store: MoonlightStore
@@ -174,15 +195,21 @@ final class VRSessionModel: ObservableObject {
     private var lastStart = 0.0
     private var hatNext = 0.0
     private var browser: VRBrowser?
-    /// Navegador na telona (em vez do Moonlight); o vídeo do PC continua chegando, mas não é desenhado.
-    @Published private(set) var browserOn = false
+    /// App na telona (`tvApp`): a Sala abre na Home; o Modo PC, direto no Moonlight.
+    @Published private(set) var tvApp = VRTvApp.home
+    var browserOn: Bool { tvApp == .browser }
     private let videoGate = VideoGate()
+    private let tvConv = NV12Converter(width: VRTvHome.w, height: VRTvHome.h)
+    private lazy var homeFrame = VRTvHome.render(tvConv)
+    private lazy var blackFrame = tvConv.render { c in c.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: VRTvHome.w, height: VRTvHome.h)) }
     private var hubHave = [false, false], hubYaw0: [Float] = [0, 0], hubSY: [Float] = [0, 0], hubSP: [Float] = [0, 0]
     let landscape: HeadsetLandscape
 
     init(kind: Kind, client: NvHTTPClient, app: NvApp, store: MoonlightStore) {
         self.kind = kind
         self.store = store
+        self.client = client
+        self.streamApp = app
         let p = VRPrefs().load()
         prefsV = p
         landscape = HeadsetLandscape(rawValue: StormSettings().orientation) ?? .default
@@ -201,19 +228,25 @@ final class VRSessionModel: ObservableObject {
         renderer?.pixelsPerMm = 163 * scale / 25.4                    // ~163 pt por polegada nos iPhones (aproximação)
         mtkView.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
         applyPrefs()
-        let r = renderer
-        let gate = videoGate
-        stream.onFrame = { pb in if gate.moonlight { r?.setVideo(pb) } }
-        stream.onState = { [weak self] s in DispatchQueue.main.async { self?.apply(s) } }
+        wire(stream)
         screenInput.onMessage = { [weak self] m in DispatchQueue.main.async { self?.toast = m } }
         bridge.onToolbar = { [weak self] b in self?.toolbarAction(b) }
+        bridge.onTile = { [weak self] a in self?.showTv(a) }
+        bridge.moonLive = { [weak self] in self.map { $0.tvApp == .moonlight && $0.stream.currentState == .streaming } ?? false }
         room.onPadAction = { [weak self] b in self?.padAction(b) }
         tracking = makeTracking()
         renderer?.inputProvider = { [weak self] in self?.frame() ?? VRFrameInput() }
     }
 
+    private func wire(_ s: StreamSession) {
+        let r = renderer
+        let gate = videoGate
+        s.onFrame = { pb in if gate.moonlight { r?.setVideo(pb) } }
+        s.onState = { [weak self, weak s] st in DispatchQueue.main.async { if let self = self, s === self.stream { self.apply(st) } } }
+    }
+
     private func makeTracking() -> HeadTrackingSession {
-        let trackHost = settings.host.trimmingCharacters(in: .whitespaces).isEmpty ? stream.client.host : settings.host
+        let trackHost = settings.host.trimmingCharacters(in: .whitespaces).isEmpty ? client.host : settings.host
         let hands: HeadTrackingSession.Config.Hands? = settings.handsOn
             ? .init(tracker: .init(maxHands: settings.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
                     sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch)
@@ -253,18 +286,23 @@ final class VRSessionModel: ObservableObject {
 
     private func apply(_ s: StreamSession.State) {
         switch s {
-        case .starting(let m): status = m
+        case .starting(let m): if streamOpen || kind == .pc { status = m }
         case .streaming: status = ""
         case .ended(let code, let m):
+            guard streamOpen || kind == .pc else { return }          // fechado de propósito (saiu do Moonlight): sem aviso
             screenInput.releaseAll()
+            streamOpen = false
+            padToPC = false
             status = "Transmissão encerrada" + (code != 0 ? " (erro \(code))" : "") + (m.isEmpty ? "" : "\n\(m)")
+                + (kind == .room ? "\nToque em ⌂ e abra de novo." : "")
         case .idle: break
         }
     }
 
     func start() {
         startTracking()
-        stream.start()
+        if kind == .pc { tvApp = .moonlight; bridge.app = .moonlight; openMoonlight() }
+        else { status = ""; showTv(.home, force: true) }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
     }
 
@@ -407,8 +445,8 @@ final class VRSessionModel: ObservableObject {
         case .y: recenter()
         case .start: renderer?.stereo.toggle()
         case .select: exitRequested = true
-        case .b: if browserOn { browser?.back() }                    // B = Voltar e X = Recarregar no navegador (padButton)
-        case .x: if browserOn { browser?.reload() }
+        case .b: browser?.back()                                     // B = Voltar e X = Recarregar no navegador (padButton)
+        case .x: browser?.reload()
         default: break
         }
     }
@@ -424,9 +462,9 @@ final class VRSessionModel: ObservableObject {
         case .twoHands: settings.twoHands.toggle(); restartTracking()
         case .camera: syncFromRoom(); prefsV.passthrough.toggle(); applySettings(); restartTracking()
         case .lite: syncFromRoom(); prefsV.lite.toggle(); applySettings()
-        case .tvHome: setBrowser(!browserOn)                         // adaptado: alterna a telona entre o PC e o navegador
-        case .home: setBrowser(true); browser?.home()
-        case .back: browser?.back()
+        case .tvHome: showTv(.home)                                  // Home = tela inicial da telona (a sala já reabriu a tela)
+        case .home: if tvApp != .browser { showTv(.browser) }; browser?.home()   // Início = página inicial do navegador
+        case .back: if tvApp == .browser { browser?.back() } else if tvApp != .home { showTv(.home) }
         case .fwd: browser?.forward()
         case .reload: browser?.reload()
         case .url: bridge.startURL(); room.kbVisible = true
@@ -443,24 +481,55 @@ final class VRSessionModel: ObservableObject {
 
     // MARK: navegador
 
-    /// Troca o que a telona mostra: navegador (WKWebView capturado) ou a transmissão do PC.
-    func setBrowser(_ on: Bool) {
-        guard kind == .room, on != browserOn else { return }
+    /// Troca o app da telona (`showTv`): sair do Moonlight fecha a transmissão; a Home e o navegador viram a imagem da telona.
+    func showTv(_ a: VRTvApp, force: Bool = false) {
+        guard kind == .room, force || a != tvApp else { return }
+        switch a {
+        case .saber:                                                  // ainda não portado: fica onde está
+            toast = "StormSaber na telona: ainda não portado"; return
+        case .apps:                                                   // lançador de apps do Android: o iOS não abre outros apps aqui
+            toast = "Apps: não disponível no iOS"; return
+        default: break
+        }
+        let leaving = tvApp
         room.releaseTouches()
-        if on {
-            screenInput.releaseAll()
+        if leaving == .moonlight && a != .moonlight { closeMoonlight() }
+        if leaving == .browser && a != .browser { browser?.detach() }
+        tvApp = a
+        bridge.app = a
+        videoGate.moonlight = a == .moonlight
+        switch a {
+        case .home: if let f = homeFrame { renderer?.setVideo(f) }
+        case .browser:
             let b = browser ?? makeBrowser()
             b.attach(below: mtkView)
-        } else {
-            browser?.detach()
-            bridge.urlEditing = false
+            if !bridge.urlEditing { room.urlText = b.web.url?.absoluteString ?? VRBrowser.homeURL }
+        case .moonlight: openMoonlight()
+        default: break
         }
-        browserOn = on
-        bridge.browserOn = on
-        videoGate.moonlight = !on
-        room.browserActive = on
-        room.urlText = on ? (browser?.web.url?.absoluteString ?? VRBrowser.homeURL) : ""
-        toast = on ? "Navegador na telona (Home volta ao PC)" : "PC na telona"
+    }
+
+    /// `MoonlightPane.open`: abre o app escolhido ao entrar na Sala (no iOS a Sala abre pela tela Moonlight, já com PC e app).
+    private func openMoonlight() {
+        guard !streamOpen else { return }
+        if streamUsed {
+            stream = StreamSession(client: client, app: streamApp, config: .init(store: store))
+            wire(stream)
+        }
+        if kind == .room, let f = blackFrame { renderer?.setVideo(f) }
+        streamOpen = true; streamUsed = true
+        stream.start()
+    }
+
+    /// `MoonlightPane.close`: solta a entrada e desconecta (o app continua aberto no PC).
+    private func closeMoonlight() {
+        guard streamOpen else { return }
+        streamOpen = false
+        screenInput.releaseAll()
+        if padToPC { padToPC = false }
+        status = ""
+        let s = stream
+        Task.detached(priority: .userInitiated) { s.stop() }
     }
 
     private func makeBrowser() -> VRBrowser {
@@ -537,6 +606,14 @@ final class VRSessionModel: ObservableObject {
         let va = CGFloat(store.width) / CGFloat(max(store.height, 1))
         if !prefsV.fsFill { let sa = size.width / size.height; if sa > va { sx = va / sa } else { sy = sa / va } }
         let u = Float((x / size.width - 0.5) / sx + 0.5), v = Float((y / size.height - 0.5) / sy + 0.5)
+        if tvApp == .home {
+            switch phase {
+            case 0: bridge.pointerDown(k, u: u, v: v)
+            case 1: break
+            default: bridge.pointerUp(k, u: u, v: v)
+            }
+            return
+        }
         if browserOn, let b = browser {
             switch phase {
             case 0: b.pointerDown(u: u, v: v)
@@ -563,8 +640,8 @@ final class VRSessionModel: ObservableObject {
         browser?.close(); browser = nil; bridge.browser = nil
         if kind == .room { ControllerHub.shared.stop() }
         tracking?.stop(reason: "saiu da sessão VR")
-        let s = stream
-        Task.detached(priority: .userInitiated) { if endOnPC { await s.endSession() } else { s.stop() } }
+        let s = stream, open = streamOpen
+        Task.detached(priority: .userInitiated) { if endOnPC && open { await s.endSession() } else { s.stop() } }
     }
 }
 
