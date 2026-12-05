@@ -658,6 +658,22 @@ final class PassthroughSyncTests: XCTestCase {
         XCTAssertEqual(e.eyeRotation(at: 0.5), r1)         // antes de todas: a mais antiga guardada
     }
 
+    /// `VrRenderer.predictRotation`: gira ω·horizonte à frente; parado, ou previsão desligada, não muda nada.
+    func testPredictedRotationExtendsByGyroTimesHorizon() {
+        func angle(_ a: Mat3, _ b: Mat3) -> Double {
+            let m = (a.transposed * b).m
+            return acos(min(1, max(-1, (m[0] + m[4] + m[8] - 1) / 2)))
+        }
+        let e = HeadTrackingEngine(mode: .threeDoF)
+        _ = e.ingest(sample(T.neutralTopRight, t: 1, rate: (0, 0, 2)), now: 1)
+        let now = e.eyeInScene.rotation
+        XCTAssertEqual(angle(now, e.predictedEyeRotation(ms: 30)), 0.06, accuracy: 1e-6)    // 2 rad/s × 30 ms
+        XCTAssertEqual(angle(now, e.predictedEyeRotation(ms: 200)), 0.12, accuracy: 1e-6)   // limite 0,12 rad
+        XCTAssertEqual(e.predictedEyeRotation(ms: 0), now)
+        _ = e.ingest(sample(T.neutralTopRight, t: 1.01, rate: (0, 0, 0.01)), now: 1.01)
+        XCTAssertEqual(e.predictedEyeRotation(ms: 30), e.eyeInScene.rotation)               // < 0,03 rad/s: parado
+    }
+
     func testCameraFovUsesTheVisiblePartOfTheImage() {
         // 4:3, 1920×1440, fy = 720: altura inteira visível num olho estreito → 2·atan(720/720) = 90°
         XCTAssertEqual(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 720, eyeAspect: 0.9)!, 90, accuracy: 1e-3)

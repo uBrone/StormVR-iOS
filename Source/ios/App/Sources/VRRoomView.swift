@@ -18,6 +18,9 @@ struct VRPrefs {
         var fsFill = false, sbs = false, dwell = false, lite = false, passthrough = false
         var tolPct: Float = 50
         var clickFreezeMs: Double = 120
+        /// Previsão da rotação ao desenhar (ms): `Prefs.predictionMs` do Android, padrão 30.
+        var predMs: Int = 30
+        static let predOptions = [0, 15, 22, 30, 40, 60]
     }
     private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
     func load() -> Values {
@@ -34,6 +37,7 @@ struct VRPrefs {
         v.lite = d.bool(forKey: "ios.lite"); v.passthrough = d.bool(forKey: "ios.passthrough")
         v.tolPct = Float(d.object(forKey: "tol") == nil ? 50 : min(max(d.integer(forKey: "tol"), 0), 100))
         v.clickFreezeMs = Double(d.object(forKey: "clickfreeze") == nil ? 120 : min(max(d.integer(forKey: "clickfreeze"), 0), 400))
+        v.predMs = d.object(forKey: "predms") == nil ? 30 : min(max(d.integer(forKey: "predms"), 0), 80)
         return v
     }
     func save(_ v: Values) {
@@ -45,6 +49,7 @@ struct VRPrefs {
         d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
         d.set(v.lite, forKey: "ios.lite"); d.set(v.passthrough, forKey: "ios.passthrough")
         d.set(Int(v.tolPct), forKey: "tol"); d.set(Int(v.clickFreezeMs), forKey: "clickfreeze")
+        d.set(v.predMs, forKey: "predms")
     }
 }
 
@@ -283,7 +288,8 @@ final class VRSessionModel: ObservableObject {
         // sobre o mundo real
         let sync = kind == .room && prefsV.passthrough ? feed.syncTime(now: now) : nil
         t.engine.setCameraSync(sync != nil)
-        let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? e.rotation).m
+        // fora dele: rotação prevista `predMs` à frente (VrRenderer.predictRotation)
+        let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? t.engine.predictedEyeRotation(ms: Double(prefsV.predMs))).m
         f.eyeToScene = simd_float3x3(rows: [SIMD3(Float(m[0]), Float(m[1]), Float(m[2])),
                                             SIMD3(Float(m[3]), Float(m[4]), Float(m[5])),
                                             SIMD3(Float(m[6]), Float(m[7]), Float(m[8]))])
@@ -643,6 +649,9 @@ struct VRRoomScreen: View {
                 }.pickerStyle(.segmented)
                 slider("IPD", $model.prefsV.optics.ipdMm, 50...80, "%.0f mm")
                 slider("Campo de visão", $model.prefsV.optics.fovDeg, 60...120, "%.0f°")
+                Picker("Previsão de rotação", selection: $model.prefsV.predMs) {
+                    ForEach(VRPrefs.Values.predOptions, id: \.self) { Text($0 == 0 ? "desligada" : "\($0) ms").tag($0) }
+                }.onChange(of: model.prefsV.predMs) { _ in model.applySettings() }
                 slider("Lente k1", $model.prefsV.optics.k1, 0...0.8, "%.2f")
                 slider("Lente k2", $model.prefsV.optics.k2, 0...1, "%.2f")
                 slider("Distância entre as imagens", $model.prefsV.optics.sepMm, -20...20, "%.1f mm")

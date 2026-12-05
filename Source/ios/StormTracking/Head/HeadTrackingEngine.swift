@@ -206,6 +206,8 @@ public final class HeadTrackingEngine {
     private var extrasSend = true
     private var mismatchSamples = 0
     private var cameraSync = false
+    private var lastDeviceToWorld = Mat3([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    private var lastRate = Vec3.zero
     /// Histórico da rotação olho → cena (instante da amostra do giroscópio): `VrRenderer.hT/hR` do Android, para o
     /// modo câmera usar a rotação do instante da imagem (`rotationAt`).
     private static let historySize = 64
@@ -298,6 +300,8 @@ public final class HeadTrackingEngine {
 
         sceneEye = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(landscape)
         sceneCamera = Mat3.rotZ(heading0) * r * HeadFrames.headInDevice(.topLeft)   // eixos nativos da câmera traseira
+        lastDeviceToWorld = r
+        lastRate = s.rotationRate.isFinite ? s.rotationRate : .zero
         histT[histHead] = s.timestamp; histR[histHead] = sceneEye
         histHead = (histHead + 1) % Self.historySize; histCount = min(histCount + 1, Self.historySize)
         imageRotation = HeadFrames.uprightRotation(gravity: s.gravity, current: imageRotation)
@@ -356,6 +360,24 @@ public final class HeadTrackingEngine {
     public var eyeInScene: (rotation: Mat3, position: Vec3) {
         lock.lock(); defer { lock.unlock() }
         return (sceneEye, headScene)
+    }
+
+    /// Rotação olho → cena estendida `ms` para a frente com o giroscópio, para DESENHAR a Sala VR (compensa a latência
+    /// até o pixel). Porte de `VrRenderer.predictRotation`: parado (< 0,03 rad/s) ou `ms` ≤ 0 não prevê; horizonte
+    /// limitado a 80 ms e o giro a 0,12 rad; o giro é aplicado no referencial do aparelho (R · Rδ). O envio ao PC
+    /// continua sem previsão (o driver prevê).
+    public func predictedEyeRotation(ms: Double) -> Mat3 {
+        lock.lock(); defer { lock.unlock() }
+        let w = lastRate, mag = w.length
+        let horizon = min(max(ms / 1000, 0), 0.08)
+        guard mag >= 0.03, horizon > 0 else { return sceneEye }
+        let th = min(mag * horizon, 0.12)
+        let ax = w.x / mag, ay = w.y / mag, az = w.z / mag
+        let c = cos(th), sn = sin(th), t = 1 - c
+        let d = Mat3([t * ax * ax + c, t * ax * ay - sn * az, t * ax * az + sn * ay,
+                      t * ax * ay + sn * az, t * ay * ay + c, t * ay * az - sn * ax,
+                      t * ax * az - sn * ay, t * ay * az + sn * ax, t * az * az + c])
+        return Mat3.rotZ(heading0) * (lastDeviceToWorld * d) * HeadFrames.headInDevice(landscape)
     }
 
     /// Modo câmera da Sala VR com imagem chegando: posição sem previsão nem suavização (`syncPass` do Android).
