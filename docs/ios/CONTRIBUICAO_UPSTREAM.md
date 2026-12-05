@@ -27,6 +27,15 @@ nem concorrente.
 
 O contato direto com o OLUKE pelo Instagram não foi possível (mensagens fechadas); o Draft PR também serve de canal.
 
+### Ordem combinada em 2026-12-05
+1. Terminar a Fase 8 (o que ainda falta do original, só código).
+2. Parte de código da Fase 9 (Modo PC como o original) e as auditorias que faltam (StormSaber, controles, streaming e PC).
+3. Uma rodada única de testes no aparelho quando o VR Box chegar (inclui o SteamVR estereoscópico).
+4. Auditoria do que vai para o fork, `feature/ios-support` e Draft PR. Depois, contato com o OLUKE pelo Discord.
+
+O usuário disse que **pode querer publicar no fork mais cedo** (por exemplo, logo após a Fase 8). Isso é decisão dele, na
+hora; até lá, valem as regras acima (nada no fork e nenhum PR sem autorização explícita).
+
 ## Cuidados durante o desenvolvimento (valem para todo commit)
 - **Preservar os arquivos originais** do Android (`Source/android`), do driver (`Source/pc_driver`), do firmware
   (`Source/esp32_firmware`) e do `linux_droiddeck`: o port fica em `Source/ios` e `docs/ios`.
