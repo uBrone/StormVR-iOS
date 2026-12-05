@@ -56,7 +56,7 @@ iPhone**. Os outros documentos de `docs/ios/` aprofundam cada parte e estão lis
 | `ControllerHub.kt`, `BleController.kt`, `ControllerUdp.kt`, `BtForward.kt`, `CtlState.kt` | `StormInput/ControllerHub.swift`, `BtForward.swift` |
 | `ControllerActivity.kt`, `ControllerSender.kt`, `PadView.kt`, `PhoneOrientation.kt` | `StormInput/PhoneController.swift`, `App/Sources/ControllerModeView.swift` |
 | `GamepadMap.kt`, `GamepadMapActivity.kt` | `App/Sources/Gamepad.swift` |
-| `StormSaberActivity.kt`, `vrroom/StormSaberPane.kt`, `vrroom/SongLibrary.kt` | `StormSaber/*`, `App/Sources/StormSaberView.swift` (jogo avulso e cena), `App/Sources/VRTvSaber.swift` (na telona da Sala) |
+| `StormSaberActivity.kt`, `vrroom/StormSaberPane.kt`, `vrroom/SongLibrary.kt` | `StormSaber/*`, `App/Sources/SaberPane.swift` (o `StormSaberPane`: menus, ponteiro, toques), `App/Sources/StormSaberView.swift` (sessão, cena e jogo avulso), `App/Sources/VRTvSaber.swift` (na telona da Sala) |
 
 **Sem equivalente no iOS**, porque o sistema não permite (detalhes em [`LIMITATIONS.md`](LIMITATIONS.md)):
 - `applauncher/*`: abrir outros apps dentro da Sala.
@@ -116,7 +116,6 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](PHASE_8_CHECKLIST.md) e e
 
 ## 6. O que ainda não foi portado
 
-- Ponteiro do sabre nos menus do StormSaber em estéreo (cursor, gatilho e segurar 1 s).
 - Controle 6DoF com bolinhas (`DotDetector`/`DotPattern`) e o modo controle 6DoF.
 - Mover e redimensionar os botões do controle na tela.
 - O Modo PC abrir pelo "Abrir rastreamento 6DoF" como no Android: hoje ele abre pela tela Moonlight.
