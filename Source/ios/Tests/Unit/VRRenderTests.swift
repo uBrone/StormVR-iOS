@@ -85,7 +85,7 @@ final class VRScreenTests: XCTestCase {
     }
 
     func testCurvedScreenCenterAndRoundTrip() {
-        let s = VRScreen()                                     // curva, R = 3,75 m
+        var s = VRScreen(); s.distance = 3                     // curva, R = 3,75 m
         let c = s.point(s: 0, z: 0.5)
         XCTAssertEqual(c.x, 0, accuracy: 1e-6); XCTAssertEqual(c.y, 3, accuracy: 1e-5); XCTAssertEqual(c.z, 0.5)
         // todos os pontos da tela ficam a R do eixo de curvatura (0, 3 − R)
@@ -120,7 +120,7 @@ final class VRInteractionTests: XCTestCase {
     }
 
     func testEyeThroughPinchHitsWhereItPoints() {
-        var s = VRScreen(); s.curved = false
+        var s = VRScreen(); s.curved = false; s.distance = 3
         // mão 0,5 m à frente, 0,1 m à direita: na tela a 3 m o raio chega a 0,6 m
         let h = VRHandCursor.hit(eye: .zero, pinch: SIMD3(0.1, 0.5, 0.1), screen: s)!
         XCTAssertEqual(h.x, 0.6, accuracy: 1e-5); XCTAssertEqual(h.y, 0.6, accuracy: 1e-5)

@@ -7,7 +7,7 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 ## 1. Sala VR (Moonlight › PC › Sala VR) — precisa do PC com o Apollo
 | # | Teste | Resultado |
 |---|---|---|
-| 1 | **Mira com a mão (P7-1):** cursor mais firme que na Fase 7; não "pula" ao fechar a pinça | |
+| 1 | **Mira com a mão (P7-1):** cursor mais firme que na Fase 7; não "pula" ao fechar a pinça | ❌ (IPA 80b1416) bolas da mão largas, cliques pegando o botão do lado, "Mãos" desligado sem querer, telona longe para ler → ajustado em 0433c8d, testar de novo |
 | 2 | **Clique e arrasto:** pinçar num ícone do desktop clica; pinçar, segurar e mover arrasta uma janela | |
 | 3 | **Telona:** puxar um canto redimensiona; arrastar a barra de baixo move a tela | |
 | 4 | **Teclado:** botão Teclado; digitar pinçando e tocando com o indicador; Shift, Enter e Apagar chegam ao PC | |

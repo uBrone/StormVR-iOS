@@ -153,7 +153,7 @@ final class VRRoomControllerTests: XCTestCase {
         XCTAssertTrue(room.menuOpen)
         room.toolbarAction(.hide, now: 0)
         XCTAssertTrue(room.screenHidden)
-        XCTAssertEqual(sink.calls, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
+        XCTAssertEqual(sink.calls.filter { $0 != "hover" }, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
     }
 
     /// Controle direito apontado para o meio de um botão da barra (menu aberto).
@@ -280,7 +280,7 @@ final class VRRoomControllerTests: XCTestCase {
 
 final class VRScreenOrbitTests: XCTestCase {
     func testAzimuthOrbitsTheScreenToTheRight() {
-        var s = VRScreen(); s.curved = false; s.az = 90
+        var s = VRScreen(); s.curved = false; s.az = 90; s.distance = 3
         let c = s.center
         XCTAssertEqual(c.x, 3, accuracy: 1e-5); XCTAssertEqual(c.y, 0, accuracy: 1e-5); XCTAssertEqual(c.z, 0.5, accuracy: 1e-5)
         let h = s.intersect(origin: .zero, direction: simd_normalize(SIMD3(3, 0, 0.5)))!
