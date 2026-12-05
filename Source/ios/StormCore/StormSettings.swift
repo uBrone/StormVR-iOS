@@ -100,6 +100,12 @@ public final class StormSettings {
         get { defaults.object(forKey: "barogain") == nil ? 1 : min(max(defaults.float(forKey: "barogain"), 0.3), 3) }
         set { defaults.set(min(max(newValue, 0.3), 3), forKey: "barogain") }
     }
+    /// "StormSaber: cabeça fixa (ignorar o 3DoF)" (`Prefs.saberLookFixed`, chave `saberfixed`, padrão desligado).
+    public var saberLookFixed: Bool {
+        get { defaults.bool(forKey: "saberfixed") }
+        set { defaults.set(newValue, forKey: "saberfixed") }
+    }
+
     public var extrasToSteam: Bool {
         get { defaults.object(forKey: "extrassteam") == nil ? true : defaults.bool(forKey: "extrassteam") }
         set { defaults.set(newValue, forKey: "extrassteam") }

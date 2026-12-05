@@ -40,6 +40,9 @@ final class SaberSession: ObservableObject {
     @Published var status = ""
     @Published var importing = false
 
+    /// Na telona da Sala os sabres vêm dos controles e dedos da Sala (`handleTouch = false` do StormSaberPane).
+    var drivenExternally = false
+
     let game = SaberGame()
     let audio = SaberAudio()
     let aim = FingerAim(yawRange: 32, pitchRange: 26)
@@ -169,7 +172,7 @@ final class SaberSession: ObservableObject {
     func tick(dt: Float) {
         let now = ProcessInfo.processInfo.systemUptime
         if screen == .playing {
-            for i in 0..<2 {
+            for i in 0..<2 where !drivenExternally {
                 let c = ControllerHub.shared.hand(left: i == 0)
                 if c.active(now: now) {
                     // controle real (ESP32 ou celular): yaw relativo ao primeiro pacote, com a suavização adaptativa da Sala 3D
@@ -212,23 +215,14 @@ final class SaberSession: ObservableObject {
     }
 }
 
-/// Cena do StormSaber desenhada com Core Graphics (mesma projeção e desenho do `StormSaberPane.drawScene`).
+/// Tela do jogo avulso: toque → sabres e desenho pela `SaberScene`.
 final class SaberCanvas: UIView {
     weak var session: SaberSession?
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
-    private var scroll: Float = 0
-    private var gF: CGFloat = 1, gCx: CGFloat = 0, gCy: CGFloat = 0, gEye: Float = 0
-    private var hCy: Float = 1, hSy: Float = 0, hCp: Float = 1, hSp: Float = 0
-    private var bg: CGImage?
-    private let ipd: Float = 0.064
-    private let uiD: Float = 2.2
+    private let scene = SaberScene()
     private var touchIds: [ObjectIdentifier: Int] = [:]
     private var nextId = 0
-
-    static let red = UIColor(red: 1, green: 28 / 255, blue: 40 / 255, alpha: 1)
-    static let blue = UIColor(red: 0, green: 144 / 255, blue: 1, alpha: 1)
-    static func color(_ c: Int) -> UIColor { c == 0 ? red : blue }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -254,7 +248,7 @@ final class SaberCanvas: UIView {
         last = l.timestamp
         guard let s = session else { return }
         s.tick(dt: dt)
-        scroll += dt * (s.screen == .playing ? SaberGame.speed : 1.5)
+        scene.advance(dt: dt, playing: s.screen == .playing)
         setNeedsDisplay()
     }
 
@@ -281,19 +275,38 @@ final class SaberCanvas: UIView {
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { touchesUpdate(t, phase: 2) }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { touchesUpdate(t, phase: 3) }
 
-    // MARK: desenho
-
     override func draw(_ rect: CGRect) {
         guard let s = session, let c = UIGraphicsGetCurrentContext() else { return }
-        do {
-            let y = s.headYaw * .pi / 180, p = s.headPitch * .pi / 180
-            hCy = cos(y); hSy = sin(y); hCp = cos(p); hSp = sin(p)
-            let w = bounds.width, h = bounds.height
-            if s.stereo {
-                c.saveGState(); c.clip(to: CGRect(x: 0, y: 0, width: w / 2, height: h)); scene(c, s, ox: 0, w: w / 2, h: h, eye: -ipd / 2); c.restoreGState()
-                c.saveGState(); c.clip(to: CGRect(x: w / 2, y: 0, width: w / 2, height: h)); scene(c, s, ox: w / 2, w: w / 2, h: h, eye: ipd / 2); c.restoreGState()
-            } else { scene(c, s, ox: 0, w: w, h: h, eye: 0) }
-        }
+        scene.draw(c, s, w: bounds.width, h: bounds.height)
+    }
+}
+
+/// Cena do StormSaber desenhada com Core Graphics (mesma projeção e desenho do `StormSaberPane.drawScene`). Usada pela
+/// tela avulsa e pela telona da Sala (contexto com origem em cima; o texto usa o contexto atual do UIKit).
+final class SaberScene {
+    private var scroll: Float = 0
+    private var gF: CGFloat = 1, gCx: CGFloat = 0, gCy: CGFloat = 0, gEye: Float = 0
+    private var hCy: Float = 1, hSy: Float = 0, hCp: Float = 1, hSp: Float = 0
+    private var bg: CGImage?
+    private let ipd: Float = 0.064
+    private let uiD: Float = 2.2
+    /// Aviso "sem sabres" dentro da cena (jogo avulso). Na telona o aviso é o texto de baixo do painel (`hud`).
+    var hudInScene = true
+
+    static let red = UIColor(red: 1, green: 28 / 255, blue: 40 / 255, alpha: 1)
+    static let blue = UIColor(red: 0, green: 144 / 255, blue: 1, alpha: 1)
+    static func color(_ c: Int) -> UIColor { c == 0 ? red : blue }
+
+    /// `scroll += dt * (PLAY ? SPEED : 1.5)` do `onDraw`.
+    func advance(dt: Float, playing: Bool) { scroll += dt * (playing ? SaberGame.speed : 1.5) }
+
+    func draw(_ c: CGContext, _ s: SaberSession, w: CGFloat, h: CGFloat, head: Bool = true) {
+        let y = head ? s.headYaw * .pi / 180 : 0, p = head ? s.headPitch * .pi / 180 : 0
+        hCy = cos(y); hSy = sin(y); hCp = cos(p); hSp = sin(p)
+        if s.stereo {
+            c.saveGState(); c.clip(to: CGRect(x: 0, y: 0, width: w / 2, height: h)); scene(c, s, ox: 0, w: w / 2, h: h, eye: -ipd / 2); c.restoreGState()
+            c.saveGState(); c.clip(to: CGRect(x: w / 2, y: 0, width: w / 2, height: h)); scene(c, s, ox: w / 2, w: w / 2, h: h, eye: ipd / 2); c.restoreGState()
+        } else { scene(c, s, ox: 0, w: w, h: h, eye: 0) }
     }
 
     /// mundo (x direita, d frente, z cima) → câmera
@@ -523,8 +536,9 @@ final class SaberCanvas: UIView {
         text(SaberFormat.points(g.score), px(0, d), py(-0.50, d), size: gF * 0.062 / CGFloat(d), color: .white)
         text(String(format: "%.1f%%   ·   x%d   ·   combo %d", g.accuracy, SaberGame.multAt(g.combo), g.combo), px(0, d), py(-0.60, d),
              size: gF * 0.040 / CGFloat(d), color: UIColor(red: 1, green: 214 / 255, blue: 90 / 255, alpha: 235 / 255))
-        if s.screen == .playing && !g.active[0] && !g.active[1] {
-            text(s.fingerSabers ? "Arraste os dedos na tela para mover os sabres" : "Ligue os dedos como sabres nas Opções",
+        if hudInScene && s.screen == .playing && !g.active[0] && !g.active[1] {
+            // `onDraw` do StormSaberPane: sem dedos como sabres, pede os controles
+            text(s.fingerSabers ? "Arraste os dedos na tela para mover os sabres" : "Ligue os controles (ESP32/celular) para jogar",
                  px(0, d), py(-0.75, d), size: gF * 0.035 / CGFloat(d), color: .white)
         }
     }

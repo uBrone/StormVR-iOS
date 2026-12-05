@@ -75,6 +75,10 @@ targets:
         buildPhase: resources
       - path: Resources/Licenses/generated
         buildPhase: resources
+      # título e fonte do StormSaber, lidos direto dos assets do app Android (sem cópia): Title.png, Gugi-Regular.ttf
+      - path: ../android/app/src/main/assets/opensaber
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StormCore
         embed: false

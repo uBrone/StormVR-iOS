@@ -22,6 +22,7 @@ struct VRRoomStartPanel: View {
     @State private var baroOn = StormSettings().baroOn
     @State private var baroGain = StormSettings().baroGain
     @State private var extrasSteam = StormSettings().extrasToSteam
+    @State private var saberFixed = StormSettings().saberLookFixed
     @State private var support = false
 
     static let tabs = ["🌐 Navegador", "🖥 Tela", "✋ Mãos e 6DoF", "🔭 Lente", "✒️ S Pen", "🎮 Modo PC", "⚙ Avançado"]
@@ -155,6 +156,8 @@ struct VRRoomStartPanel: View {
             Slider(value: $baroGain, in: 0.3...3) { e in if !e { settings.baroGain = baroGain } }
             Text("Dica: fique de pé, recentre (botão Centrar) e então agache. Se descer pouco, aumente a sensibilidade.").font(.footnote).foregroundColor(.gray)
             Toggle("Enviar a inclinação e o barômetro ao SteamVR", isOn: $extrasSteam).onChange(of: extrasSteam) { settings.extrasToSteam = $0 }
+            Toggle("StormSaber: cabeça fixa (ignorar o 3DoF)", isOn: $saberFixed).onChange(of: saberFixed) { settings.saberLookFixed = $0 }
+            Text("Cabeça fixa deixa a tela do StormSaber parada à sua frente enquanto você joga. Padrão: desligado.").font(.footnote).foregroundColor(.gray)
         }
         .padding(10).background(Color.white.opacity(0.06)).cornerRadius(10)
     }

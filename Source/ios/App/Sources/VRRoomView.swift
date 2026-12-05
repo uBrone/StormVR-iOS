@@ -88,6 +88,10 @@ final class VRRoomBridge: VRRoomSink {
     var paneDown: ((Int, Float, Float) -> Bool)?
     var paneMove: ((Int, Float, Float) -> Bool)?
     var paneUp: ((Int, Float, Float) -> Bool)?
+    /// Toques no StormSaber da telona (menus e botões do canto, como toques nas Views do StormSaberPane).
+    var saberDown: ((Int, Float, Float) -> Bool)?
+    var saberMove: ((Int, Float, Float) -> Bool)?
+    var saberUp: ((Int, Float, Float) -> Bool)?
     /// Teclado digitando no campo de URL (`kbTargetUrl` do Android).
     var urlEditing = false
     private(set) var urlBuffer = ""
@@ -102,10 +106,12 @@ final class VRRoomBridge: VRRoomSink {
         if let w = web { if webOwner == -1 { webOwner = k; w.pointerDown(u: u, v: v) } }
         else if pc { if paneDown?(k, u, v) != true { input.pointerDown(k, u: u, v: v) } }
         else if app == .home { homeDown[k == 0 ? 0 : 1] = VRTvHome.tileAt(u: u, v: v) }
+        else if app == .saber { _ = saberDown?(k, u, v) }
     }
     func pointerMove(_ k: Int, u: Float, v: Float) {
         if let w = web { if webOwner == k { w.pointerMove(u: u, v: v) } }
         else if pc { if paneMove?(k, u, v) != true { input.pointerMove(k, u: u, v: v) } }
+        else if app == .saber { _ = saberMove?(k, u, v) }
     }
     func pointerUp(_ k: Int, u: Float, v: Float) {
         if let w = web { if webOwner == k { webOwner = -1; w.pointerUp(u: u, v: v) } }
@@ -116,6 +122,7 @@ final class VRRoomBridge: VRRoomSink {
             homeDown[i] = nil
             if let a = a, VRTvHome.tileAt(u: u, v: v) == a { onTile?(a) }
         }
+        else if app == .saber { _ = saberUp?(k, u, v) }
     }
     func hover(u: Float, v: Float) { if let w = web { w.hover(u: u, v: v) } else if pc { input.hover(u: u, v: v) } }
     func scroll(up: Bool) { if let w = web { w.scroll(up: up) } else if pc { input.scroll(up: up) } }
@@ -207,6 +214,8 @@ final class VRSessionModel: ObservableObject {
     private let fixedPC: (client: NvHTTPClient, app: NvApp)?
     /// Moonlight dentro da telona (`MoonlightPane`).
     private let tvMoon: VRTvMoonlight
+    /// StormSaber na telona (`StormSaberPane` com `handleTouch = false`).
+    private let tvSaber: VRTvSaber
     private(set) var tracking: HeadTrackingSession?
     private let settings = StormSettings()
     private let store: MoonlightStore
@@ -240,6 +249,7 @@ final class VRSessionModel: ObservableObject {
         self.store = store
         fixedPC = pc
         tvMoon = VRTvMoonlight(store: store)
+        tvSaber = VRTvSaber()
         let p = VRPrefs().load()
         prefsV = p
         landscape = HeadsetLandscape(rawValue: StormSettings().orientation) ?? .default
@@ -262,6 +272,12 @@ final class VRSessionModel: ObservableObject {
         tvMoon.stopSession = { [weak self] in self?.closeStream() }
         tvMoon.endSession = { [weak self] done in self?.endStream(done) }
         tvMoon.onExit = { [weak self] in self?.showTv(.home) }
+        let saberPane = tvSaber
+        let r0 = renderer
+        tvSaber.onFrame = { pb in r0?.setVideo(pb) }
+        bridge.saberDown = { k, u, v in saberPane.pointerDown(k, u: u, v: v) }
+        bridge.saberMove = { k, u, v in saberPane.pointerMove(k, u: u, v: v) }
+        bridge.saberUp = { k, u, v in saberPane.pointerUp(k, u: u, v: v) }
         let pane = tvMoon
         bridge.paneDown = { k, u, v in pane.pointerDown(k, u: u, v: v) }
         bridge.paneMove = { k, u, v in pane.pointerMove(k, u: u, v: v) }
@@ -358,6 +374,8 @@ final class VRSessionModel: ObservableObject {
     }
 
     private var tvStarted = false
+    /// `Prefs.saberLookFixed`, relida a cada entrada no VR.
+    private var saberLookFixed = false
 
     /// `enterVr`: liga sensores, câmera, envio ao PC e controles; a telona continua como estava (navegador, PC).
     func enterVr(fullscreen fs: Bool) {
@@ -370,6 +388,7 @@ final class VRSessionModel: ObservableObject {
             room.handLasers = sess.handLasers
         }
         applyPrefs()
+        saberLookFixed = settings.saberLookFixed
         if kind == .room && !tvStarted { tvStarted = true; showTv(.home, force: true) }
         // tela cheia comum = só a página com toque direto; tela cheia + Modo PC = cabeça e mãos (sem controles na tela)
         if kind == .pc || !fs || pcModeOn {
@@ -438,6 +457,10 @@ final class VRSessionModel: ObservableObject {
                                             SIMD3(Float(m[3]), Float(m[4]), Float(m[5])),
                                             SIMD3(Float(m[6]), Float(m[7]), Float(m[8]))])
         f.head = SIMD3(Float(e.position.x), Float(e.position.y), Float(e.position.z))
+        // "StormSaber: cabeça fixa": com o StormSaber na telona a vista olha para a frente e ignora o 3DoF (`freezeHead`)
+        if kind == .room && tvApp == .saber && !fullscreen && saberLookFixed {
+            f.eyeToScene = simd_float3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, -1, 0)))
+        }
         pad.poll()
         if kind == .pc || fullscreen {
             var inp = VRRoomInput()
@@ -465,6 +488,7 @@ final class VRSessionModel: ObservableObject {
             }
         }
         room.update(inp)
+        if tvApp == .saber { feedSaber(inp, head: f.head) }
         if bridge.urlEditing && !room.kbVisible { bridge.urlEditing = false; room.urlText = browser?.web.url?.absoluteString ?? "" }
         screenInput.step(dt: dt)
         return f
@@ -535,6 +559,18 @@ final class VRSessionModel: ObservableObject {
         }
     }
 
+    /// Controles e dedos da Sala viram os sabres (`updateHubControllers`, `updateFingerControllers`): controle real
+    /// primeiro; o dedo só no lado sem controle e sem mão rastreada; sem nenhum dos dois o sabre some (o dedo que
+    /// segura o sabre o mantém). `setBody`: lado e altura da cabeça, para desviar das paredes.
+    private func feedSaber(_ inp: VRRoomInput, head: SIMD3<Float>) {
+        for i in 0..<2 {
+            if inp.ctlActive[i] { tvSaber.setSaber(i, inp.ctlDir[i], on: true) }
+            else if inp.fingerUsed[i] && !room.lasers[i].fromHand { tvSaber.setSaber(i, inp.fingerDir[i], on: true) }
+            else if !(fingersActive && fAim.used[i]) { tvSaber.setSaber(i, SIMD3(0, 1, 0), on: false) }
+        }
+        tvSaber.setBody(x: head.x, z: head.z)
+    }
+
     private func sendPadToPC() {
         let c = pad.cur
         if c != pad.prev || c.l2 > 0 || c.r2 > 0 {
@@ -591,8 +627,6 @@ final class VRSessionModel: ObservableObject {
     func showTv(_ a: VRTvApp, force: Bool = false) {
         guard kind == .room, force || a != tvApp else { return }
         switch a {
-        case .saber:                                                  // ainda não portado: fica onde está
-            toast = "StormSaber na telona: ainda não portado"; return
         case .apps:                                                   // lançador de apps do Android: o iOS não abre outros apps aqui
             toast = "Apps: não disponível no iOS"; return
         default: break
@@ -601,6 +635,7 @@ final class VRSessionModel: ObservableObject {
         room.releaseTouches()
         if leaving == .moonlight && a != .moonlight { closeMoonlight() }
         if leaving == .browser && a != .browser { browser?.detach() }
+        if leaving == .saber && a != .saber { tvSaber.hide() }        // a view some: o jogo para e o áudio pausa
         tvApp = a
         bridge.app = a
         videoGate.moonlight = a == .moonlight
@@ -611,6 +646,7 @@ final class VRSessionModel: ObservableObject {
             b.attach(below: mtkView)
             if !bridge.urlEditing { room.urlText = b.web.url?.absoluteString ?? VRBrowser.homeURL }
         case .moonlight: openMoonlight()
+        case .saber: tvSaber.show()
         default: break
         }
     }
@@ -776,6 +812,7 @@ final class VRSessionModel: ObservableObject {
         tracking?.stop(reason: "saiu da sessão VR")
         inVR = false
         tvMoon.close()
+        tvSaber.close()
         renderer?.setTvOverlay(nil)
         guard let s = stream else { return }
         let open = streamOpen
