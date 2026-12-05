@@ -25,7 +25,7 @@ struct VRPrefs {
         v.optics.ipdMm = f("ipd", 64); v.optics.sepMm = f("sep", 0); v.optics.fovDeg = f("fov", 90)
         v.optics.k1 = f("k1", 0); v.optics.k2 = f("k2", 0); v.optics.clamp()
         v.screen.width = min(max(f("ios.width", 3.6), 1.2), 7.5)
-        v.screen.distance = min(max(f("ios.dist", 2.5), 1.5), 4.5)
+        v.screen.distance = min(max(f("ios.dist", 3), 1.5), 4.5)
         v.screen.curved = d.object(forKey: "ios.curved") == nil ? true : d.bool(forKey: "ios.curved")
         v.screen.az = min(max(f("scraz", 0), -180), 180); v.screen.el = min(max(f("screl", 0), -80), 80)
         v.screen.yaw = min(max(f("scryaw", 0), -180), 180); v.screen.pitch = min(max(f("scrpitch", 0), -180), 180)

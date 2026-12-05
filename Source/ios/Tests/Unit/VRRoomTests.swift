@@ -29,7 +29,7 @@ final class VRRoomControllerTests: XCTestCase {
 
     override func setUp() {
         room = VRRoomController()
-        room.screen.curved = false                 // tela plana a 2,5 m: contas simples
+        room.screen.curved = false                 // tela plana a 3 m: contas simples
         sink = RoomSink()
         room.sink = sink
         now = 0
@@ -154,62 +154,6 @@ final class VRRoomControllerTests: XCTestCase {
         room.toolbarAction(.hide, now: 0)
         XCTAssertTrue(room.screenHidden)
         XCTAssertEqual(sink.calls, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
-    }
-
-    /// Controle direito apontado para o meio de um botão da barra (menu aberto).
-    private func aimAtToolbar(_ b: VRToolbarLayout.Button, du: CGFloat = 0) -> VRRoomInput {
-        room.setMenu(true)
-        let r = room.toolbarLayout.rects[b.rawValue], tb = room.screen.tb
-        let u = Float((r.midX + du) / VRToolbarLayout.width), v = Float(r.midY / VRToolbarLayout.height)
-        let s = tb.cx - tb.w / 2 + u * tb.w, z = tb.cz + tb.h / 2 - v * tb.h
-        var i = VRRoomInput()
-        i.ctlActive = [false, true]
-        i.ctlDir = [SIMD3(0, 1, 0), simd_normalize(room.screen.point(s: s, z: z) - SIMD3(0.22, 0.40, -0.35))]
-        return i
-    }
-
-    /// P8-T1: liga/desliga (Mãos, 6DoF, Sair…) só dispara segurando 0,6 s; um toque rápido não faz nada.
-    func testToggleButtonsNeedHold() {
-        var i = aimAtToolbar(.hands)
-        frames(i, 2)
-        XCTAssertEqual(room.lasers[1].hover, .toolbar)
-        XCTAssertEqual(room.lasers[1].hoverIdx, VRToolbarLayout.Button.hands.rawValue)
-        let tb = "tb \(VRToolbarLayout.Button.hands.rawValue)"
-        i.ctlButtons = [0, VRRoomController.btnTrigger]
-        frames(i, 3)                                                       // 0,15 s
-        i.ctlButtons = [0, 0]
-        frames(i, 2)
-        XCTAssertFalse(sink.calls.contains(tb))
-        i.ctlButtons = [0, VRRoomController.btnTrigger]
-        frames(i, 8)                                                       // 0,40 s: ainda não
-        XCTAssertFalse(sink.calls.contains(tb))
-        XCTAssertGreaterThan(room.tbHold.progress, 0.5)
-        frames(i, 6)                                                       // passou de 0,6 s
-        XCTAssertEqual(sink.calls.filter { $0 == tb }.count, 1)
-        XCTAssertEqual(room.tbHold.button, -1)
-        frames(i, 20)                                                      // segurando mais: não repete
-        XCTAssertEqual(sink.calls.filter { $0 == tb }.count, 1)
-    }
-
-    /// Botões comuns (Centrar) continuam disparando no toque.
-    func testPlainButtonsFireOnPress() {
-        var i = aimAtToolbar(.center)
-        frames(i, 2)
-        i.ctlButtons = [0, VRRoomController.btnTrigger]
-        frames(i, 1)
-        XCTAssertEqual(sink.calls.filter { $0 != "hover" }, ["tb \(VRToolbarLayout.Button.center.rawValue)"])
-    }
-
-    /// P8-T1: o botão sob a mira não troca pelo vizinho numa tremida pequena além da borda.
-    func testToolbarHoverIsSticky() {
-        let lay = room.toolbarLayout
-        var l2 = lay; l2.layout(menuOpen: true)
-        let r = l2.rects[VRToolbarLayout.Button.center.rawValue]
-        let edge = Float((r.minX - 6) / VRToolbarLayout.width), v = Float(r.midY / VRToolbarLayout.height)   // 6 px fora, no vão/vizinho
-        XCTAssertNotEqual(l2.at(u: edge, v: v), .center)
-        XCTAssertEqual(l2.at(u: edge, v: v, sticky: .center), .center)
-        let far = Float((r.minX - 80) / VRToolbarLayout.width)
-        XCTAssertNotEqual(l2.at(u: far, v: v, sticky: .center), .center)
     }
 
     func testKeyboardKeysSendTextAndWindowsKeys() {

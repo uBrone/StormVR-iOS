@@ -74,7 +74,7 @@ public struct VRScreen: Equatable {
     public static let texW: Float = 1600, texH: Float = 900          // display virtual (16:9)
     public static let tbW: Float = 3000, tbH: Float = 120             // barra de ferramentas
     public var width: Float = 3.6          // m
-    public var distance: Float = 2.5       // m à frente (P8-T1: 3,0 ficava longe para ler)
+    public var distance: Float = 3.0       // m à frente
     public var wx: Float = 0               // centro (coordenada de arco)
     public var wz: Float = 0.5             // altura do centro em relação aos olhos
     public var curved = true
