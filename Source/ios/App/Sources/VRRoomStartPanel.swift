@@ -5,7 +5,7 @@ import SwiftUI
 /// Tela inicial da Sala no celular (`buildStartPanel` do VrRoomActivity.kt): cabeçalho com "ENTRAR NO MODO VR", "TELA
 /// CHEIA" e apoio, e as opções separadas nas mesmas abas, com os mesmos textos, chaves e padrões do original.
 /// Adaptações ao iOS (registradas em docs/ios/REGISTRO_DO_PORT.md): botão Fechar (o iPhone não tem Voltar), aba S Pen
-/// sem conteúdo, e o controle com bolinhas ainda não portado.
+/// sem conteúdo.
 struct VRRoomStartPanel: View {
     @ObservedObject var model: VRSessionModel
     var close: () -> Void
@@ -24,6 +24,7 @@ struct VRRoomStartPanel: View {
     @State private var extrasSteam = StormSettings().extrasToSteam
     @State private var saberFixed = StormSettings().saberLookFixed
     @State private var support = false
+    @State private var dotsMsg: String?
 
     static let tabs = ["🌐 Navegador", "🖥 Tela", "✋ Mãos e 6DoF", "🔭 Lente", "✒️ S Pen", "🎮 Modo PC", "⚙ Avançado"]
     private static let accent = Color(red: 157 / 255, green: 78 / 255, blue: 255 / 255)
@@ -138,8 +139,35 @@ struct VRRoomStartPanel: View {
             Text("3DoF/6DoF e controles Bluetooth: escolha na tela inicial do StormVR.").font(.footnote).foregroundColor(.gray)
             VStack(alignment: .leading) {
                 Text("Tamanho da mão (calibra a distância das mãos): \(Int((handScale * 100).rounded()))%")
-                Slider(value: $handScale, in: 0.8...1.3, step: 0.01) { e in if !e { settings.handScale = handScale } }
+                Slider(value: $handScale, in: 0.8...1.3, step: 0.01) { e in if !e { settings.handScale = handScale; model.applySettings() } }
             }
+            dots
+        }
+    }
+
+    /// Fonte das mãos: mãos (câmera) OU controle 6DoF com bolinhas (prévia).
+    private var dots: some View {
+        let p = model.prefsV
+        return VStack(alignment: .leading, spacing: 8) {
+            Button(p.handSource == 1 ? "Fonte do 6DoF das mãos: CONTROLE COM BOLINHAS (prévia)" : "Fonte do 6DoF das mãos: MÃOS (câmera)") {
+                model.toggleHandSource()
+            }
+            Button("O controle com bolinhas vale como a mão: " + (p.dotsLeft ? "ESQUERDA" : "DIREITA")) {
+                model.prefsV.dotsLeft.toggle(); model.applySettings()
+            }
+            bar("Largura da TELA do celular-controle: \(Int(p.dotsScreenW)) mm", $model.prefsV.dotsScreenW, 40...120)
+            bar("Altura da TELA do celular-controle: \(Int(p.dotsScreenH)) mm", $model.prefsV.dotsScreenH, 80...220)
+            Button("Calibrar escala: controle a 40 cm da câmera (agora)") {
+                let m = model.calibrateDots()
+                handScale = model.handScaleNow
+                dotsMsg = m
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if dotsMsg == m { dotsMsg = nil } }
+            }
+            if let m = dotsMsg { Text(m).font(.footnote).foregroundColor(.orange) }
+            Text(p.handSource == 1
+                 ? "Bolinhas: " + (model.dotsSeen ? String(format: "vendo as 5 (distância %.0f cm)", model.dotsDepthRaw * model.handScaleNow * 100) : "não vejo as 5 bolinhas")
+                 : "No celular-controle: Modo controle > Posição > Bolinhas, e abra o controle. Ele mostra 5 bolinhas coloridas.")
+                .font(.system(size: 12)).foregroundColor(Color(red: 214 / 255, green: 180 / 255, blue: 1))
         }
     }
 

@@ -13,6 +13,11 @@ struct ControllerPrefs {
     var stickSource: Int { get { min(max(d.integer(forKey: "gpstick"), 0), 3) } nonmutating set { d.set(newValue, forKey: "gpstick") } }
     var stickFloating: Bool { get { d.bool(forKey: "ios.stickfloat") } nonmutating set { d.set(newValue, forKey: "ios.stickfloat") } }
     var stickEnabled: Bool { get { d.object(forKey: "ios.stick") == nil ? true : d.bool(forKey: "ios.stick") } nonmutating set { d.set(newValue, forKey: "ios.stick") } }
+    /// Posição (`posMode`): 0 = desligada (3DoF), 1 = ARCore (não portado no iOS), 2 = bolinhas. Compatível com o "sixdof".
+    var posMode: Int {
+        get { d.object(forKey: "pos_mode") != nil ? min(max(d.integer(forKey: "pos_mode"), 0), 2) : (d.bool(forKey: "sixdof") ? 1 : 0) }
+        nonmutating set { d.set(newValue, forKey: "pos_mode") }
+    }
     func axSrc(_ i: Int) -> Int { d.object(forKey: "axs\(i)") == nil ? i : min(max(d.integer(forKey: "axs\(i)"), 0), 2) }
     func axInv(_ i: Int) -> Bool { d.bool(forKey: "axi\(i)") }
     func setAx(_ i: Int, src: Int, inv: Bool) { d.set(src, forKey: "axs\(i)"); d.set(inv, forKey: "axi\(i)") }
@@ -42,6 +47,8 @@ final class PadTouchView: UIView {
     var layoutMirror = false
     var enabled: Set<String> = Set(PadItem.all.map(\.id))
     var stickEnabled = true, stickFloating = false
+    /// Bolinhas do 6DoF por câmera (`PadView.dots`).
+    var dots = false { didSet { setNeedsDisplay() } }
     var onChange: ((Int, Float, Float) -> Void)?
     var onMenu: (() -> Void)?
     var info = "" { didSet { setNeedsDisplay() } }
@@ -116,6 +123,7 @@ final class PadTouchView: UIView {
 
     override func draw(_ r: CGRect) {
         let purple = UIColor(red: 168 / 255, green: 85 / 255, blue: 247 / 255, alpha: 1)
+        if dots { drawDots() }
         for it in PadItem.all where enabled.contains(it.id) {
             let rc = rect(it), on = bits & it.bit != 0
             let path = it.round ? UIBezierPath(ovalIn: rc) : UIBezierPath(roundedRect: rc, cornerRadius: 18)
@@ -137,6 +145,19 @@ final class PadTouchView: UIView {
     }
 }
 
+extension PadTouchView {
+    /// Bolinhas do 6DoF por câmera (`PadView.drawDots`): 14 pontos BRANCOS em posições assimétricas (`DotPattern`). O
+    /// celular do headset reconhece o padrão mesmo que algumas não estejam visíveis; fundo escuro e brilho máximo.
+    func drawDots() {
+        let w = bounds.width, h = bounds.height, r = w * CGFloat(DotPattern.radius)
+        UIColor.white.setFill()
+        for k in 0..<DotPattern.n {
+            let x = CGFloat(DotPattern.u[k]) * w, y = CGFloat(DotPattern.v[k]) * h
+            UIBezierPath(ovalIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).fill()
+        }
+    }
+}
+
 struct PadTouchRepresentable: UIViewRepresentable {
     let view: PadTouchView
     func makeUIView(context: Context) -> PadTouchView { view }
@@ -155,6 +176,8 @@ final class ControllerModeModel: ObservableObject {
     @Published var enabled: Set<String>
     @Published var axSrc: [Int]
     @Published var axInv: [Bool]
+    @Published var posMode: Int { didSet { prefs.posMode = posMode } }
+    private var savedBrightness: CGFloat?
 
     let prefs = ControllerPrefs()
     let pad = PadTouchView(frame: .zero)
@@ -176,6 +199,7 @@ final class ControllerModeModel: ObservableObject {
         left = p.left; mirror = p.layout == 1; stickSource = p.stickSource; stickFloating = p.stickFloating; stickEnabled = p.stickEnabled
         enabled = Set(PadItem.all.map(\.id).filter { p.enabled($0) })
         axSrc = (0..<3).map(p.axSrc); axInv = (0..<3).map(p.axInv)
+        posMode = p.posMode == 2 ? 2 : 0                                 // ARCore (1) ainda não portado: fica desligada
         let st = state
         pad.onChange = { b, x, y in st.setPad(bits: b, x: x, y: y) }
     }
@@ -194,6 +218,8 @@ final class ControllerModeModel: ObservableObject {
         sender = s
         pad.layoutMirror = mirror; pad.enabled = enabled; pad.stickEnabled = stickEnabled; pad.stickFloating = stickFloating
         pad.onMenu = { [weak self] in self?.stop() }
+        pad.dots = posMode == 2
+        if posMode == 2 { savedBrightness = UIScreen.main.brightness; UIScreen.main.brightness = 1 }   // bolinhas: brilho no máximo
         gamepad.start { [weak self] g in self?.gamepadChanged(g) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.refresh() }
         status = ""
@@ -228,7 +254,8 @@ final class ControllerModeModel: ObservableObject {
         guard let s = sender else { return }
         let a = s.currentAngles
         pad.info = String(format: "Controle ativo (%@) · %.0f Hz · roll %.0f° pitch %.0f° yaw %.0f°", left ? "esquerda" : "direita", s.rateHz,
-                          a?.roll ?? 0, a?.pitch ?? 0, a?.yaw ?? 0) + (s.lastError.isEmpty ? "" : " · erro: \(s.lastError)")
+                          a?.roll ?? 0, a?.pitch ?? 0, a?.yaw ?? 0) + (s.lastError.isEmpty ? "" : " · erro: \(s.lastError)") +
+            (posMode == 2 ? " · 6DoF por bolinhas: bolinhas visíveis na tela do controle" : "")
     }
 
     func recenter() { sender?.recenter() }
@@ -237,6 +264,7 @@ final class ControllerModeModel: ObservableObject {
         timer?.invalidate(); timer = nil
         gamepad.stop()
         pad.releaseAll()
+        if let b = savedBrightness { UIScreen.main.brightness = b; savedBrightness = nil }
         state.setGamepad(bits: 0, x: 0, y: 0)
         sender?.stop(); sender = nil
         padShown = false
@@ -277,6 +305,11 @@ struct ControllerModeView: View {
                     ForEach(0..<4) { Text(ControllerModeModel.stickNames[$0]).tag($0) }
                 }
             }
+            Section(header: Text("6DoF")) {
+                Button("Posição: " + (m.posMode == 2 ? "Bolinhas (lidas pelo celular do headset) — prévia" : "desligada (3DoF)") + "  (toque para trocar)") {
+                    m.posMode = m.posMode == 2 ? 0 : 2
+                }
+            }
             Section(header: Text("Botões na tela")) {
                 ForEach(PadItem.all, id: \.id) { it in
                     Toggle(it.label, isOn: Binding(get: { m.enabled.contains(it.id) }, set: { m.setEnabled(it.id, $0) }))
@@ -295,7 +328,7 @@ struct ControllerModeView: View {
             Section {
                 Button("Começar") { m.start() }
                 if !m.status.isEmpty { Text(m.status).foregroundColor(.orange) }
-                Text("Botões de volume não podem ser usados como botões no iOS (LIMITATIONS L-07). A posição 6DoF do controle (ARCore/bolinhas no Android) ainda não foi portada.")
+                Text("Botões de volume não podem ser usados como botões no iOS (LIMITATIONS L-07). A posição 6DoF pela câmera deste celular (ARCore no Android) ainda não foi portada.")
                     .font(.footnote).foregroundColor(.secondary)
             }
         }

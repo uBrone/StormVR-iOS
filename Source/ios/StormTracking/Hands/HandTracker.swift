@@ -89,6 +89,73 @@ public final class HandTracker: CameraFrameConsumer {
 
     public init(config: Config) { self.config = config }
 
+    // MARK: controle 6DoF com bolinhas (`processDots`)
+
+    /// Fonte "CONTROLE COM BOLINHAS" (`handSource = 1`): em vez das mãos, procura as bolinhas do celular-controle.
+    public struct DotsSettings: Equatable {
+        public var left: Bool            // a mão que o controle ocupa (`dotsLeft`)
+        public var screenWmm: Float      // largura da TELA do celular-controle (`dotsScreenW`)
+        public var screenHmm: Float      // altura (`dotsScreenH`)
+        public var scale: Float          // calibração (`handScale`)
+        public init(left: Bool, screenWmm: Float, screenHmm: Float, scale: Float) {
+            self.left = left; self.screenWmm = screenWmm; self.screenHmm = screenHmm; self.scale = scale
+        }
+    }
+    /// nil = mãos (MediaPipe). Pode mudar com o rastreador rodando (o original lê o estado a cada quadro).
+    public var dots: DotsSettings? {
+        get { lock.lock(); defer { lock.unlock() }; return dotsCfg }
+        set { lock.lock(); dotsCfg = newValue; lock.unlock() }
+    }
+    /// Último quadro das bolinhas: vistas (`dotsSeen`) e a distância medida sem a escala (`dotsDepthRaw`).
+    public var dotsStatus: (seen: Bool, depthRaw: Float) { lock.lock(); defer { lock.unlock() }; return (dotsSeen, dotsDepthRaw) }
+
+    private var dotsCfg: DotsSettings?
+    private var dotsSeen = false, dotsDepthRaw: Float = 0
+    private let dotDetector = DotDetector()
+    private var dotPts = [Float](repeating: 0, count: 63)
+    private var dotPrev = [Float](repeating: 0, count: 63)
+    private var dotVel: [Float] = [0, 0, 0]
+    private var dotLast = 0.0, dotLastSeen = 0.0
+    private var dotInit = false
+    private var dotFilter = OneEuro(n: 63, minCutoff: 2.2, beta: 28, dCutoff: 1.0)
+
+    /// Publica o mesmo `HandsFrame` das mãos, com UMA "mão" = o celular-controle (HandTracker.processDots).
+    private func processDots(_ j: HandFrameJob, _ d: DotsSettings, t0: Double) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let r = dotDetector.detect(j, screenWmm: d.screenWmm, screenHmm: d.screenHmm, scale: d.scale, now: now)
+        let slot = d.left ? 0 : 1
+        if let r = r {
+            lock.lock(); dotsDepthRaw = r.depthRaw; lock.unlock()
+            dotPts = r.pts
+            if !dotInit { dotFilter.reset(); dotInit = true; dotLast = 0; dotVel = [0, 0, 0] }
+            dotFilter.apply(&dotPts, t: Float(now - t0))
+            if dotLast != 0 {
+                let dt = max(Float(now - dotLast), 1e-3)
+                for c in 0..<3 { dotVel[c] = min(max(0.5 * dotVel[c] + 0.5 * ((dotPts[c] - dotPrev[c]) / dt), -3), 3) }
+            }
+            dotPrev = dotPts
+            dotLast = now; dotLastSeen = now
+        } else if now - dotLastSeen > 0.25 {
+            dotInit = false
+        }
+        let live = dotInit && now - dotLastSeen <= 0.25
+        var valid = [false, false]; valid[slot] = live
+        let pts = (0..<2).map { $0 == slot ? dotPts : [Float](repeating: 0, count: 63) }
+        let vels = (0..<2).map { $0 == slot ? dotVel : [Float](repeating: 0, count: 3) }
+        let lat = min(max(now - j.submitted, 0), 0.4)
+        let frame = HandsFrame(valid: valid, pts: pts, vel: vels, pinch: [false, false], ratio: [1, 1], closing: [false, false],
+                               latency: lat, arrival: now, overlay: [])
+        lock.lock()
+        dotsSeen = r != nil
+        latestFrame = frame
+        diag.processed &+= 1
+        diag.lastHands = live ? 1 : 0
+        diag.overlay = []
+        fpsCount += 1
+        if now - fpsWindow >= 1 { diag.procFps = fpsCount; fpsCount = 0; fpsWindow = now }
+        lock.unlock()
+    }
+
     deinit { stop() }
 
     public var latest: HandsFrame? { lock.lock(); defer { lock.unlock() }; return latestFrame }
@@ -228,6 +295,11 @@ public final class HandTracker: CameraFrameConsumer {
             if idx < 0 { continue }
             let j = jobs[idx]
             let start = ProcessInfo.processInfo.systemUptime
+            if let d = dots {                                         // `if (st.handSource == 1) { processDots(j); return }`
+                processDots(j, d, t0: t0)
+                cond.lock(); processing = -1; cond.unlock()
+                continue
+            }
             do {
                 guard let lm = landmarker else { break }
                 guard j.camera.fx > 0, j.camera.fy > 0 else { throw HandTrackerError.noIntrinsics }

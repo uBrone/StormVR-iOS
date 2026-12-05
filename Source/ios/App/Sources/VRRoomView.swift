@@ -31,6 +31,11 @@ struct VRPrefs {
         var imuPos = true
         /// Suavização da bolinha da pinça (`pinchsmooth`, 0..1, padrão 0,5).
         var pinchSmooth: Float = 0.5
+        /// Fonte do 6DoF das mãos (`hsrc`): 0 = mãos (câmera), 1 = controle com bolinhas (prévia).
+        var handSource = 0
+        /// Bolinhas: a mão que o controle ocupa (`dleft`) e o tamanho da TELA do celular-controle em mm (`dscrw`, `dscrh`).
+        var dotsLeft = false
+        var dotsScreenW: Float = 71, dotsScreenH: Float = 153
         static let predOptions = [0, 15, 22, 30, 40, 60]
     }
     private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
@@ -51,6 +56,8 @@ struct VRPrefs {
         v.swap = d.bool(forKey: "swap"); v.invYaw = d.bool(forKey: "iy"); v.invPitch = d.bool(forKey: "ip")
         v.imuPos = d.object(forKey: "imupos") == nil ? true : d.bool(forKey: "imupos")
         v.pinchSmooth = min(max(f("pinchsmooth", 0.5), 0), 1)
+        v.handSource = min(max(d.integer(forKey: "hsrc"), 0), 1); v.dotsLeft = d.bool(forKey: "dleft")
+        v.dotsScreenW = min(max(f("dscrw", 71), 40), 120); v.dotsScreenH = min(max(f("dscrh", 153), 80), 220)
         return v
     }
     func save(_ v: Values) {
@@ -63,6 +70,8 @@ struct VRPrefs {
         d.set(v.predMs, forKey: "predms"); d.set(v.fingerCtl, forKey: "fingerctl"); d.set(v.pcMode, forKey: "pcmode")
         d.set(v.swap, forKey: "swap"); d.set(v.invYaw, forKey: "iy"); d.set(v.invPitch, forKey: "ip")
         d.set(v.imuPos, forKey: "imupos"); d.set(v.pinchSmooth, forKey: "pinchsmooth")
+        d.set(v.handSource, forKey: "hsrc"); d.set(v.dotsLeft, forKey: "dleft")
+        d.set(v.dotsScreenW, forKey: "dscrw"); d.set(v.dotsScreenH, forKey: "dscrh")
     }
 }
 
@@ -326,6 +335,7 @@ final class VRSessionModel: ObservableObject {
         }
         t.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: settings.extrasToSteam)
         t.cameraHub?.add(feed)
+        t.handTracker?.dots = dotsSettings
         // `enterVr`: na sala sempre; em tela cheia + Modo PC só se for reenviar os controles Bluetooth ao PC
         if kind == .room && (!fullscreen || BtForward.preference) { ControllerHub.shared.start() }
         updateToggles()
@@ -469,6 +479,7 @@ final class VRSessionModel: ObservableObject {
             return f
         }
         let h = t.latestHands
+        if prefsV.handSource == 1, let ht = t.handTracker { let s = ht.dotsStatus; dotsSeen = s.seen; dotsDepthRaw = s.depthRaw }
         f.handValid = h.valid; f.handPinch = h.pinch; f.handRatio = h.ratio; f.handPts = h.pts
         var inp = VRRoomInput()
         inp.head = f.head
@@ -739,7 +750,37 @@ final class VRSessionModel: ObservableObject {
         // modo leve: 70 % da resolução (applyLite)
         mtkView.contentScaleFactor = UIScreen.main.nativeScale * (sess.lite ? 0.7 : 1)
         ControllerHub.shared.swapHands = prefsV.swap
+        tracking?.handTracker?.dots = dotsSettings
     }
+
+    // MARK: controle 6DoF com bolinhas
+
+    /// Última leitura das bolinhas (`dotsSeen`, `dotsDepthRaw`): fica guardada ao sair do VR, como no original.
+    private(set) var dotsSeen = false, dotsDepthRaw: Float = 0
+
+    private var dotsSettings: HandTracker.DotsSettings? {
+        prefsV.handSource == 1
+            ? .init(left: prefsV.dotsLeft, screenWmm: prefsV.dotsScreenW, screenHmm: prefsV.dotsScreenH, scale: settings.handScale) : nil
+    }
+
+    /// "Fonte do 6DoF das mãos": escolher as bolinhas liga o rastreamento de mãos.
+    func toggleHandSource() {
+        prefsV.handSource = 1 - prefsV.handSource
+        if prefsV.handSource == 1 { sess.handsOn = true }
+        applySettings()
+    }
+
+    /// "Calibrar escala": com o controle a 40 cm da câmera, a distância medida passa a valer 40 cm. Devolve o aviso.
+    func calibrateDots() -> String {
+        guard prefsV.handSource == 1 && dotsSeen && dotsDepthRaw > 0.05 else {
+            return "Precisa estar na Sala com o modo bolinhas ligado e vendo as 5 bolinhas"
+        }
+        settings.handScale = min(max(0.40 / dotsDepthRaw, 0.3), 3)
+        applyPrefs()
+        return "Escala calibrada: \(Int(settings.handScale * 100))%"
+    }
+
+    var handScaleNow: Float { settings.handScale }
 
     /// Aplica e salva os ajustes do menu (antes de abrir o menu, `syncFromRoom` traz a tela movida pelas mãos).
     func applySettings() {
