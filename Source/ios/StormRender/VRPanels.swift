@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import UIKit
 
 /// Tecla do teclado virtual (VrUi.Key).
 public struct VRKey: Equatable {
@@ -123,8 +124,11 @@ public struct VRToolbarLayout {
         return Self.labels[b.rawValue]
     }
 
-    /// Largura do texto a 30 px (Paint.measureText): estimativa média de 16,5 px por caractere (sem CoreText aqui).
-    static func textWidth(_ s: String) -> CGFloat { CGFloat(s.count) * 16.5 }
+    /// Largura do texto a 30 px, medida com a mesma fonte do desenho (`VRPanelPainter`), como `paint.measureText` do
+    /// `VrUi.layoutToolbar`.
+    static func textWidth(_ s: String) -> CGFloat {
+        ceil((s as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .medium)]).width)
+    }
 
     public mutating func layout(menuOpen open: Bool) {
         menuOpen = open

@@ -15,9 +15,9 @@ import Foundation
 ///    limitado a 0–0,11 s), suavizado e convertido para a cena com o recentro e `yawOff`, depois limitado à caixa da
 ///    Sala VR (x ±1,6 m, frente −1,6..1,9 m, altura ±0,9 m).
 ///
-/// Diferenças documentadas em HEAD_TRACKING.md §6: a suavização usa constante de TEMPO (equivale aos 50% por quadro a
-/// 60 Hz do Android) porque aqui a leitura é a 100 Hz; e um salto do AR ao voltar de uma perda (relocalização) é
-/// absorvido em vez de virar um pulo na pose.
+/// Diferença documentada (REGISTRO_DO_PORT.md): a suavização usa constante de TEMPO (equivale aos 50% por quadro a
+/// 60 Hz do Android) porque aqui a leitura é a 100 Hz. Um salto do AR ao voltar de uma perda vale como no Android
+/// (sem absorção: decisão de 2026-12-05).
 public struct PositionTracker {
     // Parâmetros do Android (VrRenderer.kt).
     public static let maxSpeed = 3.0                 // m/s
@@ -31,9 +31,6 @@ public struct PositionTracker {
     public static let boxUp = -0.9...0.9
     public static let accelNoise = 0.08              // m/s²
     public static let accelLeak = 1.5                // 1/s
-    /// Salto entre o último quadro bom e o primeiro depois de uma perda acima do qual o AR é considerado
-    /// relocalizado (não é movimento real em poucos quadros). Não existe no Android.
-    public static let relocalizationJump = 0.25      // m
     /// Sem quadro novo por mais que isto, a posição deixa de ser "medida" (o pacote volta a 3DoF, como o Android faz
     /// quando o ARCore sai de TRACKING).
     public static let staleAfter = 0.15              // s
@@ -49,11 +46,9 @@ public struct PositionTracker {
     public private(set) var posS = Vec3.zero
     public private(set) var arrival = 0.0           // instante de chegada do último quadro bom (s, uptime)
     public private(set) var cameraLatency = 0.045    // s; o Android começa em 45 ms
-    public private(set) var relocalizations = 0
     private var posInit = false
     private var needP0 = true
     private var lostSinceGood = false
-    public private(set) var rebase = Vec3.zero                    // correção acumulada de saltos de relocalização
     private var lastSmoothTime = 0.0
 
     public var useAccelerometer = true
@@ -69,20 +64,8 @@ public struct PositionTracker {
         let lat = arrivalTime - frameTime
         if lat >= 0.003 && lat <= 0.25 { cameraLatency = 0.8 * cameraLatency + 0.2 * lat }
 
-        var raw = HeadFrames.arRaw(t)
-        // Relocalização: o mundo do AR pode "pular" ao voltar. Um salto grande em relação ao último quadro bom é
-        // absorvido (a pose continua de onde estava); movimento real continua valendo a partir daí.
-        if lostSinceGood && haveRaw {
-            // A velocidade de antes da perda não vale mais (não prever com ela).
-            vel = .zero; velI = .zero
-            let jump = (raw + rebase) - lastRaw
-            if jump.length > Self.relocalizationJump {
-                rebase = rebase - jump
-                relocalizations += 1
-            }
-        }
+        let raw = HeadFrames.arRaw(t)
         lostSinceGood = false
-        raw = raw + rebase
 
         // Alinhamento de yaw entre o mundo do AR e o do giroscópio.
         let wf = HeadFrames.arForward(zColumn: cameraZColumn)

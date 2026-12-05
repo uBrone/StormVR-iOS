@@ -197,7 +197,7 @@ final class HeadTrackingModel: ObservableObject {
         if e.mode == .sixDoF {
             let a = s.ar ?? lastAR
             out.append("ARKit: \(e.arTracking.label) · quadros \(e.arFrames) · formato \(a?.videoFormat ?? "—") · interrupções \(a?.interruptions ?? 0)\(a?.interrupted == true ? " (interrompido agora)" : "") · luz \(a?.ambientLux.map { String(format: "%.0f lm", $0) } ?? "—")")
-            out.append(String(format: "alinhamento AR↔giroscópio %.1f° · atraso da câmera %.0f ms · relocalizações absorvidas %ld", e.yawOffsetDegrees, e.cameraLatencyMs, e.relocalizations))
+            out.append(String(format: "alinhamento AR↔giroscópio %.1f° · atraso da câmera %.0f ms", e.yawOffsetDegrees, e.cameraLatencyMs))
             if let f = a?.failure { out.append("ARKit falhou: \(f)") }
         }
         out.append(contentsOf: handLines(s))

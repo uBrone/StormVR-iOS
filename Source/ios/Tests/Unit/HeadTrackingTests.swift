@@ -390,20 +390,17 @@ final class PositionTrackerTests: XCTestCase {
         XCTAssertFalse(p.yawInit)
     }
 
-    /// Perda do rastreamento → sem posição; volta com o mundo do AR "pulado" 1 m → a pose continua de onde estava.
-    func testRelocalizationJumpIsAbsorbed() {
+    /// Perda do rastreamento → sem posição; volta com o mundo do AR "pulado" 1 m → a pose segue o AR, como no Android
+    /// (o salto não é absorvido).
+    func testRelocalizationJumpIsNotAbsorbed() {
         var p = PositionTracker()
         var (o, t) = settle(&p, at: .zero, from: 1)                  // o primeiro quadro é a origem
         (o, t) = settle(&p, at: Vec3(0.2, 0, 0), from: t)
         XCTAssertEqual(o!.x, 0.2, accuracy: 1e-3)
         p.ingestFrame(cameraPosition: .zero, cameraZColumn: ahead, imuForward: imuAhead, angSpeed: 0, tracking: false, frameTime: t, arrivalTime: t)
         XCTAssertNil(p.sample(now: t + 0.01, heading0: 0))
-        (o, t) = settle(&p, at: Vec3(1.2, 0, 0), from: t + 0.5)
-        XCTAssertEqual(p.relocalizations, 1)
-        XCTAssertEqual(o!.x, 0.2, accuracy: 1e-3)
-        // movimento real depois da volta continua valendo
-        (o, _) = settle(&p, at: Vec3(1.3, 0, 0), from: t)
-        XCTAssertEqual(o!.x, 0.3, accuracy: 1e-3)
+        (o, _) = settle(&p, at: Vec3(1.2, 0, 0), from: t + 0.5)
+        XCTAssertEqual(o!.x, 1.2, accuracy: 1e-3)
     }
 
     /// Volta com deslocamento pequeno (movimento possível) não é tratada como relocalização.
@@ -412,7 +409,6 @@ final class PositionTrackerTests: XCTestCase {
         let (_, t) = settle(&p, at: .zero, from: 1)
         p.ingestFrame(cameraPosition: .zero, cameraZColumn: ahead, imuForward: imuAhead, angSpeed: 0, tracking: false, frameTime: t, arrivalTime: t)
         let (o, _) = settle(&p, at: Vec3(0.1, 0, 0), from: t + 0.2)
-        XCTAssertEqual(p.relocalizations, 0)
         XCTAssertEqual(o!.x, 0.1, accuracy: 1e-3)
     }
 
@@ -681,5 +677,18 @@ final class PassthroughSyncTests: XCTestCase {
         XCTAssertEqual(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 720, eyeAspect: 2)!,
                        Float(2 * atan(480.0 / 720.0) * 180 / .pi), accuracy: 1e-3)
         XCTAssertNil(VRRenderer.cameraFovDeg(imageW: 1920, imageH: 1440, fy: 0, eyeAspect: 1))
+    }
+
+    /// Centro óptico no olho: no meio da imagem = centro do olho; deslocado = desloca na mesma escala do fundo.
+    func testCameraCenterNdcFollowsTheBackgroundCrop() {
+        let mid = VRRenderer.cameraCenterNdc(imageW: 1920, imageH: 1440, cx: 960, cy: 720, eyeAspect: 0.9, flip: false)
+        XCTAssertEqual(mid.x, 0, accuracy: 1e-6); XCTAssertEqual(mid.y, 0, accuracy: 1e-6)
+        // 4:3 num olho de proporção 0,9: escala x = (4/3)/0,9; cx 1 % à direita → 0,02 × escala; cy acima → y positivo
+        let o = VRRenderer.cameraCenterNdc(imageW: 1920, imageH: 1440, cx: 979.2, cy: 705.6, eyeAspect: 0.9, flip: false)
+        XCTAssertEqual(o.x, 0.02 * (4.0 / 3.0) / 0.9, accuracy: 1e-5)
+        XCTAssertEqual(o.y, 0.02, accuracy: 1e-5)
+        let f = VRRenderer.cameraCenterNdc(imageW: 1920, imageH: 1440, cx: 979.2, cy: 705.6, eyeAspect: 0.9, flip: true)
+        XCTAssertEqual(f.x, -o.x, accuracy: 1e-6); XCTAssertEqual(f.y, -o.y, accuracy: 1e-6)
+        XCTAssertEqual(VRRenderer.cameraCenterNdc(imageW: 1920, imageH: 1440, cx: -1, cy: -1, eyeAspect: 1, flip: false), .zero)
     }
 }

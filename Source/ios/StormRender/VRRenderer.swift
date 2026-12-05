@@ -71,13 +71,15 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
 
     private let videoLock = NSLock()
     private var pendingVideo: CVPixelBuffer?
-    private var pendingCamera: (CVPixelBuffer, Bool, Float)?
+    private var pendingCamera: (CVPixelBuffer, Bool, Float, SIMD2<Float>)?
     private var currentY: CVMetalTexture?, currentC: CVMetalTexture?
     private var camY: CVMetalTexture?, camC: CVMetalTexture?
     private var camFlip = false
     private var camAspect: Float = 4.0 / 3.0
     /// Distância focal vertical da câmera em pixels da imagem (intrínsecos); 0 = desconhecida.
     private var camFy: Float = 0, camH: Float = 0
+    /// Centro óptico (cx, cy) em pixels da imagem; negativo = desconhecido (usa o meio).
+    private var camC0 = SIMD2<Float>(-1, -1)
     private var videoAspect: Float = 16.0 / 9.0
     private var fpsCount = 0
     private var fpsT = ProcessInfo.processInfo.systemUptime
@@ -166,8 +168,21 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
 
     /// Quadro da câmera para o passthrough (thread qualquer); `flip180` quando a câmera está de cabeça para baixo;
     /// `fy` = distância focal vertical em pixels (intrínsecos), para desenhar a cena com a projeção real da câmera.
-    public func setCamera(_ pb: CVPixelBuffer, flip180: Bool, fy: Float = 0) {
-        videoLock.lock(); pendingCamera = (pb, flip180, fy); videoLock.unlock()
+    /// `center` = centro óptico (cx, cy) em pixels da imagem, para a projeção ficar inteira como a do ARCore.
+    public func setCamera(_ pb: CVPixelBuffer, flip180: Bool, fy: Float = 0, center: SIMD2<Float> = SIMD2(-1, -1)) {
+        videoLock.lock(); pendingCamera = (pb, flip180, fy, center); videoLock.unlock()
+    }
+
+    /// Onde o centro óptico da câmera aparece no olho (NDC), com o mesmo corte e giro do fundo (`vr_fs_v`: a imagem
+    /// preenche o olho com escala `sx`/`sy` e é girada 180° quando `flip`). A projeção da cena é deslocada para lá,
+    /// como `frame.camera.getProjectionMatrix` do ARCore inclui o centro óptico.
+    static func cameraCenterNdc(imageW: Float, imageH: Float, cx: Float, cy: Float, eyeAspect: Float, flip: Bool) -> SIMD2<Float> {
+        guard imageW > 0, imageH > 0, eyeAspect > 0, cx >= 0, cy >= 0 else { return .zero }
+        let camAspect = imageW / imageH
+        var sx: Float = 1, sy: Float = 1
+        if camAspect > eyeAspect { sx = camAspect / eyeAspect } else { sy = eyeAspect / camAspect }
+        let f: Float = flip ? -1 : 1
+        return SIMD2((cx / imageW - 0.5) * 2 * f * sx, -(cy / imageH - 0.5) * 2 * f * sy)
     }
 
     /// FOV vertical (graus) da parte da câmera que aparece num olho de proporção `aspect`, com o mesmo corte de
@@ -206,7 +221,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             videoFrames &+= 1
         }
         if let cam = cam, let p = planes(cam.0) {
-            camY = p.0; camC = p.1; camFlip = cam.1; camFy = cam.2
+            camY = p.0; camC = p.1; camFlip = cam.1; camFy = cam.2; camC0 = cam.3
             camH = Float(CVPixelBufferGetHeight(cam.0))
             camAspect = Float(CVPixelBufferGetWidth(cam.0)) / Float(max(CVPixelBufferGetHeight(cam.0), 1))
             cameraFrames &+= 1
@@ -350,7 +365,12 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private func drawScene(_ enc: MTLRenderCommandEncoder, _ input: VRFrameInput, eye: Int, aspect: Float, fov: Float,
                            _ yTex: MTLTexture?, _ cTex: MTLTexture?) {
         let shift = eye < 0 ? 0 : VRMath.eyeShift(ipdMm: optics.ipdMm, eye: eye)
-        vp = VRMath.perspective(fovYDeg: fov, aspect: aspect) * VRMath.view(eyeToScene: input.eyeToScene, head: input.head, shift: shift)
+        var proj = VRMath.perspective(fovYDeg: fov, aspect: aspect)
+        if passthrough, camY != nil, camFy > 0 {                     // modo câmera: projeção com o centro óptico real
+            let o = Self.cameraCenterNdc(imageW: camAspect * camH, imageH: camH, cx: camC0.x, cy: camC0.y, eyeAspect: aspect, flip: camFlip)
+            proj.columns.2.x -= o.x; proj.columns.2.y -= o.y             // x_ndc = (f/a · x)/(−z) + o.x
+        }
+        vp = proj * VRMath.view(eyeToScene: input.eyeToScene, head: input.head, shift: shift)
         let sc = room.screen
         let xf = sc.transform
         xfA = xf.a; xfB = SIMD4(xf.b, 0)

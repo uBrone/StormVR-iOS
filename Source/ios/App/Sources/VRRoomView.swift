@@ -10,7 +10,7 @@ import SwiftUI
 import UIKit
 import simd
 
-/// Ajustes da Sala VR (SharedPreferences "vrroom" do Android: mesmas chaves; a tela usa "ios.*" para largura/distância).
+/// Ajustes da Sala VR (SharedPreferences "vrroom" do Android: mesmas chaves; largura, distância e curva da telona não são salvas, como lá).
 struct VRPrefs {
     private let d = UserDefaults(suiteName: "vrroom") ?? .standard
     struct Values {
@@ -30,9 +30,7 @@ struct VRPrefs {
         var v = Values()
         v.optics.ipdMm = f("ipd", 64); v.optics.sepMm = f("sep", 0); v.optics.fovDeg = f("fov", 90)
         v.optics.k1 = f("k1", 0); v.optics.k2 = f("k2", 0); v.optics.clamp()
-        v.screen.width = min(max(f("ios.width", 3.6), 1.2), 7.5)
-        v.screen.distance = min(max(f("ios.dist", 3), 1.5), 4.5)
-        v.screen.curved = d.object(forKey: "ios.curved") == nil ? true : d.bool(forKey: "ios.curved")
+        // largura, distância e curva NÃO são salvas (como no Android: voltam a 3,6 m, 3,0 m e curva ao abrir a Sala)
         v.screen.az = min(max(f("scraz", 0), -180), 180); v.screen.el = min(max(f("screl", 0), -80), 80)
         v.screen.yaw = min(max(f("scryaw", 0), -180), 180); v.screen.pitch = min(max(f("scrpitch", 0), -180), 180)
         v.screen.roll = min(max(f("scrroll", 0), -180), 180)
@@ -47,7 +45,6 @@ struct VRPrefs {
     func save(_ v: Values) {
         d.set(v.optics.ipdMm, forKey: "ipd"); d.set(v.optics.sepMm, forKey: "sep"); d.set(v.optics.fovDeg, forKey: "fov")
         d.set(v.optics.k1, forKey: "k1"); d.set(v.optics.k2, forKey: "k2")
-        d.set(v.screen.width, forKey: "ios.width"); d.set(v.screen.distance, forKey: "ios.dist"); d.set(v.screen.curved, forKey: "ios.curved")
         d.set(v.screen.az, forKey: "scraz"); d.set(v.screen.el, forKey: "screl")
         d.set(v.screen.yaw, forKey: "scryaw"); d.set(v.screen.pitch, forKey: "scrpitch"); d.set(v.screen.roll, forKey: "scrroll")
         d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
@@ -115,8 +112,10 @@ final class VRPassthroughFeed: CameraFrameConsumer {
         if lat >= 0.003 && lat <= 0.25 { latency = 0.8 * latency + 0.2 * lat }
         lastFrame = now
         lock.unlock()
-        let fy = frame.intrinsics.map { Float($0.columns.1.y) } ?? 0
-        renderer?.setCamera(frame.pixelBuffer, flip180: frame.orientation == .down, fy: fy)
+        let k = frame.intrinsics
+        let fy = k.map { Float($0.columns.1.y) } ?? 0
+        let c = k.map { SIMD2(Float($0.columns.2.x), Float($0.columns.2.y)) } ?? SIMD2(-1, -1)
+        renderer?.setCamera(frame.pixelBuffer, flip180: frame.orientation == .down, fy: fy, center: c)
     }
 
     /// Instante cuja rotação combina com a imagem na tela (`VrRenderer.updateHead`: agora − atraso − 12 ms), ou nil
@@ -221,7 +220,7 @@ final class VRSessionModel: ObservableObject {
             : nil
         var c = HeadTrackingSession.Config(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
                                            mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
-                                           rateHz: settings.rateHz, hands: hands)
+                                           rateHz: min(max(settings.rateHz, 50), 120), hands: hands)   // headHz = rateHz.coerceIn(50, 120)
         c.cameraAlways = kind == .room && prefsV.passthrough
         return HeadTrackingSession(config: c)
     }
@@ -707,8 +706,6 @@ struct VRRoomScreen: View {
                 slider("Lente k2", $model.prefsV.optics.k2, 0...1, "%.2f")
                 slider("Distância entre as imagens", $model.prefsV.optics.sepMm, -20...20, "%.1f mm")
                 if model.kind == .room {
-                    slider("Distância da tela", $model.prefsV.screen.distance, 1.5...4.5, "%.1f m")
-                    slider("Largura da tela", $model.prefsV.screen.width, 1.2...7.5, "%.1f m")
                     slider("Tolerância do clique", $model.prefsV.tolPct, 0...100, "%.0f %%")
                     toggle("Tela curva", $model.prefsV.screen.curved)
                     toggle("Clicar olhando (1,2 s)", $model.prefsV.dwell)

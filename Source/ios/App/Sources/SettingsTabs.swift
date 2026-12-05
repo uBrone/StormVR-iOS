@@ -76,8 +76,9 @@ struct RoomSettingsView: View {
                 Toggle("Mãos pela câmera", isOn: $handsOn).onChange(of: handsOn) { settings.handsOn = $0 }
                 Toggle("Duas mãos", isOn: $twoHands).onChange(of: twoHands) { settings.twoHands = $0 }
                 VStack(alignment: .leading) {
-                    Text(String(format: "Escala das mãos: %.2f", handScale))
-                    Slider(value: $handScale, in: 0.3...3) { e in if !e { settings.handScale = handScale } }
+                    // VrRoomActivity: barra 80–130% (guarda 0,3–3)
+                    Text("Tamanho da mão (calibra a distância das mãos): \(Int((handScale * 100).rounded()))%")
+                    Slider(value: $handScale, in: 0.8...1.3, step: 0.01) { e in if !e { settings.handScale = handScale } }
                 }
             }
             Section(header: Text("Extras do 3DoF"), footer: Text("Inclinar a cabeça vira deslocamento lateral; o barômetro estima quando você agacha. No iPhone o barômetro é o CMAltimeter (altitude relativa).")) {

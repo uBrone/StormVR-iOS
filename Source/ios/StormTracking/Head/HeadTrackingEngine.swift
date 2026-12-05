@@ -172,7 +172,6 @@ public final class HeadTrackingEngine {
         public var timestampCorrections: UInt64 = 0
         public var arTracking: ARTrackingSummary = .notAvailable
         public var positionFresh = false
-        public var relocalizations = 0
         public var yawOffsetDegrees: Double = 0
         public var cameraLatencyMs: Double = 0
         public var convention: AttitudeConventionCheck = AttitudeConventionCheck()
@@ -337,7 +336,6 @@ public final class HeadTrackingEngine {
         guard mode == .sixDoF else { return }
         position.ingestFrame(cameraPosition: a.position, cameraZColumn: a.zColumn, imuForward: lastImuForward,
                              angSpeed: angSpeed, tracking: a.tracking.isNormal, frameTime: a.frameTime, arrivalTime: a.arrivalTime)
-        snap.relocalizations = position.relocalizations
         snap.yawOffsetDegrees = position.yawOff * 180 / .pi
         snap.cameraLatencyMs = position.cameraLatency * 1000
     }
@@ -405,8 +403,7 @@ public final class HeadTrackingEngine {
 
     /// Pose olho → cena para um quadro de câmera, com o "olho" = câmera da imagem girada em pé para `landscape`.
     /// - 6DoF com o ARKit rastreando e origem definida: pela pose do ARKit no instante do quadro, como
-    ///   `VrRenderer.eyeToSceneFromAr` (eixos do AR → cena, giro `heading0 − yawOff`, origem `raw0`), com o mesmo
-    ///   deslocamento de relocalização absorvido da posição da cabeça (`rebase`), para mãos e cabeça não se separarem.
+    ///   `VrRenderer.eyeToSceneFromAr` (eixos do AR → cena, giro `heading0 − yawOff`, origem `raw0`).
     /// - Senão (3DoF, ou AR perdido): pela rotação do giroscópio e a posição atual da cabeça, como `invert(view)`.
     public func handPose(cameraToWorld m: simd_float4x4?) -> ScenePose { handFrame(cameraToWorld: m).pose }
 
@@ -422,7 +419,7 @@ public final class HeadTrackingEngine {
             let cam = Mat3.columns(Vec3(Double(m.columns.0.x), Double(m.columns.0.y), Double(m.columns.0.z)),
                                    Vec3(Double(m.columns.1.x), Double(m.columns.1.y), Double(m.columns.1.z)),
                                    Vec3(Double(m.columns.2.x), Double(m.columns.2.y), Double(m.columns.2.z)))
-            let t = HeadFrames.arRaw(Vec3(Double(m.columns.3.x), Double(m.columns.3.y), Double(m.columns.3.z))) + position.rebase - position.raw0
+            let t = HeadFrames.arRaw(Vec3(Double(m.columns.3.x), Double(m.columns.3.y), Double(m.columns.3.z))) - position.raw0
             return (ScenePose(rotation: a * arToRaw * cam * upright, translation: a * t), rot)
         }
         return (ScenePose(rotation: sceneCamera * upright, translation: headScene), rot)
