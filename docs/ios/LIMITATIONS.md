@@ -100,8 +100,8 @@
 
 ### L-11 — Ogg Vorbis (`.egg`/`.ogg` dos mapas)
 - **Causa:** o AVFoundation não decodifica Ogg Vorbis; o `MediaPlayer` do Android decodifica.
-- **Alternativa:** `libogg` + `libvorbis` (BSD), decodificando para PCM e tocando com `AVAudioEngine`.
-- **Equivalência:** Total, com a biblioteca.
+- **Alternativa (adotada na Fase 8):** stb_vorbis 1.25 (domínio público/MIT, um arquivo C em `StormStreaming/Native/third_party`), decodificando para PCM e tocando com `AVAudioEngine`. Substitui a ideia inicial de `libogg` + `libvorbis`.
+- **Equivalência:** Total (implementada; falta ouvir no aparelho).
 
 ### L-12 — Permissão de Rede Local
 - **Causa:** o iOS 14+ pede consentimento para tráfego na LAN. Exige `NSLocalNetworkUsageDescription` (e `NSBonjourServices`, se houver mDNS).

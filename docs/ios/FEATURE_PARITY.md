@@ -19,6 +19,61 @@
 | Config / diag. (F-SET, F-DIAG) | 3 | 3 | 0 | 0 | 0 |
 | Android-only (F-AND) | 3 | 0 | 0 | 1 | 2 |
 
+## Estado consolidado na Fase 8 (2026-12-04)
+
+> Esta tabela **substitui** as linhas "Impl./Valid." das seções 1–9 abaixo para os itens listados. Essas linhas ficaram congeladas no estado da Fase 5. Termos: `IMPLEMENTED` = está no código; `BUILD_VERIFIED` = compila no CI e tem testes automáticos (CI __CI__); `DEVICE_VERIFIED` = validado no aparelho (só o que o usuário confirmou nos roteiros das Fases 6 e 7); `PENDING` = falta a validação física. Detalhes: `PHASE_8_REPORT.md`.
+
+| Item | Implementação | Validação física |
+|---|---|---|
+| F-VR-01 Estéreo, IPD, separação | BUILD_VERIFIED (Fase 7) | parcial (Fase 7, sem VR Box); IPD e separação PENDING (P7-3) |
+| F-VR-02 Lente e FOV | BUILD_VERIFIED (Fase 7) | PENDING (P7-3, precisa do VR Box) |
+| F-VR-03 Sala 3D | BUILD_VERIFIED (Fase 7) | DEVICE_VERIFIED (Fase 7, item 1) |
+| F-VR-04 Telona: curva/plana, órbita, redimensionar, mover | BUILD_VERIFIED (Fase 8: cantos, barra de mover, curva) | PENDING (P8-1) |
+| F-VR-05 Cabeça 3DoF e recentro | BUILD_VERIFIED (Fase 4) | DEVICE_VERIFIED (Fase 7, item 2) |
+| F-VR-06 6DoF (ARKit) | BUILD_VERIFIED (Fase 4) | PENDING (P4-1, P4-2) |
+| F-VR-07 Extras 3DoF (inclinar, barômetro) | BUILD_VERIFIED (Fase 8; barômetro = `CMAltimeter`) | PENDING (P8-4) |
+| F-VR-08 Passthrough | BUILD_VERIFIED (Fase 8, **monocular**) | PENDING (P8-1) |
+| F-VR-09 Modo leve | BUILD_VERIFIED (Fase 8, escala 0,7) | PENDING |
+| F-VR-10 Tela cheia com multitoque | BUILD_VERIFIED (Fase 8) | PENDING |
+| F-VR-11 Conteúdo 3D SBS | BUILD_VERIFIED (Fase 8) | PENDING |
+| F-VR-12 Dwell 1200 ms | BUILD_VERIFIED (Fase 8) | PENDING (P8-1) |
+| F-VR-13 Teclado VR (F-keys, Win, poke) | BUILD_VERIFIED (Fase 8) | PENDING (P8-1) |
+| F-VR-14 Barra de ferramentas e painéis | BUILD_VERIFIED (Fase 8) | PENDING (P8-1) |
+| F-HT-05 Pinça, cursor, arrastar | BUILD_VERIFIED (Fase 8: One Euro, congelamento, zona morta) | clique DEVICE_VERIFIED (Fase 7, item 4); mira nova PENDING (P7-1) |
+| F-HT-06 Digitar com o indicador | BUILD_VERIFIED (Fase 8) | PENDING |
+| F-HT-07 Mãos em 3D | BUILD_VERIFIED (Fase 7) | DEVICE_VERIFIED (Fase 7, item 3) |
+| F-HT-09 Controle de pontos 6DoF | NOT_STARTED | — |
+| F-PC-02 Modo PC na sala | BUILD_VERIFIED (Fase 7) | PENDING (P7-2, `P7-2_ROTEIRO_STEAMVR.md`) |
+| F-ML-05 Iniciar/retomar/encerrar | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
+| F-ML-06 Vídeo por hardware | BUILD_VERIFIED (Fase 6) | HEVC 1080p DEVICE_VERIFIED (Fase 6); 15 min PENDING (P6-2) |
+| F-ML-07 Áudio Opus | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
+| F-ML-08 Resolução, FPS, bitrate | BUILD_VERIFIED (Fase 6; aba Moonlight na Fase 8) | PENDING |
+| F-ML-09 Mouse e toque nativo | BUILD_VERIFIED (Fases 6 e 8) | mouse DEVICE_VERIFIED (Fase 6); toque nativo PENDING (P6-5) |
+| F-ML-10 Teclado para o PC | BUILD_VERIFIED (Fase 8: texto e VK pela sala) | PENDING (P8-1) |
+| F-ML-11 Gamepad → Xbox 360 (Start 2×) | BUILD_VERIFIED (Fase 8, `StreamPad`) | PENDING (P6-4) |
+| F-ML-12 Stream na telona + laser/pinça | BUILD_VERIFIED (Fases 7 e 8) | DEVICE_VERIFIED (Fase 7, itens 1 e 4) |
+| F-ML-13 Tela cheia fora da VR | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
+| F-ML-14 Keep-alive por IDR (1,2 s) | BUILD_VERIFIED (Fase 6) | PENDING |
+| F-CTL-01 ESP32 por BLE | BUILD_VERIFIED (Fase 8; parser testado; comando de calibrar não portado) | PENDING (P8-3) |
+| F-CTL-02 BtForward | NOT_STARTED | — |
+| F-CTL-03 Controles por UDP | BUILD_VERIFIED (Fase 8, unicast 5555/5558) | PENDING (P8-3) |
+| F-CTL-04 Modo controle 3DoF | BUILD_VERIFIED (Fase 8) | PENDING (P8-3) |
+| F-CTL-05 Modo controle 6DoF | NOT_STARTED | — |
+| F-CTL-06 Botões de volume | BLOCKED (L-07) | — |
+| F-CTL-07 Gamepad | BUILD_VERIFIED (Fase 8; remapeamento pelos Ajustes do iOS) | PENDING |
+| F-CTL-08 Joy-Cons | IMPLEMENTED pelo GameController (como qualquer gamepad; sem código específico) | PENDING |
+| F-CTL-09 Dedos como controles (FingerAim) | BUILD_VERIFIED (Fase 8, StormSaber) | PENDING |
+| F-CTL-10 ControllerHub | BUILD_VERIFIED (Fase 8; também como lasers na sala) | PENDING (P8-3) |
+| F-UI-01 Navegador na tela VR | NOT_STARTED (L-08) | — |
+| F-UI-02 TV (TvHome) | IN_PROGRESS (Moonlight e StormSaber; falta o navegador) | PENDING |
+| F-UI-04 Abas de configuração | BUILD_VERIFIED (Fase 8) | PENDING |
+| F-UI-06 Tela imersiva | BUILD_VERIFIED (barras ocultas nas telas VR) | DEVICE_VERIFIED (Fase 7) |
+| F-SAB-01 Músicas e ZIP | BUILD_VERIFIED (Fase 8) | PENDING (P8-2) |
+| F-SAB-02 Jogabilidade | BUILD_VERIFIED (Fase 8) | PENDING (P8-2) |
+| F-SAB-03 Áudio sincronizado | BUILD_VERIFIED (Fase 8, stb_vorbis + AVAudioEngine) | PENDING (P8-2) |
+| F-SAB-04 StormSaber + atribuição | IN_PROGRESS (independente pronto; dentro da telona e ponteiro do sabre nos menus faltam) | PENDING (P8-2) |
+| F-DIAG-02 Licenças | BUILD_VERIFIED (stb_vorbis e OpenSaberVR na Fase 8) | PENDING |
+
 ## Pendências explícitas do encerramento da Fase 3
 
 Referência estável: commit **3440e0b**, build 8, CI **47335455197**, tag `v0.2.0-ios-phase3`, IPA `artifacts/phase3-final/StormVR-3440e0b-unsigned.ipa` (SHA-256 `0e542e802e1b1b71b9d18a04cd63bea75a562157e23e36b30baa8dfda74c25e0`). **Nenhuma pendência abaixo está resolvida ou validada fisicamente.**

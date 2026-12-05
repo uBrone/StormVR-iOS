@@ -1,6 +1,7 @@
 import GameController
 import MetalKit
 import StormCore
+import StormInput
 import StormRender
 import StormStreaming
 import StormTracking
@@ -60,6 +61,7 @@ final class VRRoomBridge: VRRoomSink {
     func typeText(_ s: String) { input.text(s) }
     func virtualKey(_ vk: Int) { input.vk(vk) }
     func toolbar(_ b: VRToolbarLayout.Button) { onToolbar?(b) }
+    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { input.gripRight(k, pressed: pressed, u: u, v: v) }
 }
 
 /// Quadros da câmera para o passthrough (consumidor da câmera compartilhada: sem segunda captura).
@@ -111,6 +113,7 @@ final class VRSessionModel: ObservableObject {
     private var lastFrame = ProcessInfo.processInfo.systemUptime
     private var lastStart = 0.0
     private var hatNext = 0.0
+    private var hubHave = [false, false], hubYaw0: [Float] = [0, 0], hubSY: [Float] = [0, 0], hubSP: [Float] = [0, 0]
     let landscape: HeadsetLandscape
 
     init(kind: Kind, client: NvHTTPClient, app: NvApp, store: MoonlightStore) {
@@ -162,6 +165,7 @@ final class VRSessionModel: ObservableObject {
         if let e = t.start() { status = "Rastreamento: \(e)" }
         t.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: settings.extrasToSteam)
         t.cameraHub?.add(feed)
+        if kind == .room { ControllerHub.shared.start() }
         updateToggles()
     }
 
@@ -244,6 +248,7 @@ final class VRSessionModel: ObservableObject {
         inp.handValid = h.valid; inp.handPinch = h.pinch; inp.handClosing = h.closing; inp.handRatio = h.ratio; inp.handPts = h.pts
         inp.now = now; inp.dt = dt
         handlePad(&inp, now: now, dt: dt)
+        hubControllers(&inp, now: now, dt: dt)
         room.update(inp)
         screenInput.step(dt: dt)
         return f
@@ -280,6 +285,35 @@ final class VRSessionModel: ObservableObject {
         var step = changed && (dx != 0 || dy != 0)
         if step { hatNext = now + 0.35 } else if (dx != 0 || dy != 0) && now >= hatNext { step = true; hatNext = now + 0.11 }
         room.dpad(dx: dx, dy: dy, dt: dt, step: step)
+    }
+
+    /// Controles ESP32/celular (`updateHubControllers`): yaw relativo à conexão, suavização adaptativa, direção na cena.
+    private func hubControllers(_ inp: inout VRRoomInput, now: Double, dt: Float) {
+        for i in 0..<2 {
+            let c = ControllerHub.shared.hand(left: i == 0)
+            guard c.active(now: now) else {
+                if hubHave[i] { toast = "Controle \(i == 0 ? "esquerdo" : "direito") desconectado" }
+                hubHave[i] = false; continue
+            }
+            if !hubHave[i] {
+                hubHave[i] = true; hubYaw0[i] = c.yaw; hubSY[i] = 0; hubSP[i] = c.pitch
+                toast = "Controle \(i == 0 ? "esquerdo" : "direito") conectado (\(c.source))"
+            }
+            var yaw = c.yaw - hubYaw0[i]
+            while yaw > 180 { yaw -= 360 }
+            while yaw < -180 { yaw += 360 }
+            var ey = yaw - hubSY[i]
+            while ey > 180 { ey -= 360 }
+            while ey < -180 { ey += 360 }
+            let ep = c.pitch - hubSP[i], err = (ey * ey + ep * ep).squareRoot()
+            let al = 1 - exp(-min(max(dt, 0.001), 0.05) / (0.05 / (1 + err / 6)))
+            hubSY[i] += ey * al; hubSP[i] += ep * al
+            let yr = hubSY[i] * .pi / 180, pr = hubSP[i] * .pi / 180
+            inp.ctlActive[i] = true
+            inp.ctlDir[i] = SIMD3(-sin(yr) * cos(pr), cos(yr) * cos(pr), sin(pr))     // yaw + = esquerda
+            inp.ctlButtons[i] = c.buttons
+            inp.ctlJoyY[i] = c.joyY
+        }
     }
 
     private func sendPadToPC() {
@@ -377,6 +411,7 @@ final class VRSessionModel: ObservableObject {
         room.releaseTouches()
         screenInput.releaseAll()
         tracking?.cameraHub?.remove(feed)
+        if kind == .room { ControllerHub.shared.stop() }
         tracking?.stop(reason: "saiu da sessão VR")
         let s = stream
         Task.detached(priority: .userInitiated) { if endOnPC { await s.endSession() } else { s.stop() } }

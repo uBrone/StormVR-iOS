@@ -98,6 +98,9 @@ No iPhone SE 2 sem VR Box: Sala VR com o desktop, perspectiva pela cabeça, mão
 sair/encerrar ✅. Mira das mãos difícil (P7-1, segue na Fase 8). **SteamVR estéreo NÃO validado** (P7-2).
 Evidência: `PHASE_7_REPORT.md`.
 
+## Fase 8 (em andamento)
+Implementado e coberto por testes automáticos (ver `PHASE_8_REPORT.md`): interação da sala (mira com One Euro, pinça, arrasto, cantos, barra, teclado, dwell), entrada da telona (MoonlightPane), MoonPad, extras do 3DoF, StormSaber (mapas, ZIP, jogo), controles ESP32 (UDP/BLE) e modo controle. **Nada da Fase 8 foi validado fisicamente ainda.**
+
 ## Pendências abertas (não validadas)
 | # | Pendência | Fase |
 |---|---|---|
@@ -114,10 +117,14 @@ Evidência: `PHASE_7_REPORT.md`.
 | P4-5 | Visual no SteamVR (VR View) | 4 |
 | P5-2, P5-3, P5-5..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
 | P6-2..P6-5 | Ver `PHASE_6_REPORT.md` §5 (15 min 1080p60, latência ponta a ponta, gamepad, toque nativo). Validados: vídeo HEVC 1080p, áudio, mouse, Desktop/Big Picture, sair/encerrar | 6 |
-| P7-1 | Mira das mãos difícil para usar o desktop (tratada na Fase 8) | 7 → 8 |
+| P7-1 | Mira das mãos difícil para usar o desktop: causa achada e corrigida na Fase 8 (One Euro, congelamento da pinça, zona morta); falta confirmar no aparelho | 7 → 8 |
 | P7-2 | Modo PC com SteamVR real (dois olhos, cena gira com a cabeça) | 7 |
 | P7-3 | Ajuste óptico no VR Box (IPD, FOV, k1/k2, distância entre imagens) | 7 |
 | P7-4 | Desempenho da Sala VR no iPhone SE 2020 | 7 |
+| P8-1 | Sala VR: clique, arrasto, redimensionar/mover, teclado (pinça e indicador), dwell, passthrough | 8 |
+| P8-2 | StormSaber no aparelho: importação, áudio .egg, sincronia, desempenho do desenho | 8 |
+| P8-3 | Modo controle e controles ESP32 (UDP e Bluetooth) com o SteamVR e com a Sala VR | 8 |
+| P8-4 | Extras do 3DoF (inclinar e barômetro) no SteamVR | 8 |
 | P4-6 | Pulo da cabeça no SteamVR durante o fallback 3DoF (driver original; mantido por decisão do usuário, L-25) | 4 |
 
 Arquivos originais do StormVR (433) conferidos por SHA-256 a cada build: nenhum foi alterado.

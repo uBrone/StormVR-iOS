@@ -13,10 +13,11 @@ final class ControllerHubTests: XCTestCase {
         // uma terceira não tem lugar
         XCTAssertNil(h.submit(key: "c", wantLeft: true, buttons: 0, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "C", now: 0.2))
         XCTAssertEqual(h.right.buttons, 1); XCTAssertEqual(h.left.buttons, 2)
-        // "a" some por mais de 600 ms: "c" pode ocupar a direita
-        XCTAssertEqual(h.submit(key: "b", wantLeft: false, buttons: 2, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "B", now: 0.9), true)
-        XCTAssertEqual(h.submit(key: "c", wantLeft: false, buttons: 3, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "C", now: 0.9), false)
-        XCTAssertEqual(h.summary(now: 0.95), "direita: C  |  esquerda: B")
+        // "a" some por mais de 600 ms: "b" volta para a mão que pediu (ControllerHub.kt: `slot != want && free(want)`)
+        // e "c" fica com a esquerda, que ficou livre
+        XCTAssertEqual(h.submit(key: "b", wantLeft: false, buttons: 2, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "B", now: 0.9), false)
+        XCTAssertEqual(h.submit(key: "c", wantLeft: false, buttons: 3, jx: 0, jy: 0, roll: 0, pitch: 0, yaw: 0, source: "C", now: 0.9), true)
+        XCTAssertEqual(h.summary(now: 0.95), "direita: B  |  esquerda: C")
     }
 
     func testSwapHands() {
@@ -28,8 +29,9 @@ final class ControllerHubTests: XCTestCase {
         let s = Float(sin(Double.pi / 4)), c = Float(cos(Double.pi / 4))
         let yaw = ControllerHub.quatToEuler(w: c, x: 0, y: 0, z: s)                 // 90° em z
         XCTAssertEqual(yaw.yaw, 90, accuracy: 1e-3); XCTAssertEqual(yaw.roll, 0, accuracy: 1e-3)
-        let pitch = ControllerHub.quatToEuler(w: c, x: 0, y: s, z: 0)
-        XCTAssertEqual(pitch.pitch, 90, accuracy: 1e-2)
+        // 60° em y (longe do ponto singular de 90°, onde o asin em Float perde precisão)
+        let pitch = ControllerHub.quatToEuler(w: Float(cos(Double.pi / 6)), x: 0, y: Float(sin(Double.pi / 6)), z: 0)
+        XCTAssertEqual(pitch.pitch, 60, accuracy: 1e-3)
     }
 
     func testUdpPacketFromPhoneAndFromLeftPort() {

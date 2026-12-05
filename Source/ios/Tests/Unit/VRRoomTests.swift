@@ -19,6 +19,7 @@ private final class RoomSink: VRRoomSink {
     func typeText(_ s: String) { calls.append("text \(s)") }
     func virtualKey(_ vk: Int) { calls.append("vk \(vk)") }
     func toolbar(_ b: VRToolbarLayout.Button) { calls.append("tb \(b.rawValue)") }
+    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { calls.append("grip \(k) \(pressed)") }
 }
 
 final class VRRoomControllerTests: XCTestCase {
@@ -164,6 +165,34 @@ final class VRRoomControllerTests: XCTestCase {
         room.pressKey(kb.keys.firstIndex { $0.lower == "F5" }!, now: 0)
         room.pressKey(kb.keys.firstIndex { $0.kind == .backspace }!, now: 0)
         XCTAssertEqual(sink.calls, ["text Ç", "text ç", "vk 13", "vk 116", "vk 8"])
+    }
+
+    /// Controle ESP32/celular como laser (`updateHubControllers`): nasce ao lado da cabeça, gatilho clica,
+    /// grip = botão direito sobre a janela, analógico rola, A pela tabela do gamepad.
+    func testControllerLaserClicksGripsAndScrolls() {
+        var i = VRRoomInput()
+        let o = SIMD3<Float>(0.22, 0.40, -0.35)
+        i.ctlActive = [false, true]
+        i.ctlDir = [SIMD3(0, 1, 0), simd_normalize(room.screen.point(s: 0, z: 0.5) - o)]
+        frames(i, 3)
+        XCTAssertEqual(room.lasers[1].hover, .win)
+        XCTAssertFalse(room.gazeOn)                                        // controle direito ativo: sem dwell
+        i.ctlButtons = [0, VRRoomController.btnTrigger]
+        frames(i, 1)
+        XCTAssertEqual(sink.downs.count, 1)
+        XCTAssertEqual(sink.downs[0].0, 1)
+        XCTAssertEqual(sink.downs[0].1, 0.5, accuracy: 0.01); XCTAssertEqual(sink.downs[0].2, 0.5, accuracy: 0.01)
+        i.ctlButtons = [0, VRRoomController.btnGrip]
+        frames(i, 1)
+        XCTAssertTrue(sink.calls.contains("up 1"))
+        XCTAssertTrue(sink.calls.contains("grip 1 true"))
+        i.ctlButtons = [0, 0]; i.ctlJoyY = [0, 0.9]
+        frames(i, 1)
+        XCTAssertTrue(sink.calls.contains("grip 1 false"))
+        XCTAssertTrue(sink.calls.contains("scroll true"))
+        i.ctlActive = [false, false]
+        frames(i, 1)
+        XCTAssertEqual(sink.calls.filter { $0.hasPrefix("scroll") }.count, 1)
     }
 
     func testGamepadShouldersScrollAndThumbTogglesKeyboard() {

@@ -16,6 +16,8 @@ public protocol VRRoomSink: AnyObject {
     func virtualKey(_ vk: Int)
     /// Botões que o app trata (6DoF, mãos, câmera, centrar, sair, Home…).
     func toolbar(_ b: VRToolbarLayout.Button)
+    /// Grip do controle ESP32/celular sobre a janela = botão direito do mouse (`gripRight`).
+    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float)
 }
 
 /// Filtro One Euro de 2 canais (HandTracker.kt:36), para a mira.
@@ -54,6 +56,11 @@ public struct VRRoomInput {
     public var l2: Float = 0, r2: Float = 0                // gatilhos do gamepad (0..1)
     public var lx: Float = 0, ly: Float = 0, rx: Float = 0, ry: Float = 0
     public var padToPC = false                             // gamepad mandando para o PC: gatilhos não clicam
+    /// Controles ESP32/celular (ControllerHub): direção já suavizada no referencial da cena, botões (bits KBT) e analógico.
+    public var ctlActive = [false, false]
+    public var ctlDir = [SIMD3<Float>](repeating: SIMD3(0, 1, 0), count: 2)
+    public var ctlButtons = [0, 0]
+    public var ctlJoyY: [Float] = [0, 0]
     public var now: Double = 0                             // s
     public var dt: Float = 0.016
     public init() {}
@@ -115,6 +122,9 @@ public final class VRRoomController {
     private var cur = [SIMD2<Float>](repeating: .zero, count: 2), frz = [SIMD2<Float>](repeating: .zero, count: 2)
     private var ref = [SIMD2<Float>](repeating: .zero, count: 2), off = [SIMD2<Float>](repeating: .zero, count: 2)
     private var lastMove = [0.0, 0.0]
+    private var hubPrevBtn = [0, 0]
+    private var gripHeld = [false, false]
+    private var hubScrollNext = 0.0
     private var rayOrigin = [SIMD3<Float>](repeating: .zero, count: 2)
     private var prevPressed = [false, false]
     private enum Drag { case none, mouse, resize, move, kbMove }
@@ -141,6 +151,7 @@ public final class VRRoomController {
     public func update(_ inp: VRRoomInput) {
         moveAim(inp)
         updateHands(inp)
+        updateControllers(inp)
         updateGaze(inp)
         updateGeom(inp)
         for i in 0..<2 { pick(i, inp) }
@@ -254,8 +265,48 @@ public final class VRRoomController {
         }
     }
 
+    /// Controles ESP32/celular como lasers (`updateHubControllers`): nascem ao lado da cabeça, gatilho/R2 clicam,
+    /// grip = botão direito na janela, A/B/X/Y/Start/L3 pela tabela do gamepad, analógico rola a página.
+    private func updateControllers(_ inp: VRRoomInput) {
+        let e = inp.head
+        for i in 0..<2 {
+            guard inp.ctlActive[i] else { hubPrevBtn[i] = 0; if gripHeld[i] { gripHeld[i] = false; let m = mousePos(i); sink?.gripRight(i, pressed: false, u: m.x / texW, v: m.y / texH) }; continue }
+            let o = SIMD3(e.x + (i == 0 ? -0.22 : 0.22), e.y + 0.40, e.z - 0.35)
+            lasers[i].fromHand = false; lasers[i].ballOn = false
+            lasers[i].origin = o; rayOrigin[i] = o
+            let d = inp.ctlDir[i]
+            if let h = screen.intersect(origin: o, direction: d / max(simd_length(d), 1e-4)) {
+                let ns = min(max(h.x, -7), 7), nz = min(max(h.y, -3), 3.6)
+                if abs(ns - lasers[i].ax) + abs(nz - lasers[i].az) > 0.002 { lastMove[i] = inp.now }
+                lasers[i].ax = ns; lasers[i].az = nz
+            }
+            let b = inp.ctlButtons[i]
+            if b & (Self.btnTrigger | Self.btnR2) != 0 { lasers[i].pressed = true }
+            let gripNow = b & Self.btnGrip != 0 && lasers[i].hover == .win
+            if gripNow != gripHeld[i] { gripHeld[i] = gripNow; let m = mousePos(i); sink?.gripRight(i, pressed: gripNow, u: m.x / texW, v: m.y / texH) }
+            let down = b & ~hubPrevBtn[i]
+            hubPrevBtn[i] = b
+            if down != 0 {                                                   // mesma tabela do gamepad (padButton)
+                if down & Self.btnA != 0 { padButton(.a, down: true, first: true, now: inp.now) }
+                if down & Self.btnB != 0 { padButton(.b, down: true, first: true, now: inp.now) }
+                if down & Self.btnX != 0 { padButton(.x, down: true, first: true, now: inp.now) }
+                if down & Self.btnY != 0 { padButton(.y, down: true, first: true, now: inp.now) }
+                if down & Self.btnStart != 0 { padButton(.start, down: true, first: true, now: inp.now) }
+                if down & Self.btnL3 != 0 { padButton(.thumb, down: true, first: true, now: inp.now) }
+            }
+            if !kbVisible && inp.now >= hubScrollNext && abs(inp.ctlJoyY[i]) > 0.6 {   // analógico = rolar a página
+                sink?.scroll(up: inp.ctlJoyY[i] > 0)
+                hubScrollNext = inp.now + 0.16
+            }
+        }
+    }
+
+    // bits dos botões do KbtPacket (os mesmos de Kbt.Button / protocol.h)
+    static let btnGrip = 1 << 0, btnTrigger = 1 << 1, btnA = 1 << 2, btnB = 1 << 3, btnX = 1 << 4, btnY = 1 << 5
+    static let btnStart = 1 << 6, btnL3 = 1 << 7, btnR2 = 1 << 8
+
     private func updateGaze(_ inp: VRRoomInput) {
-        gazeOn = dwell && !(inp.handsOn && inp.handState >= 3)
+        gazeOn = dwell && !inp.ctlActive[1] && !(inp.handsOn && inp.handState >= 3)
         guard gazeOn else { return }
         let e = inp.head
         lasers[1].fromHand = false
