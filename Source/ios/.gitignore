@@ -1,0 +1,23 @@
+# Arquivos gerados do porte iOS (vale só dentro de Source/ios; a raiz do projeto original não muda).
+/StormVR.xcodeproj/
+/App/Info.plist
+/Generated/
+/build/
+/ThirdParty/downloads/
+/ThirdParty/build/
+/Packages/*/.build/
+/Packages/*/.swiftpm/
+/Packages/StormStreaming/XCFrameworks/
+/Resources/Models/*.task
+/Resources/Licenses/generated/
+/Tests/Preservation/originals.local.sha256
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+.DS_Store
+__pycache__/
+*.pyc

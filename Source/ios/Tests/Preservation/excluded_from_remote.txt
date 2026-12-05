@@ -5,9 +5,16 @@
 #   secret          contém credenciais (SSID/senha de Wi-Fi do autor original). O hash NÃO é
 #                   publicado (permitiria testar senhas por força bruta); fica em originals.local.sha256.
 #   android-binary  binário pré-compilado usado só pelo build Android; hash publicado no manifesto.
+#   android-build   saída de compilação/IDE que o repositório original versiona; não é conferida
+#                   (muda a cada build do Android). Presente no fork do original, ausente aqui.
 secret          Source/esp32_firmware/include/config.h
 secret          Source/esp32_firmware/LEIA-ME.txt
 secret          Source/linux_droiddeck/COMPILAR_NO_DROIDDECK.md
 android-binary  Source/android/moonlightcore/src/main/jni/moonlight-core/openssl/*/*.a
 android-binary  Source/android/moonlightcore/src/main/jni/moonlight-core/libopus/*/*.a
 android-binary  Source/android/app/libs/*.jar
+android-build   Source/android/app/build/*
+android-build   Source/android/moonlightcore/build/*
+android-build   Source/android/.gradle/*
+android-build   Source/android/.idea/*
+android-build   Source/android/local.properties

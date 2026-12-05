@@ -8,7 +8,7 @@ import StormStreaming
 /// Reproduz o lado servidor do GameStream do Sunshine/Apollo (`src/nvhttp.cpp`) o bastante para exercitar o cliente
 /// iOS com TCP, TLS e certificado de cliente REAIS em 127.0.0.1: serverinfo, pareamento por PIN em 5 etapas, applist,
 /// appasset, launch/resume/cancel e unpair. NÃO prova compatibilidade com o Apollo real; isso só o teste no aparelho
-/// (docs/ios/historico/PHASE_3_DEVICE_TEST.md) demonstra. Usa as chaves SÓ DE TESTE de Tests/Golden/testkeys.
+/// (PHASE_3_DEVICE_TEST.md) demonstra. Usa as chaves SÓ DE TESTE de Tests/Golden/testkeys.
 final class MockApolloServer {
     enum PairingBehavior { case normal, anotherClientPairing }
 

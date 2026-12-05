@@ -14,6 +14,9 @@ existem só na cópia local e não vão para o repositório remoto.
 
   * categoria "android-binary": o hash fica no manifesto público; na cópia local o
     arquivo é conferido, no CI a ausência é aceita.
+  * categoria "android-build": saídas de compilação e da IDE que o repositório original
+    versiona (build/, .gradle/, .idea/, local.properties). Não entram no manifesto e não são
+    conferidas: mudam a cada build do Android e não fazem parte do código-fonte.
   * categoria "secret" (credenciais): o hash NÃO entra no manifesto público (permitiria
     testar senhas por força bruta); fica em originals.local.sha256, ignorado pelo Git.
 
@@ -118,7 +121,7 @@ def read_manifest(path):
 
 def generate(upstream_tree=None):
     excl = exclusions()
-    files = present_originals(excl)
+    files = [p for p in present_originals(excl) if excluded_category(p, excl) != "android-build"]
     if upstream_tree:
         tree = json.load(open(upstream_tree, encoding="utf-8"))
         if tree.get("truncated"):
@@ -161,7 +164,7 @@ def verify():
                 unchecked_secret.append(p)
         elif sha256(p) != digest:
             changed.append(p)
-    extra = sorted(present - set(expected))
+    extra = sorted(p for p in present - set(expected) if excluded_category(p, excl) != "android-build")
     for label, items in (("AUSENTES", missing), ("NOVOS (não previstos)", extra), ("ALTERADOS", changed)):
         if items:
             print("%s: %d" % (label, len(items)))

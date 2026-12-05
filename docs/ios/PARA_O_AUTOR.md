@@ -144,9 +144,13 @@ A situação de cada item do app Android está em [`FEATURE_PARITY.md`](FEATURE_
 
 ## 9. Mapa dos documentos
 
-Na raiz de `docs/ios/` ficam só os documentos de leitura; o resto está em três pastas:
-`tecnico/` (como o app funciona por dentro), `testes/` (roteiros e resultados no aparelho) e `historico/` (relatórios de
-cada fase, só para consulta).
+Na raiz de `docs/ios/` ficam só os documentos de leitura; o resto está em duas pastas: `tecnico/` (como o app
+funciona por dentro) e `testes/` (roteiros e resultados no aparelho).
+
+Alguns documentos citam relatórios de fase (`PHASE_2_REPORT.md` a `PHASE_8_REPORT.md`, `PHASE_3_REVIEW*.md`,
+`PHASE_4_DEVICE_*.md`). Eles são o diário do desenvolvimento e ficaram no repositório de trabalho, fora deste. O que
+importa deles está resumido em [`VALIDATION_SUMMARY.md`](testes/VALIDATION_SUMMARY.md) e em
+[`REGISTRO_DO_PORT.md`](REGISTRO_DO_PORT.md); se quiser algum, é só pedir.
 
 | Documento | Para quê |
 |---|---|
@@ -165,6 +169,5 @@ cada fase, só para consulta).
 | [`HEAD_TRACKING.md`](tecnico/HEAD_TRACKING.md), [`HAND_TRACKING.md`](tecnico/HAND_TRACKING.md) | cabeça e mãos em detalhe |
 | [`AUDIT.md`](tecnico/AUDIT.md) | a auditoria do código Android feita antes do porte (Fase 1) |
 | [`TEST_PLAN.md`](testes/TEST_PLAN.md), [`P7-2_ROTEIRO_STEAMVR.md`](testes/P7-2_ROTEIRO_STEAMVR.md) | como cada parte é provada e o roteiro do SteamVR |
-| [`historico/`](historico/) | relatórios de cada fase (para consulta, não precisa ler) |
 
 Última atualização: 2026-12-05.
