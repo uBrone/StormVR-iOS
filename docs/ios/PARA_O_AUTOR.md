@@ -46,6 +46,7 @@ iPhone**. Os outros documentos de `docs/ios/` aprofundam cada parte e estão lis
 | `Prefs.kt` | `StormCore/StormSettings.swift` (e `VRPrefs` em `VRRoomView.swift` para o `vrroom`) |
 | `HeadTracker.kt`, `ArPose6.kt`, `HeadExtras.kt`, `PoseSender.kt`, `PoseService.kt` | `StormTracking/Head/*` (ARKit no lugar do ARCore) |
 | `vrroom/HandTracker.kt`, `HandPrior.kt` | `StormTracking/Hands/*` (MediaPipe HandLandmarker, o mesmo modelo) |
+| `vrroom/DotDetector.kt`, `DotPattern.kt` | `StormTracking/Hands/DotDetector.swift`, `StormCore/DotPattern.swift` (desenho em `App/Sources/ControllerModeView.swift`) |
 | `vrroom/PcLink.kt` | `StormCore/PCLink/*` e `StormCore/Protocol/*` |
 | `vrroom/VrRoomActivity.kt`, `VrState.kt` | `App/Sources/VRRoomView.swift` (sessão, entradas, barra), `VRRoomStartPanel.swift` (tela inicial da Sala), `VRBrowser.swift` (navegador) |
 | `vrroom/VrRenderer.kt` | `StormRender/VRRenderer.swift` (Metal no lugar do GLES) |
@@ -107,6 +108,7 @@ funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculo
 - tela inicial da Sala com as abas;
 - Modo PC/SteamVR com cabeça e mãos de verdade (roteiro em [`P7-2_ROTEIRO_STEAMVR.md`](P7-2_ROTEIRO_STEAMVR.md));
 - controles ESP32 (BLE e Wi-Fi), BtForward, modo controle de outro celular e gamepad → Xbox 360;
+- controle 6DoF com bolinhas (detecção na câmera do headset e calibração);
 - StormSaber jogando de verdade (áudio, ritmo), avulso e dentro da telona;
 - extras do 3DoF (inclinar, barômetro);
 - transmissão longa (15 min).
@@ -116,7 +118,7 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](PHASE_8_CHECKLIST.md) e e
 
 ## 6. O que ainda não foi portado
 
-- Controle 6DoF com bolinhas (`DotDetector`/`DotPattern`) e o modo controle 6DoF.
+- A posição 6DoF do celular-controle pela câmera dele mesmo ("ARCore" no modo controle). As bolinhas já foram portadas.
 - Mover e redimensionar os botões do controle na tela.
 - O Modo PC abrir pelo "Abrir rastreamento 6DoF" como no Android: hoje ele abre pela tela Moonlight.
 
