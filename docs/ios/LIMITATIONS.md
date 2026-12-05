@@ -87,6 +87,7 @@
   - Entrada: injeção JavaScript (`PointerEvent`/`MouseEvent`/`TouchEvent` sintéticos via `evaluateJavaScript`, `element.focus()`, `execCommand('insertText')`, `window.scrollBy`). A ponte `VR.onFocus` (`HOOK_JS`) vira `WKScriptMessageHandler`. Eventos sintéticos têm `isTrusted = false`, e alguns sites ignoram isso (por exemplo, ao exigir gesto do usuário para tocar mídia; isso é mitigado com `mediaTypesRequiringUserActionForPlayback = []`).
   - Imagem: protótipo comparando (a) `drawHierarchy(in:afterScreenUpdates:false)` numa janela fora da tela, (b) `takeSnapshot` e (c) mostrar o `WKWebView` **real** na tela no modo "tela cheia" (F-VR-10, que tem equivalência total). Medir FPS e latência.
 - **Equivalência:** Parcial. O modo tela cheia é total; o navegador dentro da VR depende da medição.
+- **Fase 8 (implementado, falta medir no aparelho):** opção (b). O `WKWebView` fica na janela atrás da cena Metal, `takeSnapshot` a ~12 Hz, conversão para NV12 BT.709 (vImage) e a mesma textura do vídeo. Entrada por JavaScript, com arrastar = rolar e foco em campo = teclado da sala. FPS e latência da captura: PENDING (Fase 10).
 
 ### L-09 — Sideload sem conta paga
 - **Causa:** com Apple ID gratuito, o certificado de desenvolvimento vale **7 dias**; há limite de **3 apps** ativos e de 10 App IDs por semana. Entitlements especiais (multicast, `increased-memory-limit`, `extended-virtual-addressing`) não estão disponíveis. Com conta paga de desenvolvedor, o certificado vale 1 ano e alguns entitlements podem ser habilitados.

@@ -39,6 +39,7 @@ Base: `FEATURE_PARITY.md` e o código-fonte publicado do Android (`Source/androi
 | Tela Gamepad (`GamepadMapActivity`) | `GamepadView` (estado ao vivo) | I |
 | Configurações: Headset, Sala VR, Controles, Moonlight | `SettingsTabs.swift` | I |
 | Licenças | tela Sobre (stb_vorbis e OpenSaberVR incluídos) | I |
+| Navegador na telona (`WebView` + `HOOK_JS`, Voltar/Avançar/Recarregar/Início/URL, zoom pela largura da página, teclado ao focar um campo) | `VRBrowser` (`WKWebView` capturado + JavaScript) + `VRToolbarLayout.browser` | I, T (barra e URL) |
 
 ## 2. Cursor da Fase 7 (P7-1): causa
 
@@ -53,7 +54,8 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
 
 | Item do Android | Situação |
 |---|---|
-| Navegador dentro da VR (`WKWebView`) | Não portado. Os botões Voltar/Recarregar/URL da barra foram omitidos. Ver L-08: falta o protótipo de captura e de toques. |
+| Sala VR aberta sem PC e a "TV" (TvHome) com a grade de apps | Adaptado: a sala abre pelo Moonlight; o botão Home alterna a telona entre o PC e o navegador. |
+| StormSaber dentro da telona da sala | Não portado: o StormSaber abre como tela própria. |
 | Ponteiro do sabre nos menus estéreo do StormSaber | Não portado: os menus respondem ao toque, e em estéreo aparecem nos dois olhos. |
 | Posição 6DoF do celular-controle (ARCore / bolinhas `DotDetector`) | Não portado: o modo controle é 3DoF. |
 | Edição por arrasto dos botões do controle na tela | Adaptado: ativar/desativar fica na configuração; mover e redimensionar não foram portados. |
@@ -68,6 +70,7 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
 - **Botões de volume (L-07):** o iOS não entrega esses botões aos apps, então não viram botões do controle.
 - **Arquivos (L-16):** as músicas ficam em Arquivos › No meu iPhone › StormVR › Playlists, ou são importadas pelo botão "Importar…".
 - **Wi-Fi do ESP32:** a recepção é unicast. Broadcast e multicast dependem do entitlement de multicast (L-06), então o ESP32 deve enviar para o IP do iPhone.
+- **Navegador (L-08):** o `WKWebView` fica na janela, atrás da cena Metal. É capturado a cerca de 12 Hz por `takeSnapshot` e convertido para NV12, o formato do vídeo. A entrada é por JavaScript (eventos com `isTrusted = false`): alguns sites podem ignorar cliques ou digitação, e vídeo/WebGL podem sair parados na captura. Arrastar rola a página. Fica em modo computador (`preferredContentMode = .desktop`), sem imitar o user agent do Chrome.
 - **StormSaber desenhado na CPU (Core Graphics):** é a mesma abordagem do Canvas do Android, com resolução de desenho em 1,5×. A otimização fica para a Fase 10.
 
 ## 5. Testes e CI
@@ -76,7 +79,7 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
 
 ## 6. Roteiro físico simplificado (quando houver tempo; sem VR Box dá para fazer os itens 1–6 na mão)
 
-1. **Sala VR:** pince para clicar num ícone do desktop; segure para arrastar uma janela; puxe um canto da telona para redimensionar; arraste a barra de baixo para mover a tela.
+1. **Sala VR:** pince para clicar num ícone do desktop; segure para arrastar uma janela; puxe um canto da telona para redimensionar; arraste a barra de baixo para mover a tela. Toque em Home: a telona vira o navegador; clique num link, arraste para rolar, toque no campo de URL e digite um endereço.
 2. **Teclado:** botão Teclado › digite com pinça e com a ponta do indicador; Shift, Enter e Backspace chegam ao PC.
 3. **Gamepad:** na transmissão em tela cheia, o gamepad aparece como Xbox 360 no PC. Start 2× desliga e libera tudo.
 4. **StormSaber:** importe um .zip do BeatSaver, jogue uma música com os dedos e confira o áudio, a sincronia, a pontuação e a tela de resultado.

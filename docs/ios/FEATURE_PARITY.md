@@ -64,8 +64,8 @@
 | F-CTL-08 Joy-Cons | IMPLEMENTED pelo GameController (como qualquer gamepad; sem código específico) | PENDING |
 | F-CTL-09 Dedos como controles (FingerAim) | BUILD_VERIFIED (Fase 8, StormSaber) | PENDING |
 | F-CTL-10 ControllerHub | BUILD_VERIFIED (Fase 8; também como lasers na sala) | PENDING (P8-3) |
-| F-UI-01 Navegador na tela VR | NOT_STARTED (L-08) | — |
-| F-UI-02 TV (TvHome) | IN_PROGRESS (Moonlight e StormSaber; falta o navegador) | PENDING |
+| F-UI-01 Navegador na tela VR | IMPLEMENTED (Fase 8: `WKWebView` capturado + JavaScript, L-08); barra e URL com testes | PENDING (P8-1) |
+| F-UI-02 TV (TvHome) | IN_PROGRESS (telona alterna PC ↔ navegador; falta a grade de apps e abrir a sala sem PC) | PENDING |
 | F-UI-04 Abas de configuração | BUILD_VERIFIED (Fase 8) | PENDING |
 | F-UI-06 Tela imersiva | BUILD_VERIFIED (barras ocultas nas telas VR) | DEVICE_VERIFIED (Fase 7) |
 | F-SAB-01 Músicas e ZIP | BUILD_VERIFIED (Fase 8) | PENDING (P8-2) |

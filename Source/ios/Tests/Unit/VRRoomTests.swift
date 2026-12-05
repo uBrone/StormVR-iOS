@@ -270,7 +270,37 @@ final class VRPanelLayoutTests: XCTestCase {
         t.layout(menuOpen: true)
         XCTAssertEqual(t.label(.menu), "Fechar")
         XCTAssertFalse(t.rects[VRToolbarLayout.Button.exit.rawValue].isEmpty)
-        XCTAssertTrue(t.rects[VRToolbarLayout.Button.reload.rawValue].isEmpty)   // navegador não portado
+        XCTAssertTrue(t.rects[VRToolbarLayout.Button.reload.rawValue].isEmpty)   // PC na telona: sem os botões do navegador
+    }
+
+    /// Navegador na telona: layout do VrUi.layoutToolbar (compacta: Voltar, Início, Home, Teclado, Menu; aberta: navegador à
+    /// esquerda, URL no meio, o resto à direita).
+    func testBrowserToolbarMatchesTheOriginal() {
+        var t = VRToolbarLayout()
+        t.browser = true
+        t.layout(menuOpen: false)
+        let order = VRToolbarLayout.Button.allCases.filter { !t.rects[$0.rawValue].isEmpty }.sorted { t.rects[$0.rawValue].minX < t.rects[$1.rawValue].minX }
+        XCTAssertEqual(order, [.back, .home, .tvHome, .keyboard, .menu])
+        XCTAssertEqual(t.rects[VRToolbarLayout.Button.back.rawValue].width, 250)
+        t.layout(menuOpen: true)
+        let r = { (b: VRToolbarLayout.Button) in t.rects[b.rawValue] }
+        XCTAssertLessThan(r(.back).maxX, r(.fwd).minX); XCTAssertLessThan(r(.fwd).maxX, r(.reload).minX)
+        XCTAssertLessThan(r(.keyboard).maxX, r(.url).minX)
+        XCTAssertLessThan(r(.url).maxX, r(.zoomOut).minX)
+        XCTAssertEqual(r(.menu).maxX, VRToolbarLayout.width - 12)
+        t.urlText = "https://example.com/"
+        XCTAssertEqual(t.label(.url), "https://example.com/")
+        t.urlText = String(repeating: "a", count: 80)
+        XCTAssertEqual(t.label(.url).count, 60)
+        XCTAssertEqual(t.at(u: Float((r(.url).midX) / VRToolbarLayout.width), v: 0.5), .url)
+    }
+
+    func testBrowserURLNormalization() {
+        XCTAssertEqual(BrowserURL.normalize(""), "https://www.google.com")
+        XCTAssertEqual(BrowserURL.normalize("  youtube.com "), "https://youtube.com")
+        XCTAssertEqual(BrowserURL.normalize("http://a.b/c"), "http://a.b/c")
+        XCTAssertEqual(BrowserURL.normalize("previsão do tempo"), "https://www.google.com/search?q=previs%C3%A3o%20do%20tempo")
+        XCTAssertEqual(BrowserURL.normalize("steamvr"), "https://www.google.com/search?q=steamvr")
     }
 }
 

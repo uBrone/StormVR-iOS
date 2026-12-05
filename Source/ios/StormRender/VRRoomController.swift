@@ -102,6 +102,15 @@ public final class VRRoomController {
     public private(set) var kbRot = matrix_identity_float3x3      // colunas: direita, frente, cima do teclado
     public var screenHidden = false { didSet { toolbarLayout.screenHidden = screenHidden; toolbarLayout.layout(menuOpen: toolbarLayout.menuOpen) } }
     public var menuOpen: Bool { toolbarLayout.menuOpen }
+    /// Navegador na telona (em vez do Moonlight): barra com os botões do navegador e o campo de URL.
+    public var browserActive: Bool {
+        get { toolbarLayout.browser }
+        set { toolbarLayout.browser = newValue; toolbarLayout.layout(menuOpen: toolbarLayout.menuOpen) }
+    }
+    public var urlText: String {
+        get { toolbarLayout.urlText }
+        set { toolbarLayout.urlText = newValue }
+    }
     public var shift = false
     public var kbFocus = -1
     public private(set) var kbFlash = -1

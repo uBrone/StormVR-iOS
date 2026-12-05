@@ -48,20 +48,46 @@ struct VRPrefs {
     }
 }
 
-/// Ponte das ações da sala para a entrada do PC (sem isolamento de ator: chamada na thread principal pelo desenho).
+/// Ponte das ações da sala para a entrada do PC ou para o navegador (sem isolamento de ator: thread principal).
 final class VRRoomBridge: VRRoomSink {
     let input: VRScreenInput
     var onToolbar: ((VRToolbarLayout.Button) -> Void)?
+    /// Navegador na telona: a entrada vai para ele em vez do PC.
+    var browser: VRBrowser?
+    var browserOn = false { didSet { webOwner = -1 } }
+    /// Teclado digitando no campo de URL (`kbTargetUrl` do Android).
+    var urlEditing = false
+    private(set) var urlBuffer = ""
+    var onURLText: ((String) -> Void)?
+    var onURLGo: ((String) -> Void)?
     init(input: VRScreenInput) { self.input = input }
-    func pointerDown(_ k: Int, u: Float, v: Float) { input.pointerDown(k, u: u, v: v) }
-    func pointerMove(_ k: Int, u: Float, v: Float) { input.pointerMove(k, u: u, v: v) }
-    func pointerUp(_ k: Int, u: Float, v: Float) { input.pointerUp(k, u: u, v: v) }
-    func hover(u: Float, v: Float) { input.hover(u: u, v: v) }
-    func scroll(up: Bool) { input.scroll(up: up) }
-    func typeText(_ s: String) { input.text(s) }
-    func virtualKey(_ vk: Int) { input.vk(vk) }
+    private var web: VRBrowser? { browserOn ? browser : nil }
+    /// No navegador só um ponteiro por vez (o primeiro que encostou), como o mouse do MoonlightPane.
+    private var webOwner = -1
+    func pointerDown(_ k: Int, u: Float, v: Float) {
+        if let w = web { if webOwner == -1 { webOwner = k; w.pointerDown(u: u, v: v) } } else { input.pointerDown(k, u: u, v: v) }
+    }
+    func pointerMove(_ k: Int, u: Float, v: Float) { if let w = web { if webOwner == k { w.pointerMove(u: u, v: v) } } else { input.pointerMove(k, u: u, v: v) } }
+    func pointerUp(_ k: Int, u: Float, v: Float) {
+        if let w = web { if webOwner == k { webOwner = -1; w.pointerUp(u: u, v: v) } } else { input.pointerUp(k, u: u, v: v) }
+    }
+    func hover(u: Float, v: Float) { if let w = web { w.hover(u: u, v: v) } else { input.hover(u: u, v: v) } }
+    func scroll(up: Bool) { if let w = web { w.scroll(up: up) } else { input.scroll(up: up) } }
+    func typeText(_ s: String) {
+        if urlEditing { urlBuffer += s; onURLText?(urlBuffer) } else if let w = web { w.text(s) } else { input.text(s) }
+    }
+    func virtualKey(_ vk: Int) {
+        if urlEditing {
+            switch vk {
+            case 0x08: if !urlBuffer.isEmpty { urlBuffer.removeLast() }; onURLText?(urlBuffer)
+            case 0x0D: let t = urlBuffer; urlEditing = false; onURLGo?(t)
+            default: break
+            }
+        } else if let w = web { w.vk(vk) } else { input.vk(vk) }
+    }
+    func startURL() { urlBuffer = ""; urlEditing = true; onURLText?("") }
     func toolbar(_ b: VRToolbarLayout.Button) { onToolbar?(b) }
-    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { input.gripRight(k, pressed: pressed, u: u, v: v) }
+    func gripRight(_ k: Int, pressed: Bool, u: Float, v: Float) { if web == nil { input.gripRight(k, pressed: pressed, u: u, v: v) } }
 }
 
 /// Quadros da câmera para o passthrough (consumidor da câmera compartilhada: sem segunda captura).
@@ -113,6 +139,10 @@ final class VRSessionModel: ObservableObject {
     private var lastFrame = ProcessInfo.processInfo.systemUptime
     private var lastStart = 0.0
     private var hatNext = 0.0
+    private var browser: VRBrowser?
+    /// Navegador na telona (em vez do Moonlight); o vídeo do PC continua chegando, mas não é desenhado.
+    @Published private(set) var browserOn = false
+    private let videoGate = VideoGate()
     private var hubHave = [false, false], hubYaw0: [Float] = [0, 0], hubSY: [Float] = [0, 0], hubSP: [Float] = [0, 0]
     let landscape: HeadsetLandscape
 
@@ -138,7 +168,8 @@ final class VRSessionModel: ObservableObject {
         mtkView.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
         applyPrefs()
         let r = renderer
-        stream.onFrame = { pb in r?.setVideo(pb) }
+        let gate = videoGate
+        stream.onFrame = { pb in if gate.moonlight { r?.setVideo(pb) } }
         stream.onState = { [weak self] s in DispatchQueue.main.async { self?.apply(s) } }
         screenInput.onMessage = { [weak self] m in DispatchQueue.main.async { self?.toast = m } }
         bridge.onToolbar = { [weak self] b in self?.toolbarAction(b) }
@@ -250,6 +281,7 @@ final class VRSessionModel: ObservableObject {
         handlePad(&inp, now: now, dt: dt)
         hubControllers(&inp, now: now, dt: dt)
         room.update(inp)
+        if bridge.urlEditing && !room.kbVisible { bridge.urlEditing = false; room.urlText = browser?.web.url?.absoluteString ?? "" }
         screenInput.step(dt: dt)
         return f
     }
@@ -328,7 +360,9 @@ final class VRSessionModel: ObservableObject {
         case .y: recenter()
         case .start: renderer?.stereo.toggle()
         case .select: exitRequested = true
-        default: break                                               // Voltar/Recarregar são do navegador (não portado)
+        case .b: if browserOn { browser?.back() }                    // B = Voltar e X = Recarregar no navegador (padButton)
+        case .x: if browserOn { browser?.reload() }
+        default: break
         }
     }
 
@@ -343,6 +377,14 @@ final class VRSessionModel: ObservableObject {
         case .twoHands: settings.twoHands.toggle(); restartTracking()
         case .camera: syncFromRoom(); prefsV.passthrough.toggle(); applySettings(); restartTracking()
         case .lite: syncFromRoom(); prefsV.lite.toggle(); applySettings()
+        case .tvHome: setBrowser(!browserOn)                         // adaptado: alterna a telona entre o PC e o navegador
+        case .home: setBrowser(true); browser?.home()
+        case .back: browser?.back()
+        case .fwd: browser?.forward()
+        case .reload: browser?.reload()
+        case .url: bridge.startURL(); room.kbVisible = true
+        case .zoomIn: browser?.stepWidth(-1)
+        case .zoomOut: browser?.stepWidth(1)
         case .center: recenter()
         case .exit: exitRequested = true
         default: break
@@ -351,6 +393,45 @@ final class VRSessionModel: ObservableObject {
     }
 
     func recenter() { tracking?.recenter() }
+
+    // MARK: navegador
+
+    /// Troca o que a telona mostra: navegador (WKWebView capturado) ou a transmissão do PC.
+    func setBrowser(_ on: Bool) {
+        guard kind == .room, on != browserOn else { return }
+        room.releaseTouches()
+        if on {
+            screenInput.releaseAll()
+            let b = browser ?? makeBrowser()
+            b.attach(below: mtkView)
+        } else {
+            browser?.detach()
+            bridge.urlEditing = false
+        }
+        browserOn = on
+        bridge.browserOn = on
+        videoGate.moonlight = !on
+        room.browserActive = on
+        room.urlText = on ? (browser?.web.url?.absoluteString ?? VRBrowser.homeURL) : ""
+        toast = on ? "Navegador na telona (Home volta ao PC)" : "PC na telona"
+    }
+
+    private func makeBrowser() -> VRBrowser {
+        let b = VRBrowser()
+        let r = renderer
+        b.onFrame = { pb in r?.setVideo(pb) }
+        b.onURL = { [weak self] u in guard let self = self, !self.bridge.urlEditing else { return }; self.room.urlText = u }
+        b.onFocus = { [weak self] editable in
+            guard let self = self else { return }
+            if editable { if !self.room.kbVisible { self.bridge.urlEditing = false; self.room.kbVisible = true } }
+            else if self.room.kbVisible && !self.bridge.urlEditing { self.room.kbVisible = false }
+        }
+        bridge.browser = b
+        bridge.onURLText = { [weak self] t in self?.room.urlText = t }
+        bridge.onURLGo = { [weak self] t in self?.browser?.load(t); self?.room.kbVisible = false }
+        browser = b
+        return b
+    }
 
     private func applyPrefs() {
         guard let r = renderer else { return }
@@ -396,6 +477,14 @@ final class VRSessionModel: ObservableObject {
         let va = CGFloat(store.width) / CGFloat(max(store.height, 1))
         if !prefsV.fsFill { let sa = size.width / size.height; if sa > va { sx = va / sa } else { sy = sa / va } }
         let u = Float((x / size.width - 0.5) / sx + 0.5), v = Float((y / size.height - 0.5) / sy + 0.5)
+        if browserOn, let b = browser {
+            switch phase {
+            case 0: b.pointerDown(u: u, v: v)
+            case 1: b.pointerMove(u: u, v: v)
+            default: b.pointerUp(u: u, v: v)
+            }
+            return
+        }
         switch phase {
         case 0: screenInput.pointerDown(k, u: u, v: v)
         case 1: screenInput.pointerMove(k, u: u, v: v)
@@ -411,6 +500,7 @@ final class VRSessionModel: ObservableObject {
         room.releaseTouches()
         screenInput.releaseAll()
         tracking?.cameraHub?.remove(feed)
+        browser?.close(); browser = nil; bridge.browser = nil
         if kind == .room { ControllerHub.shared.stop() }
         tracking?.stop(reason: "saiu da sessão VR")
         let s = stream

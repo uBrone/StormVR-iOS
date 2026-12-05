@@ -187,7 +187,9 @@ final class SaberGameTests: XCTestCase {
         let g = SaberGame()
         g.start(notes: [SongLibrary.Note(t: 0.5, lane: 0, layer: 0, color: 0, dir: 8)], walls: [])
         var now = 0.0
-        while g.T < 0.5 - 1e-4 { g.step(dt: 0.01, now: now); now += 0.01 }
+        // passo de 1 ms: como no original, a nota nasce e já anda no mesmo passo e o relógio volta a 0 quando o áudio
+        // começa, o que dá até 2 passos de diferença (2 × 8 mm aqui; com 10 ms seriam 0,16 m)
+        while g.T < 0.5 - 1e-5 { g.step(dt: 0.001, now: now); now += 0.001 }
         // surge a 10,5 m 1,1 s antes e anda 8 m/s: na batida está a 10,5 − 8,8 = 1,7 m
         XCTAssertEqual(g.cubes.first?.d ?? 0, 1.7, accuracy: 0.1)
     }

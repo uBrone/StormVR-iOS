@@ -19,7 +19,7 @@ final class VRPanelPainter {
     init(device: MTLDevice) { self.device = device }
 
     func update(room: VRRoomController, status lines: (String, String)) {
-        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())"
+        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.browserActive)\(room.urlText)"
         if tbs != sigTb { sigTb = tbs; toolbar = paint(w: Int(VRToolbarLayout.width), h: Int(VRToolbarLayout.height), old: toolbar) { drawToolbar($0, room) } }
         if room.kbVisible {
             let kbs = "\(room.shift)\(room.kbFocus)\(room.kbFlash)\(room.kbHover)"
