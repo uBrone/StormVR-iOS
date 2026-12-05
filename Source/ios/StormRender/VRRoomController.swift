@@ -128,6 +128,9 @@ public final class VRRoomController {
     // por mão
     private var aimFilter = [VROneEuro2(minCutoff: 1.2, beta: 3, dCutoff: 1), VROneEuro2(minCutoff: 1.2, beta: 3, dCutoff: 1)]
     private var hState = [0, 0], curInit = [false, false], dragOn = [false, false]
+    /// Início do relógio da mira (`t0Ns` do Android): o filtro recebe segundos desde aqui, e não desde o boot (em Float,
+    /// o tempo desde o boot perde precisão: com dias de uptime o passo vira dezenas de ms e o filtro trava/pula).
+    private var aimT0: Double?
     private var cur = [SIMD2<Float>](repeating: .zero, count: 2), frz = [SIMD2<Float>](repeating: .zero, count: 2)
     private var ref = [SIMD2<Float>](repeating: .zero, count: 2), off = [SIMD2<Float>](repeating: .zero, count: 2)
     private var lastMove = [0.0, 0.0]
@@ -232,7 +235,8 @@ public final class VRRoomController {
             var handPressed = false
             if has && handLasers, let hit = handAimPoint(i, p, head: e) {
                 aimFilter[i].minCutoff = 2.2 - 1.4 * tolPct / 100
-                let aim = aimFilter[i].apply(hit, t: Float(inp.now))
+                let t0 = aimT0 ?? inp.now; aimT0 = t0
+                let aim = aimFilter[i].apply(hit, t: Float(inp.now - t0))
                 let tolM = (8 + tolPct * 0.7) / texW * screen.width
                 if !curInit[i] { curInit[i] = true; cur[i] = aim; off[i] = .zero; hState[i] = 0 }
                 switch hState[i] {

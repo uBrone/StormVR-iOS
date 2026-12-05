@@ -70,6 +70,19 @@ final class VRRoomControllerTests: XCTestCase {
         XCTAssertEqual(sink.calls.last, "up 0")
     }
 
+    /// A mira se comporta igual com o celular ligado há uma semana (tempo em Float relativo ao início, como o Android).
+    func testAimFilterDoesNotDependOnUptime() {
+        func run(from start: Double) -> Float {
+            now = start
+            room = VRRoomController(); room.screen.curved = false
+            frames(hand(toward(0, 0.5)), 6, step: 1.0 / 60)
+            frames(hand(toward(1, 0.5)), 6, step: 1.0 / 60)
+            return room.lasers[0].ax
+        }
+        let fresh = run(from: 1), week = run(from: 7 * 86_400)
+        XCTAssertEqual(week, fresh, accuracy: 1e-3)
+    }
+
     func testClosingPinchFreezesTheCursor() {
         frames(hand(toward(0, 0.5)))
         let ax = room.lasers[0].ax

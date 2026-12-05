@@ -279,7 +279,8 @@ public final class HeadTrackingSession {
     private func sendHandsIfDue(now: Double) {
         guard let hc = config.hands, let t = handTracker, now - lastHandSend >= Self.handGap else { return }
         lastHandSend = now
-        let out = predictor.update(t.latest, now: now, cameraLatency: t.measuredCameraLatency)
+        // modo câmera da Sala (cameraAlways): sem o atraso da câmera, como `camLat = 0` no VrRenderer.updateHands
+        let out = predictor.update(t.latest, now: now, cameraLatency: config.cameraAlways ? 0 : t.measuredCameraLatency)
         let head = engine.headInScene
         let pkt = packetBuilder.build(out, gaze: head.gaze, head: head.position, sendPos: hc.sendPos, sendPinch: hc.sendPinch)
         lock.lock(); lastHandsOutput = out; lock.unlock()
