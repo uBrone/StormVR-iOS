@@ -460,11 +460,9 @@ struct SaberText: SaberNode {
     /// Linhas já quebradas palavra a palavra; passando de `maxLines`, a última termina em "…".
     private var lines: [CTLine] {
         let f = font
-        guard let lim = fixedW ?? maxW else { return text.components(separatedBy: "
-").map { SaberUI.ctLine($0, f, color) } }
+        guard let lim = fixedW ?? maxW else { return text.components(separatedBy: "\n").map { SaberUI.ctLine($0, f, color) } }
         var strs: [String] = []
-        for para in text.components(separatedBy: "
-") {
+        for para in text.components(separatedBy: "\n") {
             var cur = ""
             for word in para.split(separator: " ", omittingEmptySubsequences: false).map(String.init) {
                 let tryS = cur.isEmpty ? word : cur + " " + word
