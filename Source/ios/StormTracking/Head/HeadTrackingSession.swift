@@ -26,6 +26,9 @@ public final class HeadTrackingSession {
         public var hands: Hands?
         /// Liga a câmera mesmo sem mãos (passthrough da Sala VR): os quadros saem pelo `cameraHub`.
         public var cameraAlways = false
+        /// Envia ao PC. Na Sala VR só com "MODO PC" ligado (`startPcLink`: `if (!state.pcMode) return`); sem isso, a
+        /// cabeça e as mãos rodam só para a sala, sem socket e sem exigir o IP.
+        public var sendToPC = true
 
         public struct Hands: Equatable {
             public var tracker: HandTracker.Config
@@ -128,7 +131,7 @@ public final class HeadTrackingSession {
         lock.lock(); let already = running; lock.unlock()
         if already { return nil }
         guard motion.isDeviceMotionAvailable else { return "Este aparelho não tem o sensor de movimento combinado (ou é o simulador)." }
-        if let p = link.config.hostProblem { return p }
+        if config.sendToPC, let p = link.config.hostProblem { return p }
         if config.mode == .sixDoF {
             let src = ARCameraSource()
             src.landscape = config.landscape
@@ -164,7 +167,7 @@ public final class HeadTrackingSession {
             lock.lock(); handTracker = t; lock.unlock()
         }
         // só a porta da cabeça, como o PoseService do Android; com mãos, também a 5557 (PcLink da Sala VR)
-        link.start(channels: config.hands == nil ? [.head] : [.head, .hand])
+        if config.sendToPC { link.start(channels: config.hands == nil ? [.head] : [.head, .hand]) }
         // .xArbitraryZVertical: z vertical, rumo arbitrário, SEM magnetômetro — o equivalente ao GAME_ROTATION_VECTOR
         // que o Android usa (HeadTracker.kt). O magnetômetro corrigiria a deriva de rumo, mas puxa o rumo perto de
         // metais/ímãs (o headset tem ímãs); o driver e o botão Recentrar já tratam o rumo arbitrário.

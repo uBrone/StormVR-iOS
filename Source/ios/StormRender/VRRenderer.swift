@@ -56,6 +56,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private let quadColorPS: MTLRenderPipelineState
     private let quadTexPS: MTLRenderPipelineState
     private let fsPS: MTLRenderPipelineState
+    private let fsTexPS: MTLRenderPipelineState
     private let bgPS: MTLRenderPipelineState
     private let lensPS: MTLRenderPipelineState
     private let depthOn: MTLDepthStencilState
@@ -139,6 +140,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
               let qc = pipe("vr_quad_v", "vr_ucolor_f"),
               let qt = pipe("vr_quad_v", "vr_tex_f", blend: .premul),
               let fs = pipe("vr_fs_v", "vr_video_f", blend: .none),
+              let fst = pipe("vr_rect_v", "vr_tex_f", blend: .premul),
               let bg = pipe("vr_fs_v", "vr_video_f", blend: .none),
               let lens = pipe("vr_fs_v", "vr_lens_f", blend: .none) else { return nil }
         let dOn = MTLDepthStencilDescriptor(); dOn.depthCompareFunction = .lessEqual; dOn.isDepthWriteEnabled = true
@@ -150,7 +152,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
               let sb = dev.makeBuffer(bytes: sph, length: sph.count * 4, options: .storageModeShared) else { return nil }
         device = dev; queue = q
         colorPS = c; spherePS = s; surfColorPS = sc; surfVideoPS = sv; surfTexPS = st; quadColorPS = qc; quadTexPS = qt
-        fsPS = fs; bgPS = bg; lensPS = lens
+        fsPS = fs; fsTexPS = fst; bgPS = bg; lensPS = lens
         depthOn = don; depthOff = doff
         roomLines = rb; roomLineCount = roomV.count / 7
         sphere = sb; sphereCount = sph.count / 3
@@ -259,6 +261,15 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             enc.setVertexBytes(&sc, length: 16, index: 0)
             bindVideo(enc, yTex, cTex)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            // a tela cheia mostra a telona inteira: a camada (■ Encerrar sessão) vai junto, no mesmo lugar da imagem
+            if let t = tvOverlay, let r = tvOverlayRect {
+                let u = Float(r.midX) / VRScreen.texW, v = Float(r.midY) / VRScreen.texH
+                var rc = SIMD4<Float>((u * 2 - 1) * sc.x, (1 - 2 * v) * sc.y, Float(r.width) / VRScreen.texW * sc.x, Float(r.height) / VRScreen.texH * sc.y)
+                enc.setRenderPipelineState(fsTexPS)
+                enc.setVertexBytes(&rc, length: 16, index: 0)
+                enc.setFragmentTexture(t, index: 2)
+                enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            }
             enc.endEncoding()
         } else {
             let input = inputProvider()
@@ -623,6 +634,12 @@ enum VRShaders {
         float2 p = float2((id & 1) ? 1.0 : -1.0, (id & 2) ? -1.0 : 1.0);
         float2 q = p * scale.z;
         VOut o; o.pos = float4(p * scale.xy, 0.999, 1.0); o.uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5); o.c = float4(1); return o;
+    }
+
+    // Retângulo na tela (r.xy = centro, r.zw = meia largura/altura, em NDC); uv com origem em cima à esquerda.
+    vertex VOut vr_rect_v(uint id [[vertex_id]], constant float4& r [[buffer(0)]]) {
+        float2 p = float2((id & 1) ? 1.0 : -1.0, (id & 2) ? -1.0 : 1.0);
+        VOut o; o.pos = float4(r.xy + p * r.zw, 0.5, 1.0); o.uv = float2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); o.c = float4(1); return o;
     }
 
     // Lente: mesma conta do LENS_FS do Android e do ComputeDistortion do driver. k = (k1, k2, aspecto do olho, sep).

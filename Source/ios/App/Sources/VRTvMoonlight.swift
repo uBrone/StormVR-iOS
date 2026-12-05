@@ -117,25 +117,34 @@ final class VRTvMoonlight {
     // MARK: botão "■ Encerrar sessão" (canto de cima à direita, margem 24)
 
     static let endText = "■  Encerrar sessão"
-    /// 15 sp no display virtual da telona (densidade 1600/1280 = 1,25 na largura padrão do navegador).
-    static let endFont = UIFont.systemFont(ofSize: 15 * 1.25)
-    static var endRect: CGRect {
-        let s = (endText as NSString).size(withAttributes: [.font: endFont])
+    /// Densidade do display virtual da telona: `dpiFor() = (160 · 1600 / WIDTHS[widthIdx]).toInt()`, ou seja, muda com o
+    /// zoom do navegador (1,25 na largura padrão de 1280 px).
+    static func density(pageWidth: CGFloat) -> CGFloat { CGFloat(Int(160 * CGFloat(w) / pageWidth)) / 160 }
+    private(set) var density = VRTvMoonlight.density(pageWidth: 1280)
+    func setDensity(_ d: CGFloat) {
+        guard d != density else { return }
+        density = d
+        if endVisible { setEnd(true) }
+    }
+    /// 15 sp (texto) com padding de 26/12 px, cantos de 40 px e margem de 24 px (valores em px do original).
+    var endFont: UIFont { UIFont.systemFont(ofSize: 15 * density) }
+    var endRect: CGRect {
+        let s = (Self.endText as NSString).size(withAttributes: [.font: endFont])
         let bw = ceil(s.width) + 52, bh = ceil(endFont.lineHeight) + 24
-        return CGRect(x: CGFloat(w) - 24 - bw, y: 24, width: bw, height: bh)
+        return CGRect(x: CGFloat(Self.w) - 24 - bw, y: 24, width: bw, height: bh)
     }
 
     private func setEnd(_ on: Bool) {
         endVisible = on
         guard on else { renderer?.setTvOverlay(nil); return }
-        let r = Self.endRect
+        let r = endRect, font = endFont
         renderer?.setTvOverlay(r) { c in
             c.clear(CGRect(origin: .zero, size: r.size))
             UIGraphicsPushContext(c)
             UIColor(red: 120 / 255, green: 36 / 255, blue: 200 / 255, alpha: 200 / 255).setFill()
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: r.size), cornerRadius: min(40, r.height / 2)).fill()
             let p = NSMutableParagraphStyle(); p.alignment = .center
-            let a: [NSAttributedString.Key: Any] = [.font: Self.endFont, .foregroundColor: UIColor.white, .paragraphStyle: p]
+            let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white, .paragraphStyle: p]
             (Self.endText as NSString).draw(in: CGRect(x: 0, y: 12, width: r.width, height: r.height - 24), withAttributes: a)
             UIGraphicsPopContext()
         }
@@ -153,7 +162,7 @@ final class VRTvMoonlight {
             downOn[k] = 1; downX[k] = p.x; downScroll[k] = pk.scroll; dragging[k] = false
             return true
         }
-        if endVisible && Self.endRect.contains(p) { downOn[k] = 0; return true }
+        if endVisible && endRect.contains(p) { downOn[k] = 0; return true }
         return downOn[k] != nil
     }
 
@@ -161,7 +170,7 @@ final class VRTvMoonlight {
         guard let on = downOn[k] else { return false }
         if on == 1, var pk = picker, let x0 = downX[k], let s0 = downScroll[k] {
             let x = CGFloat(u) * CGFloat(Self.w)
-            if abs(x - x0) > Self.touchSlop { dragging[k] = true }
+            if abs(x - x0) > touchSlop { dragging[k] = true }
             if dragging[k] == true { pk.scroll = Picker.clampScroll(s0 - (x - x0), count: pk.apps.count); picker = pk; drawPicker() }
         }
         return true
@@ -170,7 +179,7 @@ final class VRTvMoonlight {
     func pointerUp(_ k: Int, u: Float, v: Float) -> Bool {
         guard let on = downOn.removeValue(forKey: k) else { return false }
         let p = CGPoint(x: CGFloat(u) * CGFloat(Self.w), y: CGFloat(v) * CGFloat(Self.h))
-        if on == 0 { if Self.endRect.contains(p) { end() } }
+        if on == 0 { if endRect.contains(p) { end() } }
         else if dragging[k] != true, let pk = picker, let i = pk.card(at: p) {
             let app = pk.apps[i]
             store.tvApp = app.appName                          // o escolhido vira o app da TV
@@ -181,8 +190,8 @@ final class VRTvMoonlight {
         return true
     }
 
-    /// Movimento mínimo para virar rolagem (touch slop de 8 dp na densidade 1,25).
-    static let touchSlop: CGFloat = 10
+    /// Movimento mínimo para virar rolagem: `scaledTouchSlop` = 8 dp (`(int)(8 · densidade + 0,5)`).
+    var touchSlop: CGFloat { CGFloat(Int(8 * density + 0.5)) }
 
     // MARK: seletor "Qual app abrir no PC?"
 

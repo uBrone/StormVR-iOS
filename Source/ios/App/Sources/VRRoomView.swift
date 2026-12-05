@@ -23,6 +23,8 @@ struct VRPrefs {
         var predMs: Int = 30
         /// Dedos na tela como controles (`fingerctl`, padrão ligado no Android).
         var fingerCtl = true
+        /// "MODO PC (SteamVR)": envia cabeça e mãos ao driver (`pcmode`, padrão desligado).
+        var pcMode = false
         static let predOptions = [0, 15, 22, 30, 40, 60]
     }
     private func f(_ k: String, _ def: Float) -> Float { d.object(forKey: k) == nil ? def : d.float(forKey: k) }
@@ -40,6 +42,7 @@ struct VRPrefs {
         v.clickFreezeMs = Double(d.object(forKey: "clickfreeze") == nil ? 120 : min(max(d.integer(forKey: "clickfreeze"), 0), 400))
         v.predMs = d.object(forKey: "predms") == nil ? 30 : min(max(d.integer(forKey: "predms"), 0), 80)
         v.fingerCtl = d.object(forKey: "fingerctl") == nil ? true : d.bool(forKey: "fingerctl")
+        v.pcMode = d.bool(forKey: "pcmode")
         return v
     }
     func save(_ v: Values) {
@@ -50,7 +53,7 @@ struct VRPrefs {
         d.set(v.fsFill, forKey: "fsfill"); d.set(v.sbs, forKey: "sbs"); d.set(v.dwell, forKey: "dwell")
         d.set(v.lite, forKey: "ios.lite"); d.set(v.passthrough, forKey: "ios.passthrough")
         d.set(Int(v.tolPct), forKey: "tol"); d.set(Int(v.clickFreezeMs), forKey: "clickfreeze")
-        d.set(v.predMs, forKey: "predms"); d.set(v.fingerCtl, forKey: "fingerctl")
+        d.set(v.predMs, forKey: "predms"); d.set(v.fingerCtl, forKey: "fingerctl"); d.set(v.pcMode, forKey: "pcmode")
     }
 }
 
@@ -259,8 +262,7 @@ final class VRSessionModel: ObservableObject {
     }
 
     private func makeTracking() -> HeadTrackingSession {
-        let pcHost = fixedPC?.client.host ?? store.firstPairedHost().flatMap { MoonlightStore.splitHostPort($0)?.host } ?? ""
-        let trackHost = settings.host.trimmingCharacters(in: .whitespaces).isEmpty ? pcHost : settings.host
+        let trackHost = settings.host.trimmingCharacters(in: .whitespaces)       // `prefs.host`: o IP da tela inicial
         let hands: HeadTrackingSession.Config.Hands? = settings.handsOn
             ? .init(tracker: .init(maxHands: settings.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
                     sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch)
@@ -269,12 +271,21 @@ final class VRSessionModel: ObservableObject {
                                            mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
                                            rateHz: min(max(settings.rateHz, 50), 120), hands: hands)   // headHz = rateHz.coerceIn(50, 120)
         c.cameraAlways = kind == .room && prefsV.passthrough
+        c.sendToPC = pcModeOn && !trackHost.isEmpty
         return HeadTrackingSession(config: c)
     }
+
+    /// Modo PC (Moonlight › Modo PC) = `trackSession` do original, que liga `state.pcMode`; na Sala, a opção salva.
+    private var pcModeOn: Bool { kind == .pc || prefsV.pcMode }
 
     private func startTracking() {
         guard let t = tracking else { return }
         if let e = t.start() { status = "Rastreamento: \(e)" }
+        // `startPcLink`: sem IP avisa e não envia; com IP avisa para onde vai
+        else if pcModeOn {
+            let h = settings.host.trimmingCharacters(in: .whitespaces)
+            toast = h.isEmpty ? "Modo PC: defina o IP do PC na tela inicial do StormVR." : "Modo PC: enviando cabeça e mãos para \(h)"
+        }
         t.setExtras(leanOn: settings.leanOn, leanCm: settings.leanCm, baroOn: settings.baroOn, baroGain: settings.baroGain, send: settings.extrasToSteam)
         t.cameraHub?.add(feed)
         if kind == .room { ControllerHub.shared.start() }
@@ -484,8 +495,8 @@ final class VRSessionModel: ObservableObject {
         case .fwd: browser?.forward()
         case .reload: browser?.reload()
         case .url: bridge.startURL(); room.kbVisible = true
-        case .zoomIn: browser?.stepWidth(-1)
-        case .zoomOut: browser?.stepWidth(1)
+        case .zoomIn: (browser ?? makeBrowser()).stepWidth(-1); syncDensity()     // o WebView do original sempre existe
+        case .zoomOut: (browser ?? makeBrowser()).stepWidth(1); syncDensity()
         case .center: recenter()
         case .exit: exitRequested = true
         default: break
@@ -494,6 +505,9 @@ final class VRSessionModel: ObservableObject {
     }
 
     func recenter() { tracking?.recenter() }
+
+    /// "MODO PC" ligado/desligado: recria o rastreamento com ou sem envio (`startPcLink`/`stopPcLink`).
+    func pcModeChanged() { restartTracking() }
 
     // MARK: navegador
 
@@ -528,6 +542,12 @@ final class VRSessionModel: ObservableObject {
     /// Sala: `MoonlightPane.open` (primeiro PC pareado + app da TV ou seletor). Modo PC: o PC e o app já escolhidos.
     private func openMoonlight() {
         if kind == .room { tvMoon.open() } else if let pc = fixedPC { beginStream(pc.client, pc.app) }
+    }
+
+    /// A densidade da telona acompanha a largura da página do navegador (`dpiFor`).
+    private func syncDensity() {
+        let i = browser?.widthIdx ?? 2
+        tvMoon.setDensity(VRTvMoonlight.density(pageWidth: VRBrowser.widths[i]))
     }
 
     /// `MoonlightPane.close`.
@@ -773,6 +793,7 @@ struct VRRoomScreen: View {
             model.start()
         }
         .onChange(of: model.fullscreen) { f in model.mtkView.direct = f; model.mtkView.fingers = model.fingersActive }
+        .onChange(of: model.prefsV.pcMode) { _ in model.pcModeChanged() }
         .onChange(of: model.prefsV.fingerCtl) { on in model.mtkView.fingers = model.fingersActive; if !on { model.fAim.reset() } }
         .onChange(of: model.exitRequested) { e in if e { presentation.wrappedValue.dismiss() } }
         .onDisappear {
@@ -821,6 +842,7 @@ struct VRRoomScreen: View {
                     slider("Tolerância do clique", $model.prefsV.tolPct, 0...100, "%.0f %%")
                     toggle("Tela curva", $model.prefsV.screen.curved)
                     toggle("Clicar olhando (1,2 s)", $model.prefsV.dwell)
+                    toggle("MODO PC (SteamVR): enviar cabeça e mãos ao driver (IP do PC: o da tela inicial)", $model.prefsV.pcMode)
                     toggle("Dedos na tela como controles (metade esquerda = esquerdo, direita = direito). Tocar = clique; segurar um instante e arrastar = mover a mira", $model.prefsV.fingerCtl)
                     toggle("Conteúdo 3D lado a lado", $model.prefsV.sbs)
                     Button("Tela de volta à frente") {
