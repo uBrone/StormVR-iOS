@@ -169,8 +169,10 @@ final class VRRoomControllerTests: XCTestCase {
     func testDwellOnTheKeyboardButtonOpensTheKeyboardAfter1200ms() {
         room.dwell = true
         let tb = room.screen.tb
+        let kb = VRToolbarLayout().rects[VRToolbarLayout.Button.keyboard.rawValue]
+        let s = tb.cx - tb.w / 2 + Float(kb.midX / VRToolbarLayout.width) * tb.w
         var i = VRRoomInput()
-        i.gaze = simd_normalize(room.screen.point(s: tb.cx, z: tb.cz))      // olhando o meio da barra = botão Teclado
+        i.gaze = simd_normalize(room.screen.point(s: s, z: tb.cz))          // olhando o centro do botão Teclado
         frames(i, 20, step: 0.05)                                            // 1,0 s
         XCTAssertFalse(room.kbVisible)
         frames(i, 6, step: 0.05)                                             // passou de 1,2 s
