@@ -119,7 +119,6 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Controles / Mãos | O `DotDetector` leva as manchas para a imagem em pé (rotação do quadro) antes da conta | No iOS a pose do quadro é a da câmera em pé; no Android a conta usa a imagem crua do sensor, que no headset deitado já está em pé (rotação 0). Com rotação 0 o resultado é o mesmo |
 | Controles / Mãos | Limiares de branco do `DotDetector` convertidos para a faixa de vídeo (16..235) quando o quadro vem nela | O ARKit e a AVFoundation entregam faixa completa, como o original; a conversão só vale se algum aparelho entregar faixa de vídeo |
 | Controles | Traços, cantos e margens do controle na tela em pontos do iOS (os pixels do original divididos por ~2,5); os tamanhos de botões e textos continuam proporcionais à largura, como lá | O Android desenha em pixels; em pontos o resultado fica parecido na tela |
-| Controles | O "≡" do controle (fora do modo edição) ainda para a transmissão; no original ele volta à configuração e a transmissão continua | Fica para a auditoria dos Controles |
 
 ### 4.2 Voltaram ao original (commit 279d574)
 | Setor | Era | Agora |
@@ -134,6 +133,7 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 ### 4.3 Em aberto
 | Setor | Diferença | Situação |
 |---|---|---|
+| Controles | O "≡" do controle (fora do modo edição) ainda para a transmissão; no original ele volta à configuração e a transmissão continua | Fica para a auditoria dos Controles |
 | Sala VR | ~~Com o PC na telona, a barra esconde Voltar e Início~~ | **Resolvido em dc240d7**: barra igual à do original |
 | Sala VR | ~~A Sala entrava pela tela Moonlight; "Encerrar sessão" no menu~~ | **Resolvido em 88b51f0** (decisão do usuário: portar como o original) |
 | Sala VR | ~~**Tela inicial da Sala no celular não portada.**~~ **Resolvido em ccc5a2c.** No original, abrir a Sala mostra "StormVR — Sala VR" com abas (navegador: URL e zoom; tela; mãos; PC; lente; S Pen; avançado) e os botões "ENTRAR NO MODO VR" e "TELA CHEIA (usar a tela toda do celular, toque direto)". O iOS entra direto na VR, e parte dessas opções está em Ajustes › Sala VR e no menu "…" | Achado em 2026-12-05. Recomendação: portar a tela com as mesmas abas, opções e textos (item novo da Fase 8) |
