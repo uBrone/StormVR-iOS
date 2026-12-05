@@ -19,7 +19,7 @@ final class VRPanelPainter {
     init(device: MTLDevice) { self.device = device }
 
     func update(room: VRRoomController, status lines: (String, String)) {
-        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.browserActive)\(room.urlText)"
+        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.browserActive)\(room.urlText)\(room.tbHold.button)\(room.tbHold.progress)"
         if tbs != sigTb { sigTb = tbs; toolbar = paint(w: Int(VRToolbarLayout.width), h: Int(VRToolbarLayout.height), old: toolbar) { drawToolbar($0, room) } }
         if room.kbVisible {
             let kbs = "\(room.shift)\(room.kbFocus)\(room.kbFlash)\(room.kbHover)"
@@ -81,6 +81,11 @@ final class VRPanelPainter {
             let fill: UIColor = room.tbFlash == b.rawValue ? .white : hov ? Self.purpleHot : on ? Self.purpleOn : Self.btn
             fill.setFill()
             UIBezierPath(roundedRect: rect, cornerRadius: 18).fill()
+            if room.tbHold.button == b.rawValue && room.tbHold.progress > 0 {     // segurando: enche da esquerda
+                UIColor(red: 60 / 255, green: 200 / 255, blue: 120 / 255, alpha: 1).setFill()
+                let fr = CGRect(x: rect.minX, y: rect.minY, width: rect.width * CGFloat(room.tbHold.progress), height: rect.height)
+                UIBezierPath(roundedRect: fr, cornerRadius: 18).fill()
+            }
             text(lay.label(b), in: rect, size: 30, color: room.tbFlash == b.rawValue ? .black : .white)
         }
     }

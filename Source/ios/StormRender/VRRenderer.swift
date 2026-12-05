@@ -422,14 +422,14 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             let p = input.handPts[h]
             let col: SIMD4<Float> = h == 0 ? SIMD4(0.35, 0.6, 1, 1) : SIMD4(1, 0.6, 0.25, 1)
             for j in 1..<21 where !(input.handPinch[h] && (j == 4 || j == 8)) {
-                spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.008)); colors.append(col)
+                spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.005)); colors.append(col)   // P8-T1: bolas mais finas
             }
             for (a, b) in Self.bones {
                 lines += [p[a * 3], p[a * 3 + 1], p[a * 3 + 2], col.x, col.y, col.z, 0.9]
                 lines += [p[b * 3], p[b * 3 + 1], p[b * 3 + 2], col.x, col.y, col.z, 0.9]
             }
             if input.handPinch[h] {                                       // pontas verdes pinçando
-                for j in [4, 8] { spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.011)); colors.append(cP) }
+                for j in [4, 8] { spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.007)); colors.append(cP) }
             }
             if room.handLasers {                                          // bolinha entre os dedos: branca → verde ao fechar
                 let t: Float = input.handPinch[h] ? 1 : min(max((0.95 - input.handRatio[h]) / (0.95 - 0.40), 0), 1)

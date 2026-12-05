@@ -151,8 +151,13 @@ public struct VRToolbarLayout {
         if browser { rects[Button.url.rawValue] = CGRect(x: x, y: top, width: max(xr - x, 0), height: bot - top) }
     }
 
-    public func at(u: Float, v: Float) -> Button? {
+    public func at(u: Float, v: Float, sticky: Button? = nil) -> Button? {
         let p = CGPoint(x: CGFloat(u) * Self.width, y: CGFloat(v) * Self.height)
+        // P8-T1: o botão já sob a mira só troca pelo vizinho depois de passar uma margem (tremida da mão)
+        if let s = sticky, !rects[s.rawValue].isEmpty {
+            let r = rects[s.rawValue], m = min(40, r.width * 0.2)
+            if r.insetBy(dx: -m, dy: -m).contains(p) { return s }
+        }
         for b in Button.allCases where !rects[b.rawValue].isEmpty && rects[b.rawValue].contains(p) { return b }
         return nil
     }

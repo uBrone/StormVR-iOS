@@ -118,6 +118,12 @@ public final class VRRoomController {
     public private(set) var kbHover = [-1, -1]
     public private(set) var tbHover: [VRToolbarLayout.Button?] = [nil, nil]
     public private(set) var lasers = [VRLaser(ax: -0.7, az: 0.5), VRLaser(ax: 0.7, az: 0.5)]
+    /// Botões de liga/desliga que só disparam com a pinça/gatilho segurado `holdSeconds` (P8-T1: cliques sem querer).
+    /// O clique olhando (dwell) já é uma espera e dispara direto.
+    public static let holdButtons: Set<VRToolbarLayout.Button> = [.dof, .hands, .twoHands, .laser, .camera, .lite, .curve, .hide, .exit]
+    public static let holdSeconds = 0.6
+    /// Botão sendo segurado e o progresso (0...1, em passos de 0,1) para o desenho da barra; -1 = nenhum.
+    public private(set) var tbHold: (button: Int, progress: Float) = (-1, 0)
     public private(set) var gazeOn = false
     public private(set) var dwellProgress: Float = 0
     /// Muda quando algo do desenho dos painéis muda (para redesenhar a textura só quando precisa).
@@ -147,6 +153,7 @@ public final class VRRoomController {
     private var pokeDown = [false, false], pokeFront: [Float] = [1, 1]
     private var dwellKey = -1, dwellStart = 0.0, dwellFired = false, dwellHoldUntil = 0.0
     private var flashUntil = 0.0, tbFlashUntil = 0.0
+    private var holdBtn = [-1, -1], holdStart = [0.0, 0.0]
     private let clickMovePx: Float = 22
     private let texW = VRScreen.texW, texH = VRScreen.texH
 
@@ -167,6 +174,7 @@ public final class VRRoomController {
         updateDwell(inp)
         updatePoke(inp)
         for i in 0..<2 { interact(i, inp) }
+        updateHoldDisplay(inp)
         updateGeom(inp)
         hoverMouse()
         if kbFlash != -1 && inp.now > flashUntil { kbFlash = -1 }
@@ -371,7 +379,7 @@ public final class VRRoomController {
             let tb = screen.tb
             if kind == .none && tb.contains(s: sA, z: zA) {
                 kind = .toolbar
-                idx = toolbarLayout.at(u: (sA - (tb.cx - tb.w / 2)) / tb.w, v: ((tb.cz + tb.h / 2) - zA) / tb.h)?.rawValue ?? -1
+                idx = toolbarLayout.at(u: (sA - (tb.cx - tb.w / 2)) / tb.w, v: ((tb.cz + tb.h / 2) - zA) / tb.h, sticky: tbHover[i])?.rawValue ?? -1
             }
             if kind == .none && screen.bar.contains(s: sA, z: zA) { kind = .bar }
             if kind == .none && !screenHidden && screen.win.contains(s: sA, z: zA) { kind = .win }
@@ -439,7 +447,12 @@ public final class VRRoomController {
         if rising {
             switch kind {
             case .keyboard: if idx >= 0 { pressKey(idx, now: inp.now) }
-            case .toolbar: if let b = VRToolbarLayout.Button(rawValue: idx) { toolbarAction(b, now: inp.now) }
+            case .toolbar:
+                if let b = VRToolbarLayout.Button(rawValue: idx) {
+                    let dwellClick = i == 1 && inp.now < dwellHoldUntil
+                    if Self.holdButtons.contains(b) && !dwellClick { holdBtn[i] = idx; holdStart[i] = inp.now }
+                    else { toolbarAction(b, now: inp.now) }
+                }
             case .corner:
                 drag[i] = .resize; dStartW[i] = screen.width; dStartAx[i] = lasers[i].ax; dSide[i] = idx % 2 == 0 ? -1 : 1
             case .bar:
@@ -457,6 +470,12 @@ public final class VRRoomController {
             case .none: break
             }
         } else if pressed {
+            if holdBtn[i] >= 0 {
+                if kind != .toolbar || idx != holdBtn[i] { holdBtn[i] = -1 }                 // saiu do botão: cancela
+                else if inp.now - holdStart[i] >= Self.holdSeconds, let b = VRToolbarLayout.Button(rawValue: idx) {
+                    holdBtn[i] = -1; toolbarAction(b, now: inp.now)
+                }
+            }
             switch drag[i] {
             case .resize:
                 screen.width = min(max(dStartW[i] + 2 * dSide[i] * (lasers[i].ax - dStartAx[i]), 1.2), 7.5)
@@ -481,6 +500,7 @@ public final class VRRoomController {
             }
         }
         if falling {
+            holdBtn[i] = -1
             if drag[i] == .mouse && tDown[i] {
                 sink?.pointerUp(i, u: tXY[i].x / texW, v: tXY[i].y / texH)
                 tDown[i] = false
@@ -489,6 +509,11 @@ public final class VRRoomController {
             drag[i] = .none
         }
         prevPressed[i] = pressed
+    }
+
+    private func updateHoldDisplay(_ inp: VRRoomInput) {
+        let k = holdBtn[0] >= 0 ? 0 : holdBtn[1] >= 0 ? 1 : -1
+        tbHold = k < 0 ? (-1, 0) : (holdBtn[k], (Float(min((inp.now - holdStart[k]) / Self.holdSeconds, 1)) * 10).rounded() / 10)
     }
 
     private func hoverMouse() {
