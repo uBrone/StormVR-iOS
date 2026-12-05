@@ -87,6 +87,8 @@ As três estão portadas com as mesmas constantes. A bolinha fica na linha olho�
   - pitch testado em 90°, ponto singular do `asin` em Float;
   - passo de 10 ms no teste do StormSaber: a discretização do próprio original dava até 0,16 m.
 
+> Checklist completo para marcar os resultados: `PHASE_8_CHECKLIST.md`.
+
 ## 6. Roteiro físico simplificado (quando houver tempo; sem VR Box dá para fazer os itens 1–6 na mão)
 
 1. **Sala VR:** pince para clicar num ícone do desktop; segure para arrastar uma janela; puxe um canto da telona para redimensionar; arraste a barra de baixo para mover a tela. Toque em Home: a telona vira o navegador; clique num link, arraste para rolar, toque no campo de URL e digite um endereço.
