@@ -10,7 +10,7 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 |---|---|---|
 | Cabeça (rotação, previsão, recentro, 6DoF, extras do 3DoF, modo câmera) | ✅ feita | 2026-12-05 |
 | Mãos (rastreador, pinça, filtros, anatomia, mira, previsão) | ✅ feita | 2026-12-05 |
-| Sala VR (telona, barra, cliques, teclado, óptica, gamepad, dedos na tela) | ✅ feita (navegador interno só por cima). **Faltou** a tela inicial da Sala no celular (`buildStartPanel`), achada depois: ver §4.3 | 2026-12-05 |
+| Sala VR (telona, barra, cliques, teclado, óptica, gamepad, dedos na tela) | ✅ feita (navegador interno só por cima). A tela inicial da Sala no celular (`buildStartPanel`), achada depois, foi portada em ccc5a2c | 2026-12-05 |
 | StormSaber | ⏳ Fase 10 | — |
 | Controles (ESP32, celular-controle, gamepad, BtForward) | ⏳ Fase 10 | — |
 | Streaming e PC (Moonlight/Apollo, pareamento, SteamVR) | ⏳ Fase 10 | — |
@@ -49,6 +49,9 @@ Mudanças feitas para o iOS ficar igual ao original (ou porque faltava algo).
 | Sala VR / PC | A Sala só envia cabeça e mãos ao PC com "MODO PC (SteamVR)" ligado (`pcmode`, padrão desligado). Sem IP na tela inicial, avisa "Modo PC: defina o IP do PC na tela inicial do StormVR." e não envia; com IP, "Modo PC: enviando cabeça e mãos para …". Antes, a Sala sempre enviava e, sem IP, usava o IP de um PC do Moonlight (invenção). O Modo PC continua ligando o envio sempre (`trackSession`), também só com o IP da tela inicial | 377bf74 | `VrRoomActivity.startPcLink`, `pcBox` |
 | Sala VR | A densidade da telona segue a largura da página do navegador (`dpiFor`): o texto do "■ Encerrar sessão" (15 sp) e o início da rolagem (8 dp) mudam com Z+/Z−, que valem mesmo sem abrir o navegador. Na "Tela cheia" da Sala o "■ Encerrar sessão" aparece no mesmo lugar da imagem | 377bf74 | `VrRoomActivity.dpiFor`, `stepScale`; `MoonlightPane.endBtn` |
 | Moonlight | Opções "TV da Sala VR (modo TV)": app aberto na TV (lista do primeiro PC pareado) e "Perguntar o app ao abrir na Sala VR" | 88b51f0 | `MoonlightActivity` `chooseTvApp`, `refreshTv`; `MoonlightStore.tvApp/askApp` |
+| Sala VR | Tela inicial da Sala no celular: "StormVR — Sala VR", "ENTRAR NO MODO VR", "TELA CHEIA (usar a tela toda do celular, toque direto)", "💜 Me ajude…" e as abas 🌐 Navegador, 🖥 Tela, ✋ Mãos e 6DoF, 🔭 Lente, ✒️ S Pen, 🎮 Modo PC e ⚙ Avançado, com os textos, faixas, chaves e padrões do original. Estéreo, curva, mãos, ponteiro, 2 mãos, modo leve e modo câmera voltam ao padrão a cada abertura (antes o iOS salvava mãos, 2 mãos, leve e câmera). Novas chaves salvas: `swap`, `iy`, `ip`, `imupos`, `pinchsmooth`. Sair do VR (barra, Select) volta ao painel sem fechar o navegador nem a transmissão. Tela cheia sem Modo PC não liga sensores nem controles; com Modo PC liga cabeça e mãos, e os controles só se for reenviá-los ao PC. A lente é uma barra só (k2 = 1,6 × k1). Ajustes › Sala VR ficou igual ao `pageRoom` | ccc5a2c | `VrRoomActivity.buildStartPanel`, `enterVr`, `exitVr`, `loadPrefs`; `SettingsActivity.pageRoom` |
+| Mãos | Suavização da bolinha da pinça (padrão 50%: tau = 0,18 s × valor) | ccc5a2c | `VrRenderer.kt` (`pinchSmooth`, `ballS`) |
+| Controles | Inverter esquerda/direita e cima/baixo do apontar dos controles; trocar mãos salvo em `swap` | ccc5a2c | `VrRoomActivity` (`hubInvYaw`, `hubInvPitch`, `swapBox`) |
 | Sala VR | **Revertido**: segurar 0,6 s nos liga/desliga, telona a 2,5 m, margem "grudenta" na barra, bolas menores nas mãos (0433c8d). Eram regras novas, não do original | 6067b9b | — |
 
 ## 2. O que validamos
@@ -98,10 +101,12 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Cabeça / 6DoF | Sem quadro novo por > 0,15 s, a posição deixa de valer (pacote volta a 3DoF) | No iOS a câmera é compartilhada e pode parar de mandar quadros sem o ARKit "perder"; evita mandar ao PC posição velha como medida |
 | Cabeça / modo câmera | Em 3DoF sem mãos a câmera é a `AVCameraSource` (sem ARKit); a sincronia vale com qualquer quadro recente (< 200 ms) | No iOS a câmera só tem um dono; o original sempre tinha o ARCore ligado |
 | Mãos / desenho | A previsão de desenho das mãos roda a ~60 Hz (junto do envio ao PC), e não a cada quadro da tela | Arquitetura do iOS; a conta depende do tempo, não da taxa |
-| Sala VR | Com "dedos na tela" ligado, o menu abre pelo botão "…" no canto; desligado, um toque abre o menu | O iPhone não tem botão Voltar (no original os ajustes ficam fora da VR) |
-| Interface | "Previsão de rotação" é um seletor no menu da Sala (no original, um botão que gira entre as opções) | Mesma função e mesmas opções |
+| Sala VR | Na VR, um botão no canto faz o Voltar (sai do VR para o painel); no painel, a seta no topo fecha a Sala. O menu "…" ficou só no Modo PC | O iPhone não tem botão Voltar |
+| Sala VR | Aba "✒️ S Pen" do painel mostra "S Pen: não disponível no iOS"; Ajustes › Sala VR mostra "Apps: não disponível no iOS" | S Pen e o lançador de apps são do Android |
+| Sala VR | Ajustes › Sala VR › StormSaber: "Músicas em Arquivos › No meu iPhone › StormVR › Playlists/." (no original, o caminho do Android) | Só o caminho muda: é onde o iOS guarda as músicas |
+| Sala VR | O painel não tem "6DoF (câmera + ARCore)" | No original a caixa existe mas não é colocada em nenhuma aba; o 6DoF segue a escolha da tela inicial |
+| Interface | No Modo PC, "Previsão de rotação" é um seletor no menu "…" (na Sala, é o botão do original, na aba Avançado) | Mesma função e mesmas opções; o menu do Modo PC vai para a auditoria da Fase 10 |
 | Sala VR | A peça "Apps" da Home só mostra "não disponível no iOS" | O lançador do original abre apps Android; o iOS não deixa abrir outros apps dentro da Sala |
-| Sala VR | "MODO PC (SteamVR)" fica no menu "…" da Sala, com o texto do original | Provisório: no original fica na tela inicial da Sala, ainda não portada (§4.3) |
 
 ### 4.2 Voltaram ao original (commit 279d574)
 | Setor | Era | Agora |
@@ -118,7 +123,10 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 |---|---|---|
 | Sala VR | ~~Com o PC na telona, a barra esconde Voltar e Início~~ | **Resolvido em dc240d7**: barra igual à do original |
 | Sala VR | ~~A Sala entrava pela tela Moonlight; "Encerrar sessão" no menu~~ | **Resolvido em 88b51f0** (decisão do usuário: portar como o original) |
-| Sala VR | **Tela inicial da Sala no celular não portada.** No original, abrir a Sala mostra "StormVR — Sala VR" com abas (navegador: URL e zoom; tela; mãos; PC; lente; S Pen; avançado) e os botões "ENTRAR NO MODO VR" e "TELA CHEIA (usar a tela toda do celular, toque direto)". O iOS entra direto na VR, e parte dessas opções está em Ajustes › Sala VR e no menu "…" | Achado em 2026-12-05. Recomendação: portar a tela com as mesmas abas, opções e textos (item novo da Fase 8) |
+| Sala VR | ~~**Tela inicial da Sala no celular não portada.**~~ **Resolvido em ccc5a2c.** No original, abrir a Sala mostra "StormVR — Sala VR" com abas (navegador: URL e zoom; tela; mãos; PC; lente; S Pen; avançado) e os botões "ENTRAR NO MODO VR" e "TELA CHEIA (usar a tela toda do celular, toque direto)". O iOS entra direto na VR, e parte dessas opções está em Ajustes › Sala VR e no menu "…" | Achado em 2026-12-05. Recomendação: portar a tela com as mesmas abas, opções e textos (item novo da Fase 8) |
+| Sala VR | Fonte das mãos "CONTROLE COM BOLINHAS" (aba Mãos e 6DoF) ainda não aparece | Item "Posição 6DoF do celular-controle" da Fase 8 |
+| Controles | Ajustes › Controles ainda tem "Trocar direita ↔ esquerda" sem salvar, separado do `swap` da Sala | Auditoria de Controles (Fase 10) |
+| Headset | Ajustes › Headset tem lente e IPD, que no original ficam só na aba Lente da Sala | Auditoria de Ajustes (Fase 10) |
 | Moonlight | A tela Moonlight do iOS tem "Abrir em: Tela cheia / Modo PC". O "Sala VR" saiu dali (a Sala abre pela tela inicial). O Modo PC ainda abre o PC e o app escolhidos nessa tela; no original ele abre pelo "Abrir rastreamento 6DoF" e usa o painel Moonlight (primeiro PC pareado + app da TV) | Fica para a auditoria de Streaming e PC (Fase 10) |
 
 ## 5. Esperando confirmação
@@ -129,7 +137,8 @@ Testes no aparelho que dependem do usuário.
 | Modo câmera (Sala VR › Menu › Câmera) | Girar e andar: a telona deve ficar parada sobre o mundo real, sem escorregar |
 | Previsão de rotação | Girar a cabeça com 30 ms (padrão) e com "desligada": comparar o atraso e a proporção do movimento |
 | Mira com a mão (item 1 do `PHASE_8_CHECKLIST.md`) | Retestar com o comportamento original (0433c8d revertido) |
-| Dedos na tela (Sala VR) | Tocar na metade esquerda/direita = clique; segurar e arrastar = mover a mira; o "…" abre o menu |
+| Dedos na tela (Sala VR) | Tocar na metade esquerda/direita = clique; segurar e arrastar = mover a mira |
+| Tela inicial da Sala | Abrir a Sala: aparece o painel em pé. Mudar opções nas abas, ENTRAR NO MODO VR (vira de lado), sair pelo botão do canto ou pelo Sair da barra: volta ao painel com o navegador/PC como estavam. TELA CHEIA: página com toque direto |
 | 6DoF ao perder e recuperar o rastreamento | Cobrir a câmera e descobrir: anotar se a imagem dá um pulo (o salto agora vale, como no original) |
 | Telona | Abre sempre em 3,6 m a 3,0 m; aumentar puxando os cantos para ler melhor |
 | Home da telona | Abrir a Sala pela tela inicial: aparece a Home. Mirar e clicar em Navegador e Moonlight; Home e Voltar retornam; sair e voltar ao Moonlight reconecta. Conferir se os emojis das peças aparecem |
