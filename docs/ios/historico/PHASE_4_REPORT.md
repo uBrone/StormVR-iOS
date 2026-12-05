@@ -46,7 +46,7 @@ ARFrame.capturedImage ─► CameraFrameHub (Fase 5, sem consumidor)        └�
 ## 4. Arquivos
 Novos: `StormTracking/Head/{HeadMath, HeadTrackingEngine, PositionTracker, HeadTrackingSession, TrackingMetrics}.swift`,
 `StormTracking/Camera/{CameraFrames, ARCameraSource}.swift`, `StormRender/StereoDiagnosticsRenderer.swift`,
-`App/Sources/HeadTrackingView.swift`, `Tests/Unit/HeadTrackingTests.swift`, `docs/ios/HEAD_TRACKING.md`,
+`App/Sources/HeadTrackingView.swift`, `Tests/Unit/HeadTrackingTests.swift`, `docs/ios/tecnico/HEAD_TRACKING.md`,
 `PHASE_4_DEVICE_TEST.md`, este relatório.
 Alterados: `App/Sources/{AppDelegate, HomeView}.swift` (trava de paisagem, botão do rastreamento),
 `StormCore/PCLink/PCLink.swift` (`start(channels:)`, padrão continua abrindo os 4), `StormCore/StormSettings.swift`

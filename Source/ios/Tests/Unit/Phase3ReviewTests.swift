@@ -3,7 +3,7 @@ import StormCore
 import StormStreaming
 import XCTest
 
-/// Testes de regressão da revisão da Fase 3 (docs/ios/PHASE_3_REVIEW.md). Itens 1–5: diagnóstico do PCLink;
+/// Testes de regressão da revisão da Fase 3 (docs/ios/historico/PHASE_3_REVIEW.md). Itens 1–5: diagnóstico do PCLink;
 /// item 7: despareamento; B13: troca de certificado; descoberta automática.
 final class PCLinkReviewTests: XCTestCase {
     // MARK: item 1 — rede no Acesso Pessoal por USB

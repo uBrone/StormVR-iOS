@@ -5,7 +5,7 @@ import UIKit
 /// Verificação real de integração com o MediaPipe Tasks Vision: cria um HandLandmarker
 /// com o modelo embutido e executa uma inferência numa imagem preta (resultado esperado:
 /// nenhuma mão). NÃO é o rastreamento de mãos — esse é portado na Fase 5
-/// (docs/ios/HAND_TRACKING.md). Usado pela tela de diagnóstico e pelos testes.
+/// (docs/ios/tecnico/HAND_TRACKING.md). Usado pela tela de diagnóstico e pelos testes.
 public enum HandLandmarkerProbe {
     public struct Result: Equatable {
         public let handsDetected: Int

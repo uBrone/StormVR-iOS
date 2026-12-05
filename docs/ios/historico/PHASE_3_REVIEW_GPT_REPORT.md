@@ -2,7 +2,7 @@
 
 Data: 2026-12-04. Escopo: só a porta iOS do StormVR. Android, driver do PC, firmware e protocolo **não foram alterados** (433/433 arquivos originais idênticos, conferidos no CI). **A Fase 4 não foi iniciada.**
 
-Detalhes completos e evidências: `docs/ios/PHASE_3_REVIEW_DEVICE_RESULTS.md`.
+Detalhes completos e evidências: `docs/ios/historico/PHASE_3_REVIEW_DEVICE_RESULTS.md`.
 
 ## Ambiente
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Textos e regras do despareamento (revisão da Fase 3, item 7). Separa o que acontece NO PC (revogação remota) do que
-/// acontece NESTE celular (apagar o certificado fixado). Ver docs/ios/PHASE_3_REVIEW.md.
+/// acontece NESTE celular (apagar o certificado fixado). Ver docs/ios/historico/PHASE_3_REVIEW.md.
 public enum PairingGuidance {
     /// Caminho no painel do Apollo 0.4.6 (rótulos de `src_assets/common/assets/web/public/assets/locale/pt_BR.json`).
     public static let apolloPanelPath = "painel do Apollo (https://localhost:47990) > Pareamento por PIN > Gerenciamento de Dispositivos"

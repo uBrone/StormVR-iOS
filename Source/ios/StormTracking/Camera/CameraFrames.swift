@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import simd
 
-// Arquitetura de câmera compartilhada (Fase 4, preparação da Fase 5). Ver docs/ios/HEAD_TRACKING.md §8.
+// Arquitetura de câmera compartilhada (Fase 4, preparação da Fase 5). Ver docs/ios/tecnico/HEAD_TRACKING.md §8.
 //
 // No Android, a MESMA sessão do ARCore alimenta a posição 6DoF e o rastreador de mãos: o quadro só é entregue às
 // mãos "quando ele está livre (menor latência)" e, sem 6DoF, as mãos usam o giroscópio (VrRenderer.updateAr,

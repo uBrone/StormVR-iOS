@@ -12,7 +12,7 @@ Este repositório contém o **StormVR original** (Android, driver de PC, firmwar
 
 ## Quero entender ou compilar o projeto
 - [docs/ios/BUILD_IOS.md](docs/ios/BUILD_IOS.md): como o app é compilado no GitHub Actions (não precisa de Mac)
-- [docs/ios/PHASE_2_REPORT.md](docs/ios/PHASE_2_REPORT.md): o que já foi feito e comprovado
+- [docs/ios/testes/VALIDATION_SUMMARY.md](docs/ios/testes/VALIDATION_SUMMARY.md): o que já foi conferido num iPhone
 - [docs/ios/FEATURE_PARITY.md](docs/ios/FEATURE_PARITY.md): funcionalidades do Android e o estado de cada uma no iOS
 - [docs/ios/LIMITATIONS.md](docs/ios/LIMITATIONS.md): o que o iOS não permite e as alternativas
 - [docs/ios/REGISTRO_DO_PORT.md](docs/ios/REGISTRO_DO_PORT.md): o que o port mudou, manteve e adaptou em relação ao original

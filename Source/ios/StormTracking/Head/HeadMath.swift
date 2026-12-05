@@ -2,7 +2,7 @@ import Foundation
 
 // Matemática do rastreamento da cabeça (Fase 4). Sem dependência de sensores: tudo aqui é testável no simulador.
 //
-// Referenciais (ver docs/ios/HEAD_TRACKING.md §2):
+// Referenciais (ver docs/ios/tecnico/HEAD_TRACKING.md §2):
 // - APARELHO (iOS e Android são iguais): x = borda direita em retrato, y = topo, z = saindo da tela, para o rosto.
 // - MUNDO do sensor (CoreMotion `.xArbitraryZVertical` ≈ Android `GAME_ROTATION_VECTOR`): z para cima (contra a
 //   gravidade), x e y horizontais com rumo arbitrário. Destro. O Android chama de ENU (x leste, y norte, z cima).

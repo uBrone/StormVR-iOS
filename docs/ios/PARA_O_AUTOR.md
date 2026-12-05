@@ -96,7 +96,7 @@ bolas menores nas mãos, telona salva entre aberturas e IP do PC tirado do Moonl
 pacotes do protocolo, filtros, layout da barra e do teclado, pareamento etc. Mas **só o teste num iPhone de verdade diz se
 funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculos VR Box**.
 
-**Testado no iPhone ✅** (evidência em [`VALIDATION_SUMMARY.md`](VALIDATION_SUMMARY.md) e nos relatórios das fases):
+**Testado no iPhone ✅** (evidência em [`VALIDATION_SUMMARY.md`](testes/VALIDATION_SUMMARY.md) e nos relatórios das fases):
 - instalação por sideload e o MediaPipe rodando;
 - pacotes chegando ao seu driver nas 4 portas, inclusive o driver oficial v0.4;
 - parear com o Apollo por PIN, lista de apps com capas, pareamento persistente;
@@ -110,7 +110,7 @@ funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculo
 - clique por olhar e navegador na telona;
 - Home da telona e Moonlight dentro dela;
 - tela inicial da Sala com as abas;
-- Modo PC/SteamVR com cabeça e mãos de verdade (roteiro em [`P7-2_ROTEIRO_STEAMVR.md`](P7-2_ROTEIRO_STEAMVR.md));
+- Modo PC/SteamVR com cabeça e mãos de verdade (roteiro em [`P7-2_ROTEIRO_STEAMVR.md`](testes/P7-2_ROTEIRO_STEAMVR.md));
 - controles ESP32 (BLE e Wi-Fi), BtForward, modo controle de outro celular e gamepad → Xbox 360;
 - controle 6DoF com bolinhas (detecção na câmera do headset e calibração);
 - editor dos botões do controle na tela;
@@ -118,7 +118,7 @@ funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculo
 - extras do 3DoF (inclinar, barômetro);
 - transmissão longa (15 min).
 
-Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](PHASE_8_CHECKLIST.md) e em
+Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](testes/PHASE_8_CHECKLIST.md) e em
 [`REGISTRO_DO_PORT.md`](REGISTRO_DO_PORT.md) §5. Este guia é atualizado conforme forem feitos.
 
 ## 6. O que ainda não foi portado
@@ -144,17 +144,27 @@ A situação de cada item do app Android está em [`FEATURE_PARITY.md`](FEATURE_
 
 ## 9. Mapa dos documentos
 
+Na raiz de `docs/ios/` ficam só os documentos de leitura; o resto está em três pastas:
+`tecnico/` (como o app funciona por dentro), `testes/` (roteiros e resultados no aparelho) e `historico/` (relatórios de
+cada fase, só para consulta).
+
 | Documento | Para quê |
 |---|---|
 | **este guia** | começar por aqui |
+| [`INSTALAR_NO_IPHONE.md`](INSTALAR_NO_IPHONE.md) | instalar o IPA no iPhone pelo Windows (Sideloadly) |
+| [`BUILD_IOS.md`](BUILD_IOS.md) | como o app é compilado no GitHub Actions |
+| [`ROADMAP.md`](ROADMAP.md) | as 10 fases e o estado de cada uma |
+| [`CONTRIBUICAO_UPSTREAM.md`](CONTRIBUICAO_UPSTREAM.md) | como o porte chega ao projeto original (fork e Pull Request) |
 | [`REGISTRO_DO_PORT.md`](REGISTRO_DO_PORT.md) | tudo o que mudou, manteve, adaptou ou reverteu, com commit e referência no original |
-| [`VALIDATION_SUMMARY.md`](VALIDATION_SUMMARY.md) | o que foi conferido num iPhone, com o build usado |
-| [`PHASE_8_CHECKLIST.md`](PHASE_8_CHECKLIST.md) | testes no aparelho que ainda faltam |
+| [`VALIDATION_SUMMARY.md`](testes/VALIDATION_SUMMARY.md) | o que foi conferido num iPhone, com o build usado |
+| [`PHASE_8_CHECKLIST.md`](testes/PHASE_8_CHECKLIST.md) | testes no aparelho que ainda faltam |
 | [`FEATURE_PARITY.md`](FEATURE_PARITY.md) | cada funcionalidade do Android e o estado no iOS |
 | [`LIMITATIONS.md`](LIMITATIONS.md) | o que o iOS não permite e as alternativas |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | módulos, fluxos de dados e threads do app iOS |
-| [`PROTOCOLS.md`](PROTOCOLS.md) | os protocolos do driver e do Moonlight como o iOS os usa |
-| [`HEAD_TRACKING.md`](HEAD_TRACKING.md), [`HAND_TRACKING.md`](HAND_TRACKING.md) | cabeça e mãos em detalhe |
-| `PHASE_*_REPORT.md` | histórico de cada fase do trabalho (para consulta, não precisa ler) |
+| [`ARCHITECTURE.md`](tecnico/ARCHITECTURE.md) | módulos, fluxos de dados e threads do app iOS |
+| [`PROTOCOLS.md`](tecnico/PROTOCOLS.md) | os protocolos do driver e do Moonlight como o iOS os usa |
+| [`HEAD_TRACKING.md`](tecnico/HEAD_TRACKING.md), [`HAND_TRACKING.md`](tecnico/HAND_TRACKING.md) | cabeça e mãos em detalhe |
+| [`AUDIT.md`](tecnico/AUDIT.md) | a auditoria do código Android feita antes do porte (Fase 1) |
+| [`TEST_PLAN.md`](testes/TEST_PLAN.md), [`P7-2_ROTEIRO_STEAMVR.md`](testes/P7-2_ROTEIRO_STEAMVR.md) | como cada parte é provada e o roteiro do SteamVR |
+| [`historico/`](historico/) | relatórios de cada fase (para consulta, não precisa ler) |
 
 Última atualização: 2026-12-05.

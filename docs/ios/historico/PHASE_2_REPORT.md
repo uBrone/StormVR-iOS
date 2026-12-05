@@ -50,7 +50,7 @@ Legenda de evidência: **[USUÁRIO]** confirmado pelo usuário no aparelho; **[E
 | `Source/ios/Tests/Unit/*.swift` (3) | XCTest: StormCore, integração nativa, MediaPipe |
 | `Source/ios/Tests/Scripts/test_verify_ipa.py` | 10 testes do verificador com IPAs sintéticos |
 | `Source/ios/Tests/Preservation/originals.sha256` | Manifesto dos originais |
-| `docs/ios/PHASE_2_REPORT.md` | Este relatório |
+| `docs/ios/historico/PHASE_2_REPORT.md` | Este relatório |
 
 São cerca de 1.200 linhas de Swift/C/C++ e cerca de 1.300 de scripts, `project.yml` e workflow.
 
@@ -194,7 +194,7 @@ Os itens 1 a 4 foram corrigidos antes da primeira execução. **Na execução re
 
 ## 10. Instalação no iPhone SE 2020 (Sideloadly, Apple ID gratuito)
 
-> **Guia completo para leigos, com os problemas já encontrados:** [`INSTALAR_NO_IPHONE.md`](INSTALAR_NO_IPHONE.md). O resumo abaixo é só uma referência rápida.
+> **Guia completo para leigos, com os problemas já encontrados:** [`INSTALAR_NO_IPHONE.md`](../INSTALAR_NO_IPHONE.md). O resumo abaixo é só uma referência rápida.
 
 1. Requisitos no PC: Sideloadly e **iTunes e iCloud do site da Apple** (não da Microsoft Store).
 2. iPhone com **iOS 15 ou mais novo** (mínimo do app, exigido pelo MediaPipe); cabo USB; **Confiar neste computador**.
