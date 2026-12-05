@@ -7,6 +7,10 @@ iPhone**. Os outros documentos de `docs/ios/` aprofundam cada parte e estão lis
 > **Em uma frase:** é um porte, não uma versão nova. O objetivo é que o app do iPhone faça o mesmo que o app Android, com os
 > mesmos textos, nomes e padrões. O que o iOS não permite está documentado, e cada diferença tem motivo e registro.
 
+> **Estado (2026-12-05): fase 8 de 10.** O código das Fases 2 a 8 está pronto e compila no CI. Faltam a Fase 9
+> (integração completa: todos os fluxos juntos, Modo PC como no Android, Sunshine) e a Fase 10 (testes no aparelho,
+> otimização e validação física). Boa parte do que foi portado ainda não foi testada num iPhone: veja a seção 5.
+
 ---
 
 ## 1. O que este trabalho é (e o que não é)

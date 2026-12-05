@@ -149,7 +149,7 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 **Riscos:** R2, R1.
 
 ## Fase 8 — Interface e funcionalidades adicionais
-**Estado (2026-12-04): EM ANDAMENTO** (autorizada pelo usuário). Implementado: interação completa da sala, teclado, passthrough, gamepad/MoonPad, extras do 3DoF, StormSaber, controles ESP32 (UDP/BLE), modo controle 3DoF, controles como lasers na sala, abas de ajustes e licenças. Navegador na telona implementado (captura do `WKWebView`, L-08). Faltam: sala sem PC/TV com apps, StormSaber dentro da telona, ponteiro do sabre nos menus e posição 6DoF do celular-controle. Relatório: `PHASE_8_REPORT.md`.
+**Estado (2026-12-05): CÓDIGO CONCLUÍDO, testes no aparelho pendentes.** Implementado: interação completa da sala, teclado, passthrough, gamepad/MoonPad, extras do 3DoF, tela inicial da Sala, Home da telona (navegador, Moonlight, StormSaber), StormSaber avulso e na telona com o ponteiro do sabre, controles ESP32 (UDP/BLE), modo controle 3DoF com editor de botões, controle 6DoF com bolinhas, controles como lasers, abas de ajustes e licenças. Fora: posição do celular-controle pela câmera dele (ARCore) e os apps do Android na TV (sem equivalente no iOS). Testes: `PHASE_8_CHECKLIST.md`. Relatório: `PHASE_8_REPORT.md`.
 
 **Entregas**
 - Interação completa da sala (`VrRoomActivity`: 2.322 linhas; pick, interact, cursor, teclado, poke, dwell, tela cheia, gamepad/`padButton`).
