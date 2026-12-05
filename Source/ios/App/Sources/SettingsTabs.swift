@@ -152,7 +152,7 @@ struct MoonlightSettingsView: View {
             StreamQualitySection(store: store)
             Section(header: Text("Entradas")) {
                 Toggle("Gamepad → PC (Xbox 360)", isOn: $padToPc).onChange(of: padToPc) { store.padToPc = $0 }
-                Toggle("Telona da Sala VR como toque (em vez de mouse)", isOn: $ptrTouch)
+                Toggle("Telona (Sala 3D) como toque (em vez de mouse)", isOn: $ptrTouch)
                     .onChange(of: ptrTouch) { store.ptrSame = true; store.setPtrMode(0, $0 ? 1 : 0) }
             }
         }

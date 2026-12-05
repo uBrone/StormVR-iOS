@@ -508,13 +508,13 @@ struct TvRoomSection: View {
     @State private var msg = ""
 
     var body: some View {
-        Section(header: Text("TV da Sala VR (modo TV)")) {
+        Section(header: Text("TV da Sala 3D (modo TV)")) {
             Button("App aberto na TV: \(app)  (tocar para trocar)") { chooseApp() }
-            Toggle("Perguntar o app ao abrir na Sala VR", isOn: $ask).onChange(of: ask) { store.askApp = $0 }
+            Toggle("Perguntar o app ao abrir na Sala 3D", isOn: $ask).onChange(of: ask) { store.askApp = $0 }
             if !msg.isEmpty { Text(msg).font(.footnote).foregroundColor(.secondary) }
         }
         .onAppear { app = store.tvApp; ask = store.askApp }
-        .confirmationDialog("App para a TV da Sala VR", isPresented: $choosing, titleVisibility: .visible) {
+        .confirmationDialog("App para a TV da Sala 3D", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(names, id: \.self) { n in Button(n) { store.tvApp = n; app = n } }
         }
     }

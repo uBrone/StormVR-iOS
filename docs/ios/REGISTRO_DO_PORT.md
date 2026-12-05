@@ -17,6 +17,16 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 
 Daqui em diante, **cada commit que muda comportamento atualiza este registro.**
 
+**Nomes e textos (decisão do usuário, 2026-12-05):** o port é um fork e os tutoriais do criador citam as telas pelo
+nome. Todo texto visível usa **o mesmo texto do original no lugar correspondente**. O original usa os dois nomes da
+Sala, e o port copia cada um onde ele aparece:
+- **"Sala VR"**: atalho da tela inicial, Ajustes ("🥽 Sala VR", "Abrir a Sala VR"), título "StormVR — Sala VR", textos
+  do gamepad e do Modo controle, `README.txt`;
+- **"Sala 3D"**: tela Moonlight ("TV da Sala 3D (modo TV)", "Perguntar o app ao abrir na Sala 3D", "App para a TV da
+  Sala 3D", "Telona (Sala 3D)"), "Gamepad → laser da Sala 3D", "Apps do Android na TV" ("janela da Sala 3D").
+
+Texto novo, que não existe no original (exigência do iOS), segue o termo usado no mesmo contexto do original.
+
 ---
 
 ## 1. O que mexemos
@@ -129,6 +139,7 @@ Testes no aparelho que dependem do usuário.
 | Sala VR | O navegador interno (WKWebView no lugar do WebView) só foi conferido por cima: botões e teclado sim, comportamento das páginas não |
 | Sala VR | Ainda não portado (já listado no `PHASE_8_CHECKLIST.md`): StormSaber dentro da telona (a peça mostra um aviso) |
 | Sala VR | Medidas do painel Moonlight que no original dependem da densidade do display virtual (texto do "■ Encerrar sessão" em 15 sp, rolagem a partir de 8 dp) usam a densidade da largura padrão do navegador (1,25). Na "Tela cheia" da Sala o botão "■ Encerrar sessão" não aparece (só na telona) |
+| Moonlight | Ajustes › Moonlight tem "Telona (Sala 3D) como toque (em vez de mouse)", um liga/desliga só; o original tem "Telona (Sala 3D): mesmo modo nos DOIS controles / modo diferente em CADA controle" e um botão de modo por controle. O texto já segue o original; o controle fica para a auditoria de Streaming e PC (Fase 10) |
 | Sala VR | Sem IP do PC nos ajustes, o rastreamento da Sala usa o primeiro PC pareado (antes usava o PC da transmissão); no original o rastreamento usa sempre o IP da tela inicial |
 | Mãos → PC | O pacote das mãos enviado ao SteamVR (KBH1, `PcLink.handLoop`) não foi auditado neste setor: fica para a auditoria de Streaming e PC |
 | Controles | "Controle com bolinhas" (fonte do 6DoF das mãos = `DotDetector`) existe no original e não foi portado (já listado em "Ainda não portado" no `PHASE_8_CHECKLIST.md`) |
