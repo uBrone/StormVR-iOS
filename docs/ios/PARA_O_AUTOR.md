@@ -55,7 +55,7 @@ iPhone**. Os outros documentos de `docs/ios/` aprofundam cada parte e estão lis
 | `vrroom/FingerAim.kt` | `StormSaber/SaberGame.swift` (`FingerAim`), usado pela Sala e pelo StormSaber |
 | `moonlight/*` (`MoonlightSession`, `MoonlightStore`, `MoonMouse`, `MoonPad`, telas) | `StormStreaming/*` (moonlight-common-c, OpenSSL e Opus compilados para iOS), `App/Sources/MoonlightViews.swift`, `StreamView.swift` |
 | `ControllerHub.kt`, `BleController.kt`, `ControllerUdp.kt`, `BtForward.kt`, `CtlState.kt` | `StormInput/ControllerHub.swift`, `BtForward.swift` |
-| `ControllerActivity.kt`, `ControllerSender.kt`, `PadView.kt`, `PhoneOrientation.kt` | `StormInput/PhoneController.swift`, `App/Sources/ControllerModeView.swift` |
+| `ControllerActivity.kt`, `ControllerSender.kt`, `PadView.kt`, `PhoneOrientation.kt` | `StormInput/PhoneController.swift`, `App/Sources/ControllerModeView.swift`, `App/Sources/PadTouchView.swift` (o `PadView`) |
 | `GamepadMap.kt`, `GamepadMapActivity.kt` | `App/Sources/Gamepad.swift` |
 | `StormSaberActivity.kt`, `vrroom/StormSaberPane.kt`, `vrroom/SongLibrary.kt` | `StormSaber/*`, `App/Sources/SaberPane.swift` (o `StormSaberPane`: menus, ponteiro, toques), `App/Sources/StormSaberView.swift` (sessão, cena e jogo avulso), `App/Sources/VRTvSaber.swift` (na telona da Sala) |
 
@@ -109,6 +109,7 @@ funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculo
 - Modo PC/SteamVR com cabeça e mãos de verdade (roteiro em [`P7-2_ROTEIRO_STEAMVR.md`](P7-2_ROTEIRO_STEAMVR.md));
 - controles ESP32 (BLE e Wi-Fi), BtForward, modo controle de outro celular e gamepad → Xbox 360;
 - controle 6DoF com bolinhas (detecção na câmera do headset e calibração);
+- editor dos botões do controle na tela;
 - StormSaber jogando de verdade (áudio, ritmo), avulso e dentro da telona;
 - extras do 3DoF (inclinar, barômetro);
 - transmissão longa (15 min).
@@ -119,7 +120,6 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](PHASE_8_CHECKLIST.md) e e
 ## 6. O que ainda não foi portado
 
 - A posição 6DoF do celular-controle pela câmera dele mesmo ("ARCore" no modo controle). As bolinhas já foram portadas.
-- Mover e redimensionar os botões do controle na tela.
 - O Modo PC abrir pelo "Abrir rastreamento 6DoF" como no Android: hoje ele abre pela tela Moonlight.
 
 A situação de cada item do app Android está em [`FEATURE_PARITY.md`](FEATURE_PARITY.md).

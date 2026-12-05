@@ -33,6 +33,7 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 |---|---|---|
 | 13 | Controles › Modo controle com o IP do PC → Começar; com o SteamVR aberto, o controle aparece, segue o celular e os botões funcionam | |
 | 14 | ESP32 (se houver): aparece em Ajustes › Controles e move o sabre no StormSaber | |
+| 14a | Modo controle › Editar botões e analógico: arrastar move, Menor/Maior muda o tamanho, Ativo desliga o botão, Restaurar volta ao padrão; ao Começar, o controle usa o novo layout e deslizar o dedo de A para B troca o botão | |
 | 14b | Bolinhas: no celular-controle, Modo controle › Posição: Bolinhas › Começar (aparecem 14 bolinhas brancas, brilho no máximo). Na Sala › Mãos e 6DoF › Fonte: CONTROLE COM BOLINHAS, ajuste a largura/altura da tela do controle, entre no VR e aponte o controle para a câmera: a mão (direita ou esquerda) segue o controle. Saia do VR com o controle a 40 cm e toque em Calibrar | |
 
 ## 5. Só com o VR Box (pode ficar para depois)
@@ -48,6 +49,6 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 - ~~StormSaber dentro da telona~~: portado em 220ab90.
 - ~~Ponteiro do sabre nos menus do StormSaber~~: portado em 08332a8 (com o jogo avulso igual ao original).
 - ~~Posição 6DoF do celular-controle~~: bolinhas portadas em a77c243; a posição pelo ARCore/ARKit no celular-controle continua fora.
-- Mover e redimensionar os botões do controle na tela.
+- ~~Mover e redimensionar os botões do controle na tela~~: portado em 83ce613.
 
 Pendências físicas relacionadas: P6-4, P6-5, P7-1 a P7-4, P8-1 a P8-4 (`VALIDATION_SUMMARY.md`).
