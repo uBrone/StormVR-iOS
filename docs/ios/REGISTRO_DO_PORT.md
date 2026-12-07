@@ -11,6 +11,7 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 | Cabeça (rotação, previsão, recentro, 6DoF, extras do 3DoF, modo câmera) | ✅ feita | 2026-12-05 |
 | Mãos (rastreador, pinça, filtros, anatomia, mira, previsão) | ✅ feita | 2026-12-05 |
 | Sala VR (telona, barra, cliques, teclado, óptica, gamepad, dedos na tela) | ✅ feita (navegador interno só por cima). A tela inicial da Sala no celular (`buildStartPanel`), achada depois, foi portada em ccc5a2c | 2026-12-05 |
+| Desenho da Sala (cenário, mãos, lasers: `VrRenderer.drawRoom`, `drawHands`, `drawLasers`) | ⚠️ não estava na auditoria de 2026-12-05; achado em 2026-12-07 (ver §4.3) | 2026-12-07 |
 | StormSaber | ⏳ Fase 10 | — |
 | Controles (ESP32, celular-controle, gamepad, BtForward) | ⏳ Fase 10 | — |
 | Streaming e PC (Moonlight/Apollo, pareamento, SteamVR) | ⏳ Fase 10 | — |
@@ -140,6 +141,19 @@ mesmo resultado; o resto volta ao original (o usuário seguiu a recomendação d
 | Controles | Ajustes › Controles ainda tem "Trocar direita ↔ esquerda" sem salvar, separado do `swap` da Sala | Auditoria de Controles (Fase 10) |
 | Headset | Ajustes › Headset tem lente e IPD, que no original ficam só na aba Lente da Sala | Auditoria de Ajustes (Fase 10) |
 | Moonlight | A tela Moonlight do iOS tem "Abrir em: Tela cheia / Modo PC". O "Sala VR" saiu dali (a Sala abre pela tela inicial). O Modo PC ainda abre o PC e o app escolhidos nessa tela; no original ele abre pelo "Abrir rastreamento 6DoF" e usa o painel Moonlight (primeiro PC pareado + app da TV) | Fica para a auditoria de Streaming e PC (Fase 10) |
+| Mãos / desenho | ~~**Desenho da mão diferente do original**~~ **Resolvido (2026-12-07): desenho igual ao `drawHands`.** Era só visual. Android (`VrRenderer.kt` `jointR`, `drawBone`, `drawSphere`): ossos como cilindros afinando, raio por articulação (`jointR` × 0,88, de ~6 a 11 mm), ossos da palma 11,5 mm, articulações `jointR` × 1,06 sem as pontas 12/16/20, pontas verdes da pinça `jointR` × 1,25 (~10 mm), cores azul-gelo (0,55; 0,82; 1) e coral (1; 0,70; 0,62). iOS (`VRRenderer.swift`): ossos como linhas finas, todas as articulações com 8 mm (inclusive 12/16/20), pontas verdes com 11 mm, cores (0,35; 0,6; 1) e (1; 0,6; 0,25). A pinça é decidida pela razão polegar-indicador (`HandTracker`), não pelo tamanho das bolas | Achado e corrigido em 2026-12-07 |
+| Sala VR / desenho | **Cenário inventado.** O original desenha uma sala de estar (`drawRoom`): piso de madeira e tapete, teto com luminárias, paredes ripadas, brilho atrás da tela, janela noturna, estante, rack da TV, caixas de som, sofá atrás e abajures, com o chão a −2 m e o teto a 3 m. O iOS desenha só uma grade de linhas no chão a −1,6 m e o contorno de uma caixa de 10 × 10 m | Achado em 2026-12-07. Recomendação: portar o `drawRoom` |
+| Sala VR / desenho | **Lasers diferentes.** Original (`drawLasers`): cores (0,2; 0,6; 1) e (1; 0,35; 0,2), branco ao apertar, "cabo" cinza de 18 cm atrás do laser do controle, ponto no teclado redondo (0,6 × tamanho) e pontos sempre desenhados. iOS: cores (0,35; 0,6; 1; 0,9) e (1; 0,55; 0,25; 0,9), verde ao apertar, sem cabo, ponto no teclado quadrado (0,3 ×) e pontos só com mira ativa | Achado em 2026-12-07. Recomendação: portar o `drawLasers` |
+
+### 4.4 Teste da Sala 3D no iPhone (IPA 80b1416): sintoma × original
+Comparação feita só pelo código (não há Android para testar lado a lado), em 2026-12-07.
+
+| Sintoma no iPhone | O que o original faz | iOS | Conclusão |
+|---|---|---|---|
+| "Centrar" não traz a telona para a frente | `B_CENTER` só redefine o rumo da cabeça (`state.recenter`), e só se o celular não aponta para cima/baixo (`VrRenderer.kt:918`). A posição da telona arrastada pela barra (`scrAz`/`scrEl`) não muda e fica salva entre aberturas; só "zerar a tela" na aba Tela a reseta (`VrRoomActivity.kt:642`) | Igual (`HeadTrackingEngine.swift:277`; `scraz`/`screl` em `VRRoomView.swift`) | Comportamento do original. Pergunta para o autor |
+| Pinça dispara ao fechar a mão ou com movimentos pequenos | Pinça pela razão polegar-indicador: liga < 0,40, solta 0,46–0,58, razão média 2D/3D (`HandTracker.kt:731-846`) | Igual (`HandCore.swift:210-297, 436-449`) | Comportamento do original. As "bolas grandes" são do desenho (ver 4.3), que não decide o clique |
+| Mãos pioram dentro da sala; dedos médio/anelar confundem | Mesmo modelo (MediaPipe `hand_landmarker`), mesmos filtros e anatomia | Igual | Provável limite do MediaPipe com a mão de lado/fechada; sem Android, não dá para provar |
+| Telona balança ao arrastar pela barra | `D_MOVE`: a telona segue o ângulo do raio um para um, sem suavização própria (`VrRoomActivity.kt:1876-1879`) | Igual (`VRRoomController.swift:483-486`) | Comportamento do original: o tremor da mira vira tremor da tela |
 
 ## 5. Esperando confirmação
 Testes no aparelho que dependem do usuário.

@@ -53,7 +53,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let colorPS: MTLRenderPipelineState
-    private let spherePS: MTLRenderPipelineState
+    private let handPS: MTLRenderPipelineState
     private let surfColorPS: MTLRenderPipelineState
     private let surfVideoPS: MTLRenderPipelineState
     private let surfTexPS: MTLRenderPipelineState
@@ -68,8 +68,8 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private var textureCache: CVMetalTextureCache?
     private let roomLines: MTLBuffer
     private let roomLineCount: Int
-    private let sphere: MTLBuffer
-    private let sphereCount: Int
+    private let handSphere: MTLBuffer, handSphereCount: Int
+    private let handCyl: MTLBuffer, handCylCount: Int
     private var lensColor: MTLTexture?
     private var lensDepth: MTLTexture?
     private let painter: VRPanelPainter
@@ -91,8 +91,6 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private var curEye = -1
 
     static let segs = 48
-    static let bones: [(Int, Int)] = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11),
-                                      (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
 
     /// Uniformes de um retângulo SOBRE A SUPERFÍCIE da telona (`drawSurf`): curva + órbita/giro feitas no shader.
     struct SurfU {
@@ -137,7 +135,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             return try? dev.makeRenderPipelineState(descriptor: d)
         }
         guard let c = pipe("vr_color_v", "vr_color_f"),
-              let s = pipe("vr_sphere_v", "vr_color_f"),
+              let s = pipe("vr_hand_v", "vr_hand_f"),
               let sc = pipe("vr_surf_v", "vr_ucolor_f"),
               let sv = pipe("vr_surf_v", "vr_video_f", blend: .none),
               let st = pipe("vr_surf_v", "vr_tex_f", blend: .premul),
@@ -151,15 +149,17 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         let dOff = MTLDepthStencilDescriptor(); dOff.depthCompareFunction = .always; dOff.isDepthWriteEnabled = false
         guard let don = dev.makeDepthStencilState(descriptor: dOn), let doff = dev.makeDepthStencilState(descriptor: dOff) else { return nil }
         let roomV = Self.buildRoom()
-        let sph = Self.buildSphere()
+        let sph = Self.buildSphere(), cyl = Self.buildCylinder()
         guard let rb = dev.makeBuffer(bytes: roomV, length: roomV.count * 4, options: .storageModeShared),
-              let sb = dev.makeBuffer(bytes: sph, length: sph.count * 4, options: .storageModeShared) else { return nil }
+              let sb = dev.makeBuffer(bytes: sph, length: sph.count * 4, options: .storageModeShared),
+              let cb = dev.makeBuffer(bytes: cyl, length: cyl.count * 4, options: .storageModeShared) else { return nil }
         device = dev; queue = q
-        colorPS = c; spherePS = s; surfColorPS = sc; surfVideoPS = sv; surfTexPS = st; quadColorPS = qc; quadTexPS = qt
+        colorPS = c; handPS = s; surfColorPS = sc; surfVideoPS = sv; surfTexPS = st; quadColorPS = qc; quadTexPS = qt
         fsPS = fs; fsTexPS = fst; bgPS = bg; lensPS = lens
         depthOn = don; depthOff = doff
         roomLines = rb; roomLineCount = roomV.count / 7
-        sphere = sb; sphereCount = sph.count / 3
+        handSphere = sb; handSphereCount = sph.count / 6
+        handCyl = cb; handCylCount = cyl.count / 6
         self.room = room
         painter = VRPanelPainter(device: dev)
         super.init()
@@ -469,6 +469,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             enc.setFragmentTexture(kt, index: 2)
             drawQuad(enc, quadTexPS, c: SIMD3(k.cx, k.cy, k.cz), ax: r.columns.0 * k.w / 2, ay: r.columns.2 * k.h / 2, color: SIMD4(1, 1, 1, 1))
         }
+        drawHands(enc, input)                                    // VrRenderer: drawHands() antes de drawLasers()
         // lasers e pontos de mira
         let cL = SIMD4<Float>(0.35, 0.6, 1, 0.9), cR = SIMD4<Float>(1, 0.55, 0.25, 0.9), cP = SIMD4<Float>(0.3, 1, 0.5, 1)
         for i in 0..<2 {
@@ -485,49 +486,141 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
                 drawSurf(enc, surfColorPS, s0: l.ax, z0: l.az, w: ds, h: ds, depth: 0.012, color: color)
             }
         }
-        // mãos
-        var spheres: [SIMD4<Float>] = [], colors: [SIMD4<Float>] = [], lines: [Float] = []
-        for h in 0..<2 where !(input.handValid[h] && input.handPts[h].count >= 63) { ballInit[h] = false }   // mão perdida: a bolinha recomeça
-        for h in 0..<2 where input.handValid[h] && input.handPts[h].count >= 63 {
+    }
+
+    // ---------- mãos (VrRenderer.drawHands) ----------
+    /// Raio de cada articulação (VrRenderer `jointR`, já × 0,88: "dedos mais finos e elegantes").
+    public static let jointR: [Float] = ([
+        0.012,
+        0.0125, 0.0112, 0.0100, 0.0090,
+        0.0112, 0.0100, 0.0088, 0.0078,
+        0.0112, 0.0100, 0.0088, 0.0078,
+        0.0105, 0.0094, 0.0083, 0.0074,
+        0.0098, 0.0088, 0.0078, 0.0069
+    ] as [Float]).map { $0 * 0.88 }
+    /// Ossos dos dedos (afinando) e ossos da palma (11,5 mm), como `bones` e `palmBones`.
+    public static let bones: [Int] = [0, 1, 1, 2, 2, 3, 3, 4,
+                                      0, 5, 5, 6, 6, 7, 7, 8,
+                                      9, 10, 10, 11, 11, 12,
+                                      13, 14, 14, 15, 15, 16,
+                                      17, 18, 18, 19, 19, 20]
+    public static let palmBones: [Int] = [5, 9, 9, 13, 13, 17, 0, 17]
+    static let palmIdx: [Int] = [0, 1, 5, 0, 5, 9, 0, 9, 13, 0, 13, 17]
+    static let cHandL = SIMD4<Float>(0.55, 0.82, 1.00, 1)     // azul-gelo suave
+    static let cHandR = SIMD4<Float>(1.00, 0.70, 0.62, 1)     // coral suave
+    static let cPinch = SIMD4<Float>(0.30, 1.00, 0.55, 1)
+
+    /// Uniformes do HAND_VS/HAND_FS: uVP e uEye (posição da cabeça na cena).
+    struct HandU { var vp: simd_float4x4; var eye: SIMD4<Float> }
+    /// Uma peça da mão: uModel, uColor e uTaper (em `p.x`).
+    struct HandInst { var model: simd_float4x4; var color: SIMD4<Float>; var p: SIMD4<Float> }
+
+    /// `drawSphere`: escala r e translada.
+    static func sphereModel(_ c: SIMD3<Float>, _ r: Float) -> simd_float4x4 {
+        simd_float4x4(columns: (SIMD4(r, 0, 0, 0), SIMD4(0, r, 0, 0), SIMD4(0, 0, r, 0), SIMD4(c, 1)))
+    }
+
+    /// `drawBone`: cilindro de a até b, raio r0 no começo (o afinamento r1/r0 vai no uTaper). nil se o osso for nulo.
+    public static func boneModel(_ a: SIMD3<Float>, _ b: SIMD3<Float>, r0: Float) -> simd_float4x4? {
+        let d = b - a
+        let len = simd_length(d)
+        if len < 1e-4 { return nil }
+        let z = d / len
+        var x = SIMD3<Float>(-z.y, z.x, 0)
+        let xl = (x.x * x.x + x.y * x.y).squareRoot()
+        if xl < 1e-3 { x = SIMD3(1, 0, 0) } else { x /= xl }
+        let y = SIMD3<Float>(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x)
+        return simd_float4x4(columns: (SIMD4(x * r0, 0), SIMD4(y * r0, 0), SIMD4(z * len, 0), SIMD4(a, 1)))
+    }
+
+    /// Palma com espessura: duas camadas deslocadas 7,5 mm ao longo da normal (posição + normal, 24 vértices).
+    public static func palmMesh(_ p: [Float]) -> [Float] {
+        var v: [Float] = []
+        v.reserveCapacity(24 * 6)
+        for layer in 0..<2 {
+            let sgn: Float = layer == 0 ? 1 : -1
+            for q in stride(from: 0, to: palmIdx.count, by: 3) {
+                let ia = palmIdx[q] * 3, ib = palmIdx[q + 1] * 3, ic = palmIdx[q + 2] * 3
+                let u = SIMD3(p[ib] - p[ia], p[ib + 1] - p[ia + 1], p[ib + 2] - p[ia + 2])
+                let w = SIMD3(p[ic] - p[ia], p[ic + 1] - p[ia + 1], p[ic + 2] - p[ia + 2])
+                var n = SIMD3<Float>(u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x)
+                n /= max(simd_length(n), 1e-6)
+                let off = 0.0075 * sgn
+                for i3 in [ia, ib, ic] {
+                    v += [p[i3] + n.x * off, p[i3 + 1] + n.y * off, p[i3 + 2] + n.z * off, n.x * sgn, n.y * sgn, n.z * sgn]
+                }
+            }
+        }
+        return v
+    }
+
+    private func drawHandMesh(_ enc: MTLRenderCommandEncoder, _ mesh: MTLBuffer, _ count: Int, _ inst: [HandInst]) {
+        guard !inst.isEmpty else { return }
+        enc.setVertexBuffer(mesh, offset: 0, index: 0)
+        enc.setVertexBytes(inst, length: inst.count * MemoryLayout<HandInst>.stride, index: 2)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: count, instanceCount: inst.count)
+    }
+
+    private func drawHands(_ enc: MTLRenderCommandEncoder, _ input: VRFrameInput) {
+        let ok = (0..<2).map { input.handValid[$0] && input.handPts[$0].count >= 63 }
+        for h in 0..<2 where !ok[h] { ballInit[h] = false }                // mão perdida: a bolinha recomeça
+        if !ok[0] && !ok[1] { return }
+        var u = HandU(vp: vp, eye: SIMD4(input.head, 1))
+        enc.setRenderPipelineState(handPS)
+        enc.setVertexBytes(&u, length: MemoryLayout<HandU>.stride, index: 1)
+        enc.setFragmentBytes(&u, length: MemoryLayout<HandU>.stride, index: 1)
+        let jr = Self.jointR
+        for h in 0..<2 where ok[h] {
             let p = input.handPts[h]
-            let col: SIMD4<Float> = h == 0 ? SIMD4(0.35, 0.6, 1, 1) : SIMD4(1, 0.6, 0.25, 1)
-            for j in 1..<21 where !(input.handPinch[h] && (j == 4 || j == 8)) {
-                spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.008)); colors.append(col)
+            func pt(_ i: Int) -> SIMD3<Float> { SIMD3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) }
+            let base = h == 0 ? Self.cHandL : Self.cHandR
+            let pinch = input.handPinch[h]
+
+            // palma com espessura
+            let palm = Self.palmMesh(p)
+            let one = [HandInst(model: matrix_identity_float4x4, color: base, p: SIMD4(1, 0, 0, 0))]
+            enc.setVertexBytes(palm, length: palm.count * 4, index: 0)
+            enc.setVertexBytes(one, length: MemoryLayout<HandInst>.stride, index: 2)
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: palm.count / 6)
+
+            // ossos dos dedos (afinando) e ossos da palma (mais grossos)
+            var cyl: [HandInst] = []
+            for b in stride(from: 0, to: Self.bones.count, by: 2) {
+                let a0 = Self.bones[b], b0 = Self.bones[b + 1]
+                if let m = Self.boneModel(pt(a0), pt(b0), r0: jr[a0]) { cyl.append(HandInst(model: m, color: base, p: SIMD4(jr[b0] / jr[a0], 0, 0, 0))) }
             }
-            for (a, b) in Self.bones {
-                lines += [p[a * 3], p[a * 3 + 1], p[a * 3 + 2], col.x, col.y, col.z, 0.9]
-                lines += [p[b * 3], p[b * 3 + 1], p[b * 3 + 2], col.x, col.y, col.z, 0.9]
+            for b in stride(from: 0, to: Self.palmBones.count, by: 2) {
+                if let m = Self.boneModel(pt(Self.palmBones[b]), pt(Self.palmBones[b + 1]), r0: 0.0115) {
+                    cyl.append(HandInst(model: m, color: base, p: SIMD4(1, 0, 0, 0)))
+                }
             }
-            if input.handPinch[h] {                                       // pontas verdes pinçando
-                for j in [4, 8] { spheres.append(SIMD4(p[j * 3], p[j * 3 + 1], p[j * 3 + 2], 0.011)); colors.append(cP) }
+            drawHandMesh(enc, handCyl, handCylCount, cyl)
+
+            // articulações (arredondam as dobras), pontas verdes pinçando e a bolinha da pinça
+            var sph: [HandInst] = []
+            for i in 1..<21 {
+                if pinch && (i == 4 || i == 8) { continue }
+                if i == 12 || i == 16 || i == 20 { continue }                // pontas já arredondadas pelo afinamento do osso
+                sph.append(HandInst(model: Self.sphereModel(pt(i), jr[i] * 1.06), color: base, p: SIMD4(1, 0, 0, 0)))
             }
-            if room.handLasers {                                          // bolinha entre os dedos: branca → verde ao fechar
-                let t: Float = input.handPinch[h] ? 1 : min(max((0.95 - input.handRatio[h]) / (0.95 - 0.40), 0), 1)
-                let target = SIMD3((p[12] + p[24]) / 2, (p[13] + p[25]) / 2, (p[14] + p[26]) / 2)
-                // suavização da bolinha (VrRenderer: tau = pinchSmooth · 0,18 s)
+            if pinch {
+                sph.append(HandInst(model: Self.sphereModel(pt(4), jr[4] * 1.25), color: Self.cPinch, p: SIMD4(1, 0, 0, 0)))
+                sph.append(HandInst(model: Self.sphereModel(pt(8), jr[8] * 1.25), color: Self.cPinch, p: SIMD4(1, 0, 0, 0)))
+            }
+            if room.handLasers {                                          // bolinha = cursor, no meio da pinça real
+                let target = (pt(4) + pt(8)) / 2
+                // suavização da bolinha (tau = pinchSmooth · 0,18 s)
                 let bnow = ProcessInfo.processInfo.systemUptime
                 let bdt: Float = lastBall == 0 || bnow - lastBall > 0.2 ? 0.016 : min(max(Float(bnow - lastBall), 0.001), 0.1)
-                if h == 1 || !input.handValid[1] { lastBall = bnow }
+                if h == 1 || !ok[1] { lastBall = bnow }
                 let tau = pinchSmooth * 0.18
                 let ba: Float = tau < 0.003 || !ballInit[h] ? 1 : 1 - exp(-bdt / tau)
                 if !ballInit[h] { ballS[h] = target; ballInit[h] = true } else { ballS[h] += (target - ballS[h]) * ba }
-                let b = ballS[h]
-                spheres.append(SIMD4(b.x, b.y, b.z, 0.0058 + 0.0014 * t)); colors.append(SIMD4(1 - 0.7 * t, 1, 1 - 0.45 * t, 1))
+                // a bolinha vai de branca a verde conforme a pinça se fecha
+                let t: Float = pinch ? 1 : min(max((0.95 - input.handRatio[h]) / (0.95 - 0.40), 0), 1)
+                sph.append(HandInst(model: Self.sphereModel(ballS[h], 0.0058 + 0.0014 * t), color: SIMD4(1 - 0.7 * t, 1, 1 - 0.45 * t, 1), p: SIMD4(1, 0, 0, 0)))
             }
-        }
-        if !lines.isEmpty {
-            enc.setRenderPipelineState(colorPS)
-            enc.setVertexBytes(lines, length: lines.count * 4, index: 0)
-            enc.setVertexBytes(&vp, length: 64, index: 1)
-            enc.drawPrimitives(type: .line, vertexStart: 0, vertexCount: lines.count / 7)
-        }
-        if !spheres.isEmpty {
-            enc.setRenderPipelineState(spherePS)
-            enc.setVertexBuffer(sphere, offset: 0, index: 0)
-            enc.setVertexBytes(&vp, length: 64, index: 1)
-            enc.setVertexBytes(spheres, length: spheres.count * 16, index: 2)
-            enc.setVertexBytes(colors, length: colors.count * 16, index: 3)
-            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: sphereCount, instanceCount: spheres.count)
+            drawHandMesh(enc, handSphere, handSphereCount, sph)
         }
     }
 
@@ -553,23 +646,36 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         return v
     }
 
-    /// Esfera unitária de baixa resolução (lista de triângulos, só posições).
-    static func buildSphere(lat: Int = 6, lon: Int = 10) -> [Float] {
+    /// Esfera unitária leve (VrRenderer `buildSphere`: 6 × 8), posição + normal por vértice.
+    public static func buildSphere(lat: Int = 6, lon: Int = 8) -> [Float] {
         func p(_ i: Int, _ j: Int) -> SIMD3<Float> {
-            let th = Float(i) / Float(lat) * .pi, ph = Float(j) / Float(lon) * 2 * .pi
+            let th = Float.pi * Float(i) / Float(lat), ph = 2 * Float.pi * Float(j) / Float(lon)
             return SIMD3(sin(th) * cos(ph), sin(th) * sin(ph), cos(th))
         }
         var v: [Float] = []
         for i in 0..<lat { for j in 0..<lon {
-            let a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1)
-            for q in [a, b, c, a, c, d] { v += [q.x, q.y, q.z] }
+            let p00 = p(i, j), p10 = p(i + 1, j), p01 = p(i, j + 1), p11 = p(i + 1, j + 1)
+            for q in [p00, p10, p01, p10, p11, p01] { v += [q.x, q.y, q.z, q.x, q.y, q.z] }
         } }
+        return v
+    }
+
+    /// Cilindro unitário de 8 lados, de z = 0 a z = 1 (VrRenderer `buildCylinder`), posição + normal por vértice.
+    public static func buildCylinder(sides: Int = 8) -> [Float] {
+        var v: [Float] = []
+        func put(_ c: Float, _ s: Float, _ z: Float) { v += [c, s, z, c, s, 0] }
+        for i in 0..<sides {
+            let t0 = 2 * Float.pi * Float(i) / Float(sides), t1 = 2 * Float.pi * Float(i + 1) / Float(sides)
+            let c0 = cos(t0), s0 = sin(t0), c1 = cos(t1), s1 = sin(t1)
+            put(c0, s0, 0); put(c1, s1, 0); put(c0, s0, 1)
+            put(c1, s1, 0); put(c1, s1, 1); put(c0, s0, 1)
+        }
         return v
     }
 }
 
-enum VRShaders {
-    static let source = """
+public enum VRShaders {
+    public static let source = """
     #include <metal_stdlib>
     using namespace metal;
     struct VOut { float4 pos [[position]]; float4 c; float2 uv; };
@@ -584,14 +690,29 @@ enum VRShaders {
     fragment float4 vr_color_f(VOut i [[stage_in]]) { return i.c; }
     fragment float4 vr_ucolor_f(VOut i [[stage_in]]) { return i.c; }
 
-    vertex VOut vr_sphere_v(const device float* v [[buffer(0)]], constant float4x4& vp [[buffer(1)]],
-                            const device float4* inst [[buffer(2)]], const device float4* col [[buffer(3)]],
-                            uint id [[vertex_id]], uint iid [[instance_id]]) {
-        VOut o; float3 n = float3(v[id * 3], v[id * 3 + 1], v[id * 3 + 2]);
-        float4 s = inst[iid];
-        o.pos = vp * float4(s.xyz + n * s.w, 1.0);
-        float l = 0.55 + 0.45 * max(n.z, 0.0);
-        o.c = float4(col[iid].rgb * l, col[iid].a); o.uv = float2(0); return o;
+    // Mãos (VrRenderer.HAND_VS / HAND_FS): uModel por instância, uTaper afina o osso em direção à ponta, luz + contorno.
+    struct HandU { float4x4 vp; float4 eye; };
+    struct HandInst { float4x4 model; float4 color; float4 p; };
+    struct HOut { float4 pos [[position]]; float3 n; float3 w; float4 c; };
+    vertex HOut vr_hand_v(const device float* v [[buffer(0)]], constant HandU& u [[buffer(1)]],
+                          const device HandInst* inst [[buffer(2)]], uint id [[vertex_id]], uint iid [[instance_id]]) {
+        uint b = id * 6;
+        float3 a = float3(v[b], v[b + 1], v[b + 2]);
+        float3 nr = float3(v[b + 3], v[b + 4], v[b + 5]);
+        HandInst I = inst[iid];
+        float k = mix(1.0, I.p.x, clamp(a.z, 0.0, 1.0));
+        float4 w = I.model * float4(a.xy * k, a.z, 1.0);
+        HOut o; o.w = w.xyz; o.n = (I.model * float4(nr, 0.0)).xyz; o.pos = u.vp * w; o.c = I.color; return o;
+    }
+    fragment float4 vr_hand_f(HOut i [[stage_in]], constant HandU& u [[buffer(1)]]) {
+        float3 n = normalize(i.n);
+        float3 v = normalize(u.eye.xyz - i.w);
+        if (dot(n, v) < 0.0) n = -n;
+        float3 l = normalize(float3(0.3, -0.5, 0.8));
+        float diff = 0.42 + 0.58 * max(dot(n, l), 0.0);
+        float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.5);
+        float3 col = i.c.rgb * diff + float3(0.35, 0.70, 1.0) * rim * 0.65;
+        return float4(col, i.c.a);
     }
 
     // Retângulo sobre a superfície da telona (VrRenderer.SURF_VS): curva K, profundidade, órbita/giro (a, b).

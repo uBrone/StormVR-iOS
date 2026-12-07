@@ -117,7 +117,7 @@ Implementado e coberto por testes automáticos (ver `PHASE_8_REPORT.md`): intera
 | P4-5 | Visual no SteamVR (VR View) | 4 |
 | P5-2, P5-3, P5-5..P5-9 | Ver `PHASE_5_REPORT.md` §5 (roteiro curto, régua, desempenho, GPU, Sala VR, SteamVR, rotação, flicadas) | 5 |
 | P6-2..P6-5 | Ver `PHASE_6_REPORT.md` §5 (15 min 1080p60, latência ponta a ponta, gamepad, toque nativo). Validados: vídeo HEVC 1080p, áudio, mouse, Desktop/Big Picture, sair/encerrar | 6 |
-| P7-1 | Mira das mãos difícil para usar o desktop: causa achada e corrigida na Fase 8 (One Euro, congelamento da pinça, zona morta); falta confirmar no aparelho | 7 → 8 |
+| P7-1 | Mira das mãos difícil para usar o desktop. Testado com o IPA 80b1416: pinça dispara sem querer, mãos pioram na sala, telona balança ao arrastar, "Centrar" não traz a telona. Pelo código, os quatro são o comportamento do original (`REGISTRO_DO_PORT.md` §4.4); falta o roteiro de repetição do `PHASE_8_CHECKLIST.md` | 7 → 8 |
 | P7-2 | Modo PC com SteamVR real (dois olhos, cena gira com a cabeça) | 7 |
 | P7-3 | Ajuste óptico no VR Box (IPD, FOV, k1/k2, distância entre imagens) | 7 |
 | P7-4 | Desempenho da Sala VR no iPhone SE 2020 | 7 |

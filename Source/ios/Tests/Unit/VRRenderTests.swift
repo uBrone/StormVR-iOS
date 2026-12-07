@@ -1,3 +1,4 @@
+import Metal
 import StormRender
 import XCTest
 import simd
@@ -138,5 +139,40 @@ final class VRInteractionTests: XCTestCase {
         XCTAssertEqual(p.update(uv: SIMD2(0.6, 0.5), pinch: false, now: 0.3, width: 1920, height: 1080), [.up])
         // fora da tela não aperta
         XCTAssertEqual(p.update(uv: nil, pinch: true, now: 0.4, width: 1920, height: 1080), [])
+    }
+}
+
+/// Desenho das mãos igual ao VrRenderer do Android (jointR, drawBone, palma com espessura) e shaders que compilam.
+final class VRHandDrawingTests: XCTestCase {
+    func testShadersCompile() throws {
+        guard let dev = MTLCreateSystemDefaultDevice() else { throw XCTSkip("sem Metal neste ambiente") }
+        XCTAssertNoThrow(try dev.makeLibrary(source: VRShaders.source, options: nil))
+    }
+
+    func testJointRadiiAreTheOriginalTimes088() {
+        XCTAssertEqual(VRRenderer.jointR.count, 21)
+        XCTAssertEqual(VRRenderer.jointR[0], 0.012 * 0.88, accuracy: 1e-7)
+        XCTAssertEqual(VRRenderer.jointR[4], 0.0090 * 0.88, accuracy: 1e-7)
+        XCTAssertEqual(VRRenderer.jointR[8], 0.0078 * 0.88, accuracy: 1e-7)
+    }
+
+    func testBoneGoesFromAToBWithRadiusR0() throws {
+        let a = SIMD3<Float>(0.1, 0.2, 0.3), b = SIMD3<Float>(0.1, 0.25, 0.3)
+        let m = try XCTUnwrap(VRRenderer.boneModel(a, b, r0: 0.01))
+        let p0 = m * SIMD4<Float>(0, 0, 0, 1), p1 = m * SIMD4<Float>(0, 0, 1, 1), side = m * SIMD4<Float>(1, 0, 0, 1)
+        XCTAssertLessThan(simd_distance(SIMD3(p0.x, p0.y, p0.z), a), 1e-6)
+        XCTAssertLessThan(simd_distance(SIMD3(p1.x, p1.y, p1.z), b), 1e-6)
+        XCTAssertEqual(simd_distance(SIMD3(side.x, side.y, side.z), a), 0.01, accuracy: 1e-6)
+        XCTAssertNil(VRRenderer.boneModel(a, a, r0: 0.01))
+    }
+
+    func testMeshesHaveTheOriginalSizes() {
+        XCTAssertEqual(VRRenderer.buildCylinder().count, 8 * 6 * 6)        // 8 lados × 6 vértices × (posição + normal)
+        XCTAssertEqual(VRRenderer.buildSphere().count, 6 * 8 * 6 * 6)      // 6 × 8 × 6 vértices × 6 floats
+        var pts = [Float](repeating: 0, count: 63)
+        for i in 0..<21 { pts[i * 3] = Float(i % 5) * 0.02; pts[i * 3 + 1] = Float(i / 5) * 0.02 }
+        let palm = VRRenderer.palmMesh(pts)
+        XCTAssertEqual(palm.count, 24 * 6)
+        XCTAssertEqual(abs(palm[2] - palm[24 * 3 + 2]), 0.015, accuracy: 1e-5)   // duas camadas a ±7,5 mm
     }
 }

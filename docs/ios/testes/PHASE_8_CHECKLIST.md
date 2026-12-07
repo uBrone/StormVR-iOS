@@ -15,6 +15,21 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 | 6 | **Navegador:** Home → navegador; clicar num link; arrastar rola; digitar um site no campo de endereço + Enter; Home volta ao PC | |
 | 7 | **Câmera ao fundo:** "Câmera" no menu mostra a câmera atrás da telona | |
 
+**Observações do teste da Sala 3D (IPA 80b1416, anotadas em 2026-12-07):** o "Centrar" não traz a telona para a frente;
+as mãos vão bem no teste inicial e pioram dentro da sala (mexer o médio e o anelar confunde); a pinça dispara ao
+fechar a mão ou com movimentos pequenos; segurar a pinça para arrastar a telona faz a tela balançar. A comparação com
+o código do Android está em `REGISTRO_DO_PORT.md` §4.4: os quatro comportamentos são os do original. As diferenças
+encontradas são só de desenho (§4.3): a mão já foi corrigida; o cenário e os lasers ainda estão diferentes.
+
+**Roteiro de repetição (cerca de 10 vezes cada; é teste, não treino: o MediaPipe vem pronto):** anotar quantas vezes falhou.
+| Gesto | Falhas / 10 |
+|---|---|
+| Abrir e fechar a mão inteira, sem pinçar (não deve clicar) | |
+| Mover a mão aberta de um lado para o outro (não deve clicar) | |
+| Pinça parada sobre um botão (deve clicar uma vez) | |
+| Pinçar, segurar e arrastar a barra da telona (anotar se balança) | |
+| Olhar para o lado, tocar em "Centrar" olhando para a frente | |
+
 ## 2. Gamepad (se houver)
 | # | Teste | Resultado |
 |---|---|---|
