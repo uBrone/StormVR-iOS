@@ -418,7 +418,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         let g = sc.win
         let hidden = room.screenHidden
         if !hidden {
-            drawSurf(enc, surfColorPS, s0: g.cx, z0: g.cz, w: g.w + 0.08, h: g.h + 0.08, depth: -0.012, color: SIMD4(0.05, 0.05, 0.07, 1))
+            drawSurf(enc, surfColorPS, s0: g.cx, z0: g.cz, w: g.w + 0.08, h: g.h + 0.08, depth: -0.012, color: SIMD4(0.02, 0.02, 0.03, 1))   // cFrame
             let uvt: SIMD4<Float> = sbs && eye >= 0 ? SIMD4(0.5, 0.5 * Float(eye), 0, 0) : SIMD4(1, 0, 0, 0)
             bindVideo(enc, yTex, cTex)
             drawSurf(enc, surfVideoPS, s0: g.cx, z0: g.cz, w: g.w, h: g.h, depth: 0, uvt: uvt)
@@ -433,7 +433,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         let L = room.lasers
         let hovers = L.map { $0.hover }
         let near = !hidden && (room.menuOpen || hovers.contains(.win) || hovers.contains(.corner) || hovers.contains(.bar))
-        let cHandle = SIMD4<Float>(0.62, 0.42, 1, 0.85), cHot = SIMD4<Float>(0.85, 0.7, 1, 1)
+        let cHandle = SIMD4<Float>(0.85, 0.85, 0.92, 0.55), cHot = SIMD4<Float>(0.3, 0.65, 1, 1)     // cHandle, cHandleHot
         if near {
             let hs = sc.handle
             for c in 0..<4 {
@@ -455,7 +455,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             let tb = sc.tb
             drawSurf(enc, surfTexPS, s0: tb.cx, z0: tb.cz, w: tb.w, h: tb.h, depth: 0.002)
         }
-        if room.menuOpen && !hidden, let st = painter.status {
+        if room.handsOn && room.menuOpen && !hidden, let st = painter.status {   // diagnóstico das mãos: só com elas ligadas
             enc.setFragmentTexture(st, index: 2)
             let sw = min(g.w, 3.2), sh = sw * 120 / 1400
             drawSurf(enc, surfTexPS, s0: sc.wx, z0: g.cz + g.h / 2 + sh / 2 + 0.05, w: sw, h: sh, depth: 0.002)

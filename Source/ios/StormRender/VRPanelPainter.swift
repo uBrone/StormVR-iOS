@@ -15,14 +15,15 @@ final class VRPanelPainter {
     static let purpleHot = UIColor(red: 157 / 255, green: 78 / 255, blue: 1, alpha: 1)
     static let purpleOn = UIColor(red: 124 / 255, green: 58 / 255, blue: 214 / 255, alpha: 1)
     static let btn = UIColor(red: 58 / 255, green: 58 / 255, blue: 72 / 255, alpha: 1)
+    static let orange = UIColor(red: 200 / 255, green: 130 / 255, blue: 40 / 255, alpha: 1)
 
     init(device: MTLDevice) { self.device = device }
 
     func update(room: VRRoomController, status lines: (String, String)) {
-        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.urlText)"
+        let tbs = "\(room.menuOpen)\(room.screenHidden)\(room.kbVisible)\(room.tbFlash)\(room.tbHover.map { $0?.rawValue ?? -1 })\(room.handLasers)\(room.screen.curved)\(room.toggles.map { $0.rawValue }.sorted())\(room.urlText)\(room.urlEditing)\(room.dofState)\(room.handsState)"
         if tbs != sigTb { sigTb = tbs; toolbar = paint(w: Int(VRToolbarLayout.width), h: Int(VRToolbarLayout.height), old: toolbar) { drawToolbar($0, room) } }
         if room.kbVisible {
-            let kbs = "\(room.shift)\(room.kbFocus)\(room.kbFlash)\(room.kbHover)"
+            let kbs = "\(room.kbBarHot)\(room.shift)\(room.kbFocus)\(room.kbFlash)\(room.kbHover)"
             if kbs != sigKb { sigKb = kbs; keyboard = paint(w: Int(VRKeyboardLayout.width), h: Int(VRKeyboardLayout.height), old: keyboard) { drawKeyboard($0, room) } }
         }
         if room.menuOpen {
@@ -78,10 +79,28 @@ final class VRPanelPainter {
             case .laser: on = room.handLasers
             default: on = room.toggles.contains(b)
             }
-            let fill: UIColor = room.tbFlash == b.rawValue ? .white : hov ? Self.purpleHot : on ? Self.purpleOn : Self.btn
+            // VrUi.drawToolbar: endereço escuro (roxo-escuro ao digitar); 6DoF e Mãos laranja enquanto procuram
+            let fill: UIColor
+            if room.tbFlash == b.rawValue { fill = .white }
+            else if hov { fill = Self.purpleHot }
+            else if b == .url { fill = room.urlEditing ? UIColor(red: 36 / 255, green: 22 / 255, blue: 64 / 255, alpha: 1) : UIColor(red: 14 / 255, green: 14 / 255, blue: 20 / 255, alpha: 1) }
+            else if b == .dof && on { fill = room.dofState == 2 ? Self.purpleOn : Self.orange }
+            else if b == .hands && on { fill = room.handsState == 3 ? Self.purpleOn : Self.orange }
+            else { fill = on ? Self.purpleOn : Self.btn }
             fill.setFill()
             UIBezierPath(roundedRect: rect, cornerRadius: 18).fill()
-            text(lay.label(b), in: rect, size: 30, color: room.tbFlash == b.rawValue ? .black : .white)
+            let tc: UIColor = room.tbFlash == b.rawValue ? .black : .white
+            if b == .url {                                   // endereço inteiro à esquerda; se não couber, mostra o fim
+                let s = room.urlEditing ? room.urlText + "|" : room.urlText
+                let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 30, weight: .medium), .foregroundColor: tc]
+                let sz = (s as NSString).size(withAttributes: a)
+                let x = sz.width > rect.width - 32 ? rect.maxX - 16 - sz.width : rect.minX + 16
+                c.saveGState(); c.clip(to: rect)
+                (s as NSString).draw(at: CGPoint(x: x, y: rect.midY - sz.height / 2), withAttributes: a)
+                c.restoreGState()
+            } else {
+                text(lay.label(b), in: rect, size: 30, color: tc)
+            }
         }
     }
 
@@ -89,9 +108,9 @@ final class VRPanelPainter {
         let kb = room.keyboard
         UIColor(red: 24 / 255, green: 24 / 255, blue: 32 / 255, alpha: 1).setFill()
         UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: VRKeyboardLayout.width, height: VRKeyboardLayout.height), cornerRadius: 34).fill()
-        UIColor(red: 96 / 255, green: 62 / 255, blue: 150 / 255, alpha: 1).setFill()
+        (room.kbBarHot ? Self.purpleHot : UIColor(red: 96 / 255, green: 62 / 255, blue: 150 / 255, alpha: 1)).setFill()
         UIBezierPath(roundedRect: kb.bar, cornerRadius: 20).fill()
-        UIColor(white: 1, alpha: 0.8).setFill()
+        UIColor(white: 1, alpha: 200 / 255).setFill()
         for g in -1...1 {
             UIBezierPath(roundedRect: CGRect(x: kb.bar.midX - 60, y: kb.bar.midY - 4 + CGFloat(g) * 11, width: 120, height: 5), cornerRadius: 3).fill()
         }

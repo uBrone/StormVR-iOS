@@ -118,6 +118,13 @@ public final class VRRoomController {
     public private(set) var tbHover: [VRToolbarLayout.Button?] = [nil, nil]
     public private(set) var lasers = [VRLaser(ax: -0.7, az: 0.5), VRLaser(ax: 0.7, az: 0.5)]
     public private(set) var gazeOn = false
+    /// Estados da barra (`VrUi`): `editing` (digitando o endereço), `dofState` (0 desligado, 1 procurando, 2 rastreando)
+    /// e `handsState` (0 desligado, 2 procurando, 3 rastreando).
+    public var urlEditing = false, dofState = 0, handsState = 0
+    /// `kbBarHot`: a mira está na alça do teclado.
+    public var kbBarHot: Bool { lasers.contains { $0.hover == .kbBar } }
+    /// `st.handsOn` do último quadro (o painel de diagnóstico das mãos só aparece com elas ligadas).
+    public private(set) var handsOn = false
     public private(set) var dwellProgress: Float = 0
     /// Muda quando algo do desenho dos painéis muda (para redesenhar a textura só quando precisa).
     public var panelSignature: String {
@@ -160,6 +167,7 @@ public final class VRRoomController {
 
     /// Um quadro (Choreographer.doFrame do Android, na mesma ordem).
     public func update(_ inp: VRRoomInput) {
+        handsOn = inp.handsOn
         moveAim(inp)
         updateHands(inp)
         updateControllers(inp)

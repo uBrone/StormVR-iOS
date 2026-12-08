@@ -503,6 +503,9 @@ final class VRSessionModel: ObservableObject {
                 inp.fingerClick[i] = fAim.click(i, now: now)
             }
         }
+        room.urlEditing = bridge.urlEditing && room.kbVisible           // refreshUi: editing = kbTargetUrl && kbVisible
+        room.handsState = inp.handState
+        room.dofState = settings.sixDof ? (t.engine.snapshot.arTracking.isNormal ? 2 : 1) : 0
         room.update(inp)
         if tvApp == .saber { feedSaber(inp, head: f.head) }
         if bridge.urlEditing && !room.kbVisible { bridge.urlEditing = false; room.urlText = browser?.web.url?.absoluteString ?? "" }
