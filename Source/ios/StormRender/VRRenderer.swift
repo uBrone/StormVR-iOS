@@ -472,9 +472,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         let cL = SIMD4<Float>(0.2, 0.6, 1, 1), cR = SIMD4<Float>(1, 0.35, 0.2, 1), cP = SIMD4<Float>(1, 1, 1, 1)
         let cWand = SIMD4<Float>(0.25, 0.25, 0.28, 1)
         for i in 0..<2 {
-            let l = L[i]
-            let active = l.fromHand || (room.gazeOn && i == 1) || l.hover != .none
-            guard active else { continue }
+            let l = L[i]                                         // VrRenderer.drawLasers: os dois lasers, sempre
             let color = l.pressed ? cP : (i == 0 ? cL : cR)
             if !l.fromHand {
                 drawBeam(enc, l.origin, l.hit, width: l.pressed ? 0.012 : 0.006, color: color)
@@ -485,7 +483,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             if l.hover == .keyboard || l.hover == .kbBar {
                 let r = room.kbRot
                 drawQuad(enc, quadColorPS, c: l.hit - r.columns.1 * 0.01, ax: r.columns.0 * ds * 0.3, ay: r.columns.2 * ds * 0.3, color: color)
-            } else if l.hover != .none || l.fromHand {
+            } else {
                 drawSurf(enc, surfColorPS, s0: l.ax, z0: l.az, w: ds, h: ds, depth: 0.012, color: color)
             }
         }
