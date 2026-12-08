@@ -1,5 +1,6 @@
 import StormCore
 import StormStreaming
+import StormInput
 import SwiftUI
 
 /// Tela inicial — mesma estrutura do Android (MainActivity.buildUi, MainActivity.kt:58-112):
@@ -62,6 +63,14 @@ struct HomeView: View {
         .background(Theme.screenBackground)
         .navigationBarHidden(true)
         .fullScreenCover(isPresented: $roomOpen) { VRRoomScreen(store: MoonlightStore()) }
+        .onAppear(perform: Self.applyBtForward)
+    }
+
+    /// `MainActivity.onResume`: reenvio dos controles Bluetooth ao PC pela preferência (padrão ligado) e, ligado, o hub escutando.
+    static func applyBtForward() {
+        BtForward.shared.host = StormSettings().host
+        BtForward.shared.enabled = BtForward.preference
+        if BtForward.preference { ControllerHub.shared.start() }
     }
 
     // MARK: topo: logo + nome + 💜 + ⚙

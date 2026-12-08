@@ -114,6 +114,7 @@ final class HeadTrackingModel: ObservableObject {
         settings.host = h
         session = s
         running = true
+        HomeView.applyBtForward()                             // `PoseService`: controles Bluetooth vão ao PC junto com a pose
         started = Date()
         UIApplication.shared.isIdleTimerDisabled = true      // como a Sala VR: a tela não apaga durante o rastreamento
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
