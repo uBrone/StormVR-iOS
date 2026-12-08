@@ -542,6 +542,9 @@ public struct HandPacketBuilder {
     private var freezeUntil = [0.0, 0.0]
     private var pinchOut = [false, false]
     private var releaseSince: [Double?] = [nil, nil]
+    private var closingSince: [Double?] = [nil, nil]
+    /// "Fechando" só desliga com a mão bem aberta; sem limite, dedos meio fechados congelavam a mira para sempre.
+    public static let closingFreezeMax = 0.3
     /// Pinça que some por menos que isto (uma falha de detecção) não solta o gatilho: evita clique duplo.
     public static let releaseDebounce = 0.05
 
@@ -564,7 +567,7 @@ public struct HandPacketBuilder {
         var sides: [KbtHandSide] = []
         for i in 0..<2 {
             guard o.valid[i] else {
-                frozenAim[i] = nil; lastAim[i] = nil; pinchOut[i] = false; releaseSince[i] = nil
+                frozenAim[i] = nil; lastAim[i] = nil; pinchOut[i] = false; releaseSince[i] = nil; closingSince[i] = nil
                 sides.append(KbtHandSide(ratio: o.ratio[i])); continue
             }
             let firm = clickFreeze > 0
@@ -596,10 +599,12 @@ public struct HandPacketBuilder {
             vx /= vn; vy /= vn; vz /= vn
             var aim = KbtVec3(vx * rx + vy * ry, vz, -(vx * fx + vy * fy))
             if firm {
-                if o.closing[i] && !pinchNow && frozenAim[i] == nil { frozenAim[i] = lastAim[i] ?? aim }   // dedos fechando
+                if o.closing[i] && !pinchNow { closingSince[i] = closingSince[i] ?? now } else { closingSince[i] = nil }
+                let closingNow = closingSince[i].map { now - $0 < Self.closingFreezeMax } ?? false
+                if closingNow && frozenAim[i] == nil { frozenAim[i] = lastAim[i] ?? aim }          // dedos fechando (no máx. 0,3 s)
                 if edge { frozenAim[i] = frozenAim[i] ?? lastAim[i] ?? aim; freezeUntil[i] = now + clickFreeze }
                 if let f = frozenAim[i] {
-                    if (o.closing[i] && !pinchNow) || now < freezeUntil[i] { aim = f } else { frozenAim[i] = nil }
+                    if closingNow || now < freezeUntil[i] { aim = f } else { frozenAim[i] = nil }
                 }
                 if frozenAim[i] == nil { lastAim[i] = aim }
             }

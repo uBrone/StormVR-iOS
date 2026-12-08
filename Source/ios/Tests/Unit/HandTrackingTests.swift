@@ -308,6 +308,12 @@ final class HandOutputTests: XCTestCase {
         _ = b.build(hand(pinchX: 0.4, pinch: false, closing: false), gaze: g, head: h, now: 1.30, clickFreeze: 0.12)
         let a5 = b.build(hand(pinchX: 0.4, pinch: false, closing: false), gaze: g, head: h, now: 1.36, clickFreeze: 0.12).right
         XCTAssertEqual(a5.flags & Kbt.HandSideFlag.pinch, 0)
+        // dedos meio fechados por muito tempo ("fechando" preso): depois de 0,3 s a mira volta a seguir a mão
+        var bc = HandPacketBuilder()
+        _ = bc.build(hand(pinchX: 0, pinch: false, closing: false), gaze: g, head: h, now: 2.0, clickFreeze: 0.12)
+        XCTAssertEqual(bc.build(hand(pinchX: 0.4, pinch: false, closing: true), gaze: g, head: h, now: 2.1, clickFreeze: 0.12).right.aim.x, 0, accuracy: 1e-5)
+        XCTAssertEqual(bc.build(hand(pinchX: 0.4, pinch: false, closing: true), gaze: g, head: h, now: 2.5, clickFreeze: 0.12).right.aim.x,
+                       Float(0.5).squareRoot(), accuracy: 1e-5)
         // clickFreeze 0 = sem congelar (como antes)
         var b0 = HandPacketBuilder()
         _ = b0.build(hand(pinchX: 0, pinch: false, closing: false), gaze: g, head: h, now: 1.0)
