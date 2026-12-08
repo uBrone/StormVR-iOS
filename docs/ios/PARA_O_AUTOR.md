@@ -89,7 +89,7 @@ notaria usando o app:
 
 **Coisas que inventamos e depois desfizemos** (para você saber que foram vistas): segurar 0,6 s nos botões, telona a 2,5 m,
 bolas menores nas mãos, telona salva entre aberturas e IP do PC tirado do Moonlight. Tudo voltou ao original.
-Também inventamos o desenho: mãos em linhas finas (já corrigido), cenário em grade e lasers com outras cores (ainda em aberto).
+Também inventamos o desenho: mãos em linhas finas (já corrigido), cenário em grade e lasers com outras cores (todos já corrigidos).
 
 ## 5. O que foi testado e o que não foi
 
@@ -131,8 +131,8 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](testes/PHASE_8_CHECKLIST.
 4. As mãos funcionam pior dentro da sala do que no teste de rastreamento?
 
 O desenho da mão no iOS (linhas finas e bolas de 8 mm) não era igual ao seu. Em 2026-12-07 ele passou a ser igual ao
-seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. Ainda faltam o cenário da sala
-(`drawRoom`) e os lasers (`drawLasers`), que no iOS foram desenhados de outro jeito ([`REGISTRO_DO_PORT.md`](REGISTRO_DO_PORT.md) §4.3).
+seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. Em 2026-12-08 o cenário da sala
+(`drawRoom` e `ROOM_FS`) e as cores e o cabo dos lasers (`drawLasers`) também passaram a ser iguais aos seus ([`REGISTRO_DO_PORT.md`](REGISTRO_DO_PORT.md) §4.3).
 
 ## 6. O que ainda não foi portado
 

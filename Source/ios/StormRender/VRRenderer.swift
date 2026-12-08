@@ -35,6 +35,8 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     public var passthrough = false
     /// Suavização da bolinha da pinça (0 = cola no meio dos dedos, 1 = bem suave; `st.pinchSmooth`).
     public var pinchSmooth: Float = 0.5
+    /// Modo leve (`st.lite`): a sala em cores lisas, sem padrões procedurais.
+    public var lite = false
     private var ballS = [SIMD3<Float>](repeating: .zero, count: 2), ballInit = [false, false]
     private var lastBall: Double = 0
     /// Pixels por milímetro da tela (para o deslocamento das imagens em mm).
@@ -66,8 +68,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private let depthOn: MTLDepthStencilState
     private let depthOff: MTLDepthStencilState
     private var textureCache: CVMetalTextureCache?
-    private let roomLines: MTLBuffer
-    private let roomLineCount: Int
+    private let roomPS: MTLRenderPipelineState
     private let handSphere: MTLBuffer, handSphereCount: Int
     private let handCyl: MTLBuffer, handCylCount: Int
     private var lensColor: MTLTexture?
@@ -136,6 +137,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         }
         guard let c = pipe("vr_color_v", "vr_color_f"),
               let s = pipe("vr_hand_v", "vr_hand_f"),
+              let rm = pipe("vr_room_v", "vr_room_f"),
               let sc = pipe("vr_surf_v", "vr_ucolor_f"),
               let sv = pipe("vr_surf_v", "vr_video_f", blend: .none),
               let st = pipe("vr_surf_v", "vr_tex_f", blend: .premul),
@@ -148,16 +150,14 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         let dOn = MTLDepthStencilDescriptor(); dOn.depthCompareFunction = .lessEqual; dOn.isDepthWriteEnabled = true
         let dOff = MTLDepthStencilDescriptor(); dOff.depthCompareFunction = .always; dOff.isDepthWriteEnabled = false
         guard let don = dev.makeDepthStencilState(descriptor: dOn), let doff = dev.makeDepthStencilState(descriptor: dOff) else { return nil }
-        let roomV = Self.buildRoom()
         let sph = Self.buildSphere(), cyl = Self.buildCylinder()
-        guard let rb = dev.makeBuffer(bytes: roomV, length: roomV.count * 4, options: .storageModeShared),
-              let sb = dev.makeBuffer(bytes: sph, length: sph.count * 4, options: .storageModeShared),
+        guard let sb = dev.makeBuffer(bytes: sph, length: sph.count * 4, options: .storageModeShared),
               let cb = dev.makeBuffer(bytes: cyl, length: cyl.count * 4, options: .storageModeShared) else { return nil }
         device = dev; queue = q
         colorPS = c; handPS = s; surfColorPS = sc; surfVideoPS = sv; surfTexPS = st; quadColorPS = qc; quadTexPS = qt
         fsPS = fs; fsTexPS = fst; bgPS = bg; lensPS = lens
         depthOn = don; depthOff = doff
-        roomLines = rb; roomLineCount = roomV.count / 7
+        roomPS = rm
         handSphere = sb; handSphereCount = sph.count / 6
         handCyl = cb; handCylCount = cyl.count / 6
         self.room = room
@@ -410,10 +410,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         } else {
             enc.setDepthStencilState(depthOn)
-            enc.setRenderPipelineState(colorPS)
-            enc.setVertexBuffer(roomLines, offset: 0, index: 0)
-            enc.setVertexBytes(&vp, length: 64, index: 1)
-            enc.drawPrimitives(type: .line, vertexStart: 0, vertexCount: roomLineCount)
+            drawRoom(enc, sc)
         }
         enc.setDepthStencilState(depthOn)
 
@@ -471,13 +468,19 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         }
         drawHands(enc, input)                                    // VrRenderer: drawHands() antes de drawLasers()
         // lasers e pontos de mira
-        let cL = SIMD4<Float>(0.35, 0.6, 1, 0.9), cR = SIMD4<Float>(1, 0.55, 0.25, 0.9), cP = SIMD4<Float>(0.3, 1, 0.5, 1)
+        // VrRenderer: cLaserL, cLaserR, cPressed (branco ao apertar) e cWand (cabo do controle)
+        let cL = SIMD4<Float>(0.2, 0.6, 1, 1), cR = SIMD4<Float>(1, 0.35, 0.2, 1), cP = SIMD4<Float>(1, 1, 1, 1)
+        let cWand = SIMD4<Float>(0.25, 0.25, 0.28, 1)
         for i in 0..<2 {
             let l = L[i]
             let active = l.fromHand || (room.gazeOn && i == 1) || l.hover != .none
             guard active else { continue }
             let color = l.pressed ? cP : (i == 0 ? cL : cR)
-            if !l.fromHand { drawBeam(enc, l.origin, l.hit, width: l.pressed ? 0.012 : 0.006, color: color) }
+            if !l.fromHand {
+                drawBeam(enc, l.origin, l.hit, width: l.pressed ? 0.012 : 0.006, color: color)
+                let d = l.hit - l.origin, dl = simd_length(d)
+                if dl > 1e-4 { drawBeam(enc, l.origin - d / dl * 0.18, l.origin, width: 0.03, color: cWand) }   // cabo de 18 cm
+            }
             let ds: Float = l.fromHand ? (l.pressed ? 0.05 : 0.03) : (l.pressed ? 0.07 : 0.045)
             if l.hover == .keyboard || l.hover == .kbBar {
                 let r = room.kbRot
@@ -624,26 +627,86 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Chão em grade (1,6 m abaixo dos olhos) e um contorno de sala de 10 × 10 m. Vértices: posição + cor RGBA.
-    static func buildRoom() -> [Float] {
-        var v: [Float] = []
-        let floorZ: Float = -1.6
-        func line(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD4<Float>) {
-            v += [a.x, a.y, a.z, c.x, c.y, c.z, c.w, b.x, b.y, b.z, c.x, c.y, c.z, c.w]
+    // ---------- sala (VrRenderer.drawRoom) ----------
+    static let floorZ: Float = -2, ceilZ: Float = 3
+    static let cWood = SIMD4<Float>(1, 1, 1, 1)
+    static let cWall = SIMD4<Float>(0.17, 0.19, 0.30, 1)
+    static let cWall2 = SIMD4<Float>(0.22, 0.17, 0.26, 1)
+    static let cWhite = SIMD4<Float>(1, 1, 1, 1)
+    static let cGlow = SIMD4<Float>(0.25, 0.55, 1, 0.45)
+    static let cDark = SIMD4<Float>(0.06, 0.06, 0.08, 1)
+    static let cWindowFrame = SIMD4<Float>(0.03, 0.03, 0.04, 1)
+    static let cSofa = SIMD4<Float>(0.30, 0.13, 0.14, 1)
+    static let cSpeaker = SIMD4<Float>(0.10, 0.10, 0.12, 1)
+    static let cConsole = SIMD4<Float>(0.20, 0.12, 0.08, 1)
+    static let cLampHead = SIMD4<Float>(1, 0.85, 0.55, 1)
+    static let cPole = SIMD4<Float>(0.12, 0.12, 0.14, 1)
+
+    /// Uniformes do ROOM_VS/ROOM_FS: uVP, uModel, uColor, (uMode, uLite, uScale) e uLight.
+    struct RoomU { var vp: simd_float4x4; var model: simd_float4x4; var color: SIMD4<Float>; var p: SIMD4<Float>; var light: SIMD4<Float> }
+
+    /// `basis`: eixos u e v escalados (su, sv), normal n e origem t. O quad vai de −0,5 a 0,5.
+    public static func basis(_ u: SIMD3<Float>, _ v: SIMD3<Float>, _ n: SIMD3<Float>, _ t: SIMD3<Float>, _ su: Float, _ sv: Float) -> simd_float4x4 {
+        simd_float4x4(columns: (SIMD4(u * su, 0), SIMD4(v * sv, 0), SIMD4(n, 0), SIMD4(t, 1)))
+    }
+
+    private var roomLight = SIMD4<Float>(0, 2.5, 0.5, 1.7)
+
+    private func quadRoom(_ enc: MTLRenderCommandEncoder, _ m: simd_float4x4, _ c: SIMD4<Float>, _ mode: Float, _ sx: Float, _ sy: Float) {
+        var u = RoomU(vp: vp, model: m, color: c, p: SIMD4(mode, lite ? 1 : 0, sx, sy), light: roomLight)
+        enc.setRenderPipelineState(roomPS)
+        enc.setVertexBytes(&u, length: MemoryLayout<RoomU>.stride, index: 1)
+        enc.setFragmentBytes(&u, length: MemoryLayout<RoomU>.stride, index: 1)
+        enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+    }
+
+    private static func shade(_ c: SIMD4<Float>, _ f: Float) -> SIMD4<Float> { SIMD4(c.x * f, c.y * f, c.z * f, c.w) }
+
+    /// Caixa com 5 faces (sem fundo).
+    private func box(_ enc: MTLRenderCommandEncoder, _ cx: Float, _ cy: Float, _ cz: Float, _ sx: Float, _ sy: Float, _ sz: Float,
+                     _ c: SIMD4<Float>, _ mode: Float = 0) {
+        let X = SIMD3<Float>(1, 0, 0), Y = SIMD3<Float>(0, 1, 0), Z = SIMD3<Float>(0, 0, 1)
+        quadRoom(enc, Self.basis(X, Y, Z, SIMD3(cx, cy, cz + sz / 2), sx, sy), Self.shade(c, 1.0), mode, sx, sy)
+        quadRoom(enc, Self.basis(X, Z, -Y, SIMD3(cx, cy - sy / 2, cz), sx, sz), Self.shade(c, 0.8), mode, sx, sz)
+        quadRoom(enc, Self.basis(X, Z, Y, SIMD3(cx, cy + sy / 2, cz), sx, sz), Self.shade(c, 0.55), mode, sx, sz)
+        quadRoom(enc, Self.basis(Y, Z, X, SIMD3(cx - sx / 2, cy, cz), sy, sz), Self.shade(c, 0.65), mode, sy, sz)
+        quadRoom(enc, Self.basis(Y, Z, -X, SIMD3(cx + sx / 2, cy, cz), sy, sz), Self.shade(c, 0.65), mode, sy, sz)
+    }
+
+    private func drawRoom(_ enc: MTLRenderCommandEncoder, _ sc: VRScreen) {
+        roomLight = SIMD4(sc.wx, sc.distance - 0.5, sc.wz, 1.7)          // luz da tela iluminando a sala
+        let fz = Self.floorZ, cz = Self.ceilZ
+        let midZ = (fz + cz) / 2, hZ = cz - fz
+        let X = SIMD3<Float>(1, 0, 0), Y = SIMD3<Float>(0, 1, 0), Z = SIMD3<Float>(0, 0, 1)
+        // piso de madeira + tapete
+        quadRoom(enc, Self.basis(X, Y, Z, SIMD3(0, 0, fz), 10, 10), Self.cWood, 1, 10, 10)
+        quadRoom(enc, Self.basis(X, Y, Z, SIMD3(0, 0.3, fz + 0.006), 5.4, 4.2), Self.cWhite, 5, 5.4, 4.2)
+        // teto com luminárias embutidas
+        quadRoom(enc, Self.basis(X, Y, -Z, SIMD3(0, 0, cz), 10, 10), Self.cDark, 3, 10, 10)
+        // paredes (ripadas, rodapé e luz de teto)
+        quadRoom(enc, Self.basis(X, Z, -Y, SIMD3(0, 5, midZ), 10, hZ), Self.cWall, 2, 10, hZ)
+        quadRoom(enc, Self.basis(X, Z, Y, SIMD3(0, -5, midZ), 10, hZ), Self.cWall, 2, 10, hZ)
+        quadRoom(enc, Self.basis(Y, Z, -X, SIMD3(5, 0, midZ), 10, hZ), Self.cWall2, 2, 10, hZ)
+        quadRoom(enc, Self.basis(Y, Z, X, SIMD3(-5, 0, midZ), 10, hZ), Self.cWall2, 2, 10, hZ)
+        // brilho ambiente atrás da tela
+        quadRoom(enc, Self.basis(X, Z, -Y, SIMD3(sc.wx, 4.97, sc.wz), 9.5, 5.0), Self.cGlow, 4, 1, 1)
+        // janela noturna (parede leste) e estante (parede oeste)
+        quadRoom(enc, Self.basis(Y, Z, -X, SIMD3(4.985, 0.4, 0.7), 5.0, 2.7), Self.cWindowFrame, 8, 1, 1)
+        quadRoom(enc, Self.basis(Y, Z, -X, SIMD3(4.97, 0.4, 0.7), 4.8, 2.5), Self.cWhite, 6, 4.8, 2.5)
+        quadRoom(enc, Self.basis(Y, Z, X, SIMD3(-4.97, 0.2, 0.4), 7.0, 3.6), Self.cWhite, 7, 7.0, 3.6)
+        // móveis
+        box(enc, 0, 4.55, fz, 5.2, 0.7, 0.75, Self.cConsole)               // rack da TV
+        box(enc, -3.4, 4.5, fz, 0.55, 0.5, 2.3, Self.cSpeaker)             // caixas de som
+        box(enc, 3.4, 4.5, fz, 0.55, 0.5, 2.3, Self.cSpeaker)
+        box(enc, 0, -3.7, fz, 3.2, 1.0, 0.55, Self.cSofa)                  // sofá atrás
+        box(enc, 0, -4.15, fz + 0.55, 3.2, 0.25, 0.75, Self.cSofa)
+        box(enc, -1.55, -3.7, fz + 0.55, 0.25, 1.0, 0.3, Self.cSofa)
+        box(enc, 1.55, -3.7, fz + 0.55, 0.25, 1.0, 0.3, Self.cSofa)
+        // abajures de piso
+        for sx: Float in [-4.3, 4.3] {
+            box(enc, sx, 3.6, fz, 0.07, 0.07, 2.1, Self.cPole)
+            box(enc, sx, 3.6, fz + 2.1, 0.38, 0.38, 0.38, Self.cLampHead, 8)
         }
-        let g = SIMD4<Float>(0.25, 0.3, 0.45, 0.8)
-        for i in -10...10 {
-            let f = Float(i) * 0.5
-            line(SIMD3(f, -5, floorZ), SIMD3(f, 5, floorZ), g)
-            line(SIMD3(-5, f, floorZ), SIMD3(5, f, floorZ), g)
-        }
-        let w = SIMD4<Float>(0.35, 0.3, 0.6, 0.8)
-        for (x, y) in [(-5, -5), (5, -5), (5, 5), (-5, 5)] as [(Float, Float)] {
-            line(SIMD3(x, y, floorZ), SIMD3(x, y, floorZ + 3), w)
-        }
-        let c: [(Float, Float)] = [(-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5)]
-        for i in 0..<4 { line(SIMD3(c[i].0, c[i].1, floorZ + 3), SIMD3(c[i + 1].0, c[i + 1].1, floorZ + 3), w) }
-        return v
     }
 
     /// Esfera unitária leve (VrRenderer `buildSphere`: 6 × 8), posição + normal por vértice.
@@ -689,6 +752,112 @@ public enum VRShaders {
     }
     fragment float4 vr_color_f(VOut i [[stage_in]]) { return i.c; }
     fragment float4 vr_ucolor_f(VOut i [[stage_in]]) { return i.c; }
+
+    // Sala (VrRenderer.ROOM_VS / ROOM_FS): quad de −0,5 a 0,5 com uModel; padrões procedurais por modo.
+    struct RoomU { float4x4 vp; float4x4 model; float4 color; float4 p; float4 light; };
+    struct ROut { float4 pos [[position]]; float2 vPos; float3 w; };
+    vertex ROut vr_room_v(uint id [[vertex_id]], constant RoomU& u [[buffer(1)]]) {
+        float2 q = float2((id & 1) ? 0.5 : -0.5, (id & 2) ? 0.5 : -0.5);
+        float4 w = u.model * float4(q, 0.0, 1.0);
+        ROut o; o.vPos = q; o.w = w.xyz; o.pos = u.vp * w; return o;
+    }
+    inline float rhash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+    fragment float4 vr_room_f(ROut i [[stage_in]], constant RoomU& u [[buffer(1)]]) {
+        float2 vPos = i.vPos; float3 vW = i.w;
+        float2 m = (vPos + 0.5) * u.p.zw;
+        float3 col = u.color.rgb;
+        float alpha = u.color.a;
+        int mode = int(u.p.x + 0.5);
+        if (mode == 8) return u.color;
+        if (mode == 4) {                                   // brilho radial (ambilight)
+            float r = length(vPos * 2.0);
+            float a = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * u.color.a;
+            return float4(u.color.rgb, a);
+        }
+        if (u.p.y > 0.5) {                                 // modo leve: cores lisas, sem padrões procedurais
+            float3 b = u.color.rgb;
+            if (mode == 1) b = float3(0.30, 0.18, 0.10);
+            else if (mode == 5) b = float3(0.16, 0.20, 0.38);
+            else if (mode == 6) return float4(0.04, 0.06, 0.16, 1.0);
+            else if (mode == 7) b = float3(0.22, 0.14, 0.09);
+            else if (mode == 3) b = float3(0.07, 0.07, 0.09);
+            float3 dv0 = vW - u.light.xyz;
+            float lt = u.light.w / (1.0 + 0.18 * dot(dv0, dv0));
+            return float4(b * (0.42 + lt * float3(0.75, 0.90, 1.10)), alpha);
+        }
+        if (mode == 6) {                                   // janela noturna com cidade
+            float3 sky = mix(float3(0.10, 0.12, 0.30), float3(0.01, 0.02, 0.08), vPos.y + 0.5);
+            float stars = step(0.993, rhash(floor(m * 45.0))) * step(0.0, vPos.y);
+            sky += float3(stars);
+            float col_i = floor(m.x * 3.0);
+            float bh = -0.5 + 0.12 + 0.32 * rhash(float2(col_i, 3.0));
+            if (vPos.y < bh) {
+                float2 cell = floor(m * float2(14.0, 9.0));
+                float2 f = fract(m * float2(14.0, 9.0));
+                float lit = step(0.55, rhash(cell)) * step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75);
+                sky = float3(0.015, 0.015, 0.04) + lit * float3(1.0, 0.82, 0.45);
+            }
+            float d = abs(fract(vPos.x * 3.0) - 0.5);
+            if (d > 0.485 || abs(vPos.y) < 0.012) sky = float3(0.02);
+            return float4(sky, 1.0);
+        }
+        if (mode == 1) {                                   // piso de madeira
+            float pw = 0.2;
+            float pi_ = floor(m.x / pw);
+            float off = rhash(float2(pi_, 1.0)) * 1.7;
+            float seg = floor((m.y + off) / 1.6);
+            float h = rhash(float2(pi_, seg));
+            col = mix(float3(0.20, 0.11, 0.06), float3(0.38, 0.23, 0.12), h);
+            float grain = 0.5 + 0.5 * sin(m.x * 60.0 + h * 20.0 + sin(m.y * 4.0 + h * 9.0) * 2.0);
+            col *= 0.88 + 0.22 * grain;
+            float seam = step(fract(m.x / pw), 0.02);
+            float joint = step(fract((m.y + off) / 1.6), 0.005);
+            col *= 1.0 - 0.55 * max(seam, joint);
+        } else if (mode == 5) {                            // tapete
+            float2 q = abs(vPos) * 2.0;
+            float edge = max(q.x, q.y);
+            float border = step(0.90, edge);
+            float border2 = step(0.82, edge) - border;
+            col = mix(float3(0.10, 0.15, 0.32), float3(0.30, 0.12, 0.15), border2);
+            float dm = q.x + q.y;
+            float pat = step(0.5, fract(dm * 4.0));
+            col = mix(col, col * 1.45, pat * (1.0 - border - border2));
+            col = mix(col, float3(0.78, 0.62, 0.36), border);
+        } else if (mode == 3) {                            // teto com luminárias
+            float2 f = fract(m / 2.5);
+            float inside = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.7);
+            if (inside > 0.5) return float4(1.0, 0.93, 0.80, 1.0);
+            col = float3(0.05, 0.05, 0.07);
+        } else if (mode == 2) {                            // parede ripada + rodapé + luz de teto
+            float f = fract(m.x / 0.16);
+            float slat = smoothstep(0.0, 0.2, f) * smoothstep(1.0, 0.8, f);
+            col *= 0.55 + 0.6 * slat;
+            if (vW.z < -1.8) col = float3(0.05, 0.05, 0.07);
+            if (vW.z > 2.86) {
+                float wv = 0.65 + 0.35 * sin(vW.x * 1.2 + vW.y * 1.2);
+                return float4(float3(0.30, 0.50, 1.0) * wv, 1.0);
+            }
+        } else if (mode == 7) {                            // estante com livros
+            float rows = 6.0;
+            float ry = (vPos.y + 0.5) * rows;
+            float row = floor(ry);
+            float fy = fract(ry);
+            float bx = m.x * 7.0;
+            float bi = floor(bx);
+            float bw = fract(bx);
+            float h = rhash(float2(bi, row));
+            float3 book = 0.30 + 0.65 * float3(rhash(float2(bi, row + 1.0)), rhash(float2(bi, row + 2.0)), rhash(float2(bi, row + 3.0)));
+            float bookH = 0.50 + 0.42 * h;
+            col = float3(0.04, 0.03, 0.025);
+            if (fy > 0.07 && fy < 0.07 + bookH * 0.9 && bw > 0.08 && bw < 0.92) col = book;
+            if (fy < 0.07) col = float3(0.30, 0.19, 0.10);
+        }
+        // luz da tela iluminando a sala
+        float3 dv = vW - u.light.xyz;
+        float lit = u.light.w / (1.0 + 0.18 * dot(dv, dv));
+        col = col * (0.42 + lit * float3(0.75, 0.90, 1.10));
+        return float4(col, alpha);
+    }
 
     // Mãos (VrRenderer.HAND_VS / HAND_FS): uModel por instância, uTaper afina o osso em direção à ponta, luz + contorno.
     struct HandU { float4x4 vp; float4 eye; };

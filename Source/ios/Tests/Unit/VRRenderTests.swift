@@ -166,6 +166,13 @@ final class VRHandDrawingTests: XCTestCase {
         XCTAssertNil(VRRenderer.boneModel(a, a, r0: 0.01))
     }
 
+    /// `basis` do cenário: o quad de −0,5 a 0,5 vira um retângulo su × sv centrado em t (parede da frente a 5 m).
+    func testRoomBasisPlacesTheWall() {
+        let m = VRRenderer.basis(SIMD3(1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, -1, 0), SIMD3(0, 5, 0.5), 10, 5)
+        let c = m * SIMD4<Float>(0.5, 0.5, 0, 1)
+        XCTAssertEqual(c.x, 5, accuracy: 1e-6); XCTAssertEqual(c.y, 5, accuracy: 1e-6); XCTAssertEqual(c.z, 3, accuracy: 1e-6)
+    }
+
     func testMeshesHaveTheOriginalSizes() {
         XCTAssertEqual(VRRenderer.buildCylinder().count, 8 * 6 * 6)        // 8 lados × 6 vértices × (posição + normal)
         XCTAssertEqual(VRRenderer.buildSphere().count, 6 * 8 * 6 * 6)      // 6 × 8 × 6 vértices × 6 floats

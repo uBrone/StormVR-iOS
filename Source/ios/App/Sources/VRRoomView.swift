@@ -743,6 +743,7 @@ final class VRSessionModel: ObservableObject {
         r.sbs = prefsV.sbs
         r.passthrough = sess.passthrough && kind == .room
         r.pinchSmooth = prefsV.pinchSmooth
+        r.lite = sess.lite
         room.screen = prefsV.screen
         room.dwell = prefsV.dwell
         room.tolPct = prefsV.tolPct

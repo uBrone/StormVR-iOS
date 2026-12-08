@@ -19,7 +19,7 @@ Prioridade: itens **1, 2, 4, 6 e 12**.
 as mãos vão bem no teste inicial e pioram dentro da sala (mexer o médio e o anelar confunde); a pinça dispara ao
 fechar a mão ou com movimentos pequenos; segurar a pinça para arrastar a telona faz a tela balançar. A comparação com
 o código do Android está em `REGISTRO_DO_PORT.md` §4.4: os quatro comportamentos são os do original. As diferenças
-encontradas são só de desenho (§4.3): a mão já foi corrigida; o cenário e os lasers ainda estão diferentes.
+encontradas são só de desenho (§4.3): mão, cenário e lasers já foram corrigidos (conferir no aparelho: sala de estar, mão com ossos, laser com cabo).
 
 **Roteiro de repetição (cerca de 10 vezes cada; é teste, não treino: o MediaPipe vem pronto):** anotar quantas vezes falhou.
 | Gesto | Falhas / 10 |
