@@ -196,10 +196,7 @@ final class VRGamepad {
 /// interação da sala e desenho. Um dono só para tudo: começa junto e termina junto (sem câmera, socket ou stream sobrando).
 @MainActor
 final class VRSessionModel: ObservableObject {
-    enum Kind { case room, pc }
-
     @Published var status = "Conectando…"
-    @Published var menu = false
     @Published var prefsV: VRPrefs.Values
     /// Opções da abertura (painel inicial e barra).
     @Published var sess = VRSessionOptions()
@@ -207,12 +204,10 @@ final class VRSessionModel: ObservableObject {
     @Published private(set) var inVR = false
     /// Endereço do campo "Navegador" do painel (`urlField`, começa no Google a cada abertura).
     @Published var urlField = "https://www.google.com"
-    @Published var info = ""
     @Published var fullscreen = false
     @Published var padToPC = false
     @Published var toast: String?
 
-    let kind: Kind
     /// `trackSession` (EXTRA_TRACK_ONLY, "Abrir rastreamento 6DoF"): a Sala em tela cheia com o Moonlight na telona e
     /// o Modo PC ligado; Voltar fecha.
     let trackSession: Bool
@@ -223,7 +218,6 @@ final class VRSessionModel: ObservableObject {
     private(set) var stream: StreamSession?
     private var streamOpen = false
     /// Modo PC: PC e app escolhidos na tela Moonlight. A Sala não tem: a peça Moonlight escolhe (`VRTvMoonlight`).
-    private let fixedPC: (client: NvHTTPClient, app: NvApp)?
     /// Moonlight dentro da telona (`MoonlightPane`).
     private let tvMoon: VRTvMoonlight
     /// StormSaber na telona (`StormSaberPane` com `handleTouch = false`).
@@ -239,7 +233,7 @@ final class VRSessionModel: ObservableObject {
     /// Dedos na tela como mira (`fAim = FingerAim(40f, 28f)` do VrRoomActivity).
     let fAim = FingerAim(yawRange: 40, pitchRange: 28)
     /// Dedos valem na Sala (não no Modo PC nem em tela cheia).
-    var fingersActive: Bool { kind == .room && !fullscreen && prefsV.fingerCtl }
+    var fingersActive: Bool { !fullscreen && prefsV.fingerCtl }
     private var timer: Timer?
     private let prefs = VRPrefs()
     private var stopped = false
@@ -256,11 +250,9 @@ final class VRSessionModel: ObservableObject {
     private var hubHave = [false, false], hubYaw0: [Float] = [0, 0], hubSY: [Float] = [0, 0], hubSP: [Float] = [0, 0]
     let landscape: HeadsetLandscape
 
-    init(kind: Kind, store: MoonlightStore, pc: (client: NvHTTPClient, app: NvApp)? = nil, trackSession: Bool = false) {
-        self.kind = kind
+    init(store: MoonlightStore, trackSession: Bool = false) {
         self.trackSession = trackSession
         self.store = store
-        fixedPC = pc
         tvMoon = VRTvMoonlight(store: store)
         tvSaber = VRTvSaber()
         let p = VRPrefs().load()
@@ -273,8 +265,7 @@ final class VRSessionModel: ObservableObject {
         screenInput.sink = sink; screenInput.keys = sink
         room.sink = bridge
         renderer = VRRenderer(view: mtkView, room: room)
-        renderer?.mode = kind == .pc ? .fullscreen : .room
-        fullscreen = kind == .pc
+        renderer?.mode = .room
         feed.renderer = renderer
         let scale = Float(UIScreen.main.nativeScale)
         renderer?.pixelsPerMm = 163 * scale / 25.4                    // ~163 pt por polegada nos iPhones (aproximação)
@@ -320,14 +311,14 @@ final class VRSessionModel: ObservableObject {
         var c = HeadTrackingSession.Config(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
                                            mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,
                                            rateHz: min(max(settings.rateHz, 50), 120), hands: hands)   // headHz = rateHz.coerceIn(50, 120)
-        c.cameraAlways = kind == .room && sess.passthrough
+        c.cameraAlways = sess.passthrough
         c.useAccelerometer = prefsV.imuPos
         c.sendToPC = pcModeOn && !trackHost.isEmpty
         return HeadTrackingSession(config: c)
     }
 
     /// `state.pcMode`: ligado no `trackSession` (e no antigo Modo PC do Moonlight); na Sala, a opção salva.
-    private var pcModeOn: Bool { kind == .pc || trackSession || prefsV.pcMode }
+    private var pcModeOn: Bool { trackSession || prefsV.pcMode }
 
     private func startTracking() {
         guard let t = tracking else { return }
@@ -341,7 +332,7 @@ final class VRSessionModel: ObservableObject {
         t.cameraHub?.add(feed)
         t.handTracker?.dots = dotsSettings
         // `enterVr`: na sala sempre; em tela cheia + Modo PC só se for reenviar os controles Bluetooth ao PC
-        if kind == .room && (!fullscreen || BtForward.preference) { ControllerHub.shared.start() }
+        if !fullscreen || BtForward.preference { ControllerHub.shared.start() }
         updateToggles()
     }
 
@@ -367,14 +358,13 @@ final class VRSessionModel: ObservableObject {
     private func apply(_ s: StreamSession.State) {
         guard streamOpen else { return }                             // fechada de propósito: sem aviso
         switch s {
-        case .starting(let m): if kind == .room { tvMoon.onStatus(m) } else { status = m }
-        case .streaming: if kind == .room { tvMoon.onStarted() } else { status = "" }
+        case .starting(let m): tvMoon.onStatus(m)
+        case .streaming: tvMoon.onStarted()
         case .ended(let code, let m):
             screenInput.releaseAll()
             streamOpen = false
             padToPC = false
-            if kind == .room { tvMoon.onEnded(code: code, message: m) }
-            else { status = "Transmissão encerrada" + (code != 0 ? " (erro \(code))" : "") + (m.isEmpty ? "" : "\n\(m)") }
+            tvMoon.onEnded(code: code, message: m)
         case .idle: break
         }
     }
@@ -383,9 +373,8 @@ final class VRSessionModel: ObservableObject {
     /// cheia com o Moonlight direto.
     func start() {
         mtkView.isPaused = true
-        if kind == .pc { tvApp = .moonlight; bridge.app = .moonlight; enterVr(fullscreen: true); openMoonlight() }
-        else if trackSession { status = ""; enterVr(fullscreen: true) }    // `glView.post { enterVr(true) }`
-        else { status = "" }
+        status = ""
+        if trackSession { enterVr(fullscreen: true) }                // `glView.post { enterVr(true) }`
     }
 
     private var tvStarted = false
@@ -395,18 +384,16 @@ final class VRSessionModel: ObservableObject {
     /// `enterVr`: liga sensores, câmera, envio ao PC e controles; a telona continua como estava (navegador, PC).
     func enterVr(fullscreen fs: Bool) {
         guard !inVR, !stopped, let r = renderer else { return }
-        if kind == .room {
-            VRBrowser.homeURL = BrowserURL.normalize(urlField)
-            r.mode = fs ? .fullscreen : .room
-            fullscreen = fs
-            r.stereo = sess.stereo
-            room.handLasers = sess.handLasers
-        }
+        VRBrowser.homeURL = BrowserURL.normalize(urlField)
+        r.mode = fs ? .fullscreen : .room
+        fullscreen = fs
+        r.stereo = sess.stereo
+        room.handLasers = sess.handLasers
         applyPrefs()
         saberLookFixed = settings.saberLookFixed
-        if kind == .room && !tvStarted { tvStarted = true; showTv(trackSession ? .moonlight : .home, force: true) }   // `tvApp = TvApp.MOONLIGHT`
+        if !tvStarted { tvStarted = true; showTv(trackSession ? .moonlight : .home, force: true) }   // `tvApp = TvApp.MOONLIGHT`
         // tela cheia comum = só a página com toque direto; tela cheia + Modo PC = cabeça e mãos (sem controles na tela)
-        if kind == .pc || !fs || pcModeOn {
+        if !fs || pcModeOn {
             tracking = makeTracking()
             startTracking()
             tracking?.recenter()                                     // `state.recenter = true`
@@ -421,7 +408,7 @@ final class VRSessionModel: ObservableObject {
     /// `exitVr`: desliga sensores, câmera, envio e controles e volta ao painel; o navegador e a transmissão continuam.
     func exitVr() {
         guard inVR else { return }
-        if kind == .pc || trackSession { exitRequested = true; return }   // Voltar fecha (`trackSession`: exitVr(); finish())
+        if trackSession { exitRequested = true; return }   // Voltar fecha (`trackSession`: exitVr(); finish())
         syncFromRoom(); applySettings()
         timer?.invalidate(); timer = nil
         tracking?.cameraHub?.remove(feed)
@@ -444,8 +431,6 @@ final class VRSessionModel: ObservableObject {
         let s = stream?.stats ?? StreamSession.Stats()
         let t = tracking?.snapshot
         let hands = t?.hands.map { "\($0.procFps) qps" } ?? "desligadas"
-        info = String(format: "tela %.0f qps · GPU %.1f ms · vídeo %llu · %@ %@ · cabeça %.0f Hz · mãos %@",
-                      r.fps, r.lastGpuMs, r.videoFrames, s.video.codec, s.video.size, t?.sendHz ?? 0, hands)
         let ex = tracking?.engine.extrasValue
         r.statusLines = (String(format: "%.0f qps · GPU %.1f ms · %@ %@ · RTT %@ ms", r.fps, r.lastGpuMs, s.video.codec, s.video.size,
                                 s.rttMs.map { "\($0)" } ?? "—"),
@@ -464,7 +449,7 @@ final class VRSessionModel: ObservableObject {
         let e = t.engine.eyeInScene
         // modo câmera: rotação do instante da imagem (mesmo atraso do vídeo), como o Android: a telona não "nada"
         // sobre o mundo real
-        let sync = kind == .room && sess.passthrough ? feed.syncTime(now: now) : nil
+        let sync = sess.passthrough ? feed.syncTime(now: now) : nil
         t.engine.setCameraSync(sync != nil)
         // fora dele: rotação prevista `predMs` à frente (VrRenderer.predictRotation)
         let m = (sync.map { t.engine.eyeRotation(at: $0) } ?? t.engine.predictedEyeRotation(ms: Double(prefsV.predMs))).m
@@ -473,11 +458,11 @@ final class VRSessionModel: ObservableObject {
                                             SIMD3(Float(m[6]), Float(m[7]), Float(m[8]))])
         f.head = SIMD3(Float(e.position.x), Float(e.position.y), Float(e.position.z))
         // "StormSaber: cabeça fixa": com o StormSaber na telona a vista olha para a frente e ignora o 3DoF (`freezeHead`)
-        if kind == .room && tvApp == .saber && !fullscreen && saberLookFixed {
+        if tvApp == .saber && !fullscreen && saberLookFixed {
             f.eyeToScene = simd_float3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, -1, 0)))
         }
         pad.poll()
-        if kind == .pc || fullscreen {
+        if fullscreen {
             var inp = VRRoomInput()
             handlePad(&inp, now: now, dt: dt)
             screenInput.step(dt: dt)
@@ -644,7 +629,7 @@ final class VRSessionModel: ObservableObject {
 
     /// Troca o app da telona (`showTv`): sair do Moonlight fecha a transmissão; a Home e o navegador viram a imagem da telona.
     func showTv(_ a: VRTvApp, force: Bool = false) {
-        guard kind == .room, force || a != tvApp else { return }
+        guard force || a != tvApp else { return }
         switch a {
         case .apps:                                                   // lançador de apps do Android: o iOS não abre outros apps aqui
             toast = "Apps: não disponível no iOS"; return
@@ -670,11 +655,8 @@ final class VRSessionModel: ObservableObject {
         }
     }
 
-    /// Sala: `MoonlightPane.open` (primeiro PC pareado + app da TV ou seletor). Modo PC: o PC e o app já escolhidos.
-    private func openMoonlight() {
-        // PC fixo (Moonlight › Modo PC); sem ele, o painel Moonlight: primeiro PC pareado + app da TV (Sala e `trackSession`)
-        if let pc = fixedPC { beginStream(pc.client, pc.app) } else { tvMoon.open() }
-    }
+    /// `MoonlightPane.open`: primeiro PC pareado + app da TV ou seletor (Sala e `trackSession`).
+    private func openMoonlight() { tvMoon.open() }
 
     /// A densidade da telona acompanha a largura da página do navegador (`dpiFor`).
     /// Largura da página (`widthIdx`, começa em 1280 px a cada abertura): Zoom do painel e da barra.
@@ -750,7 +732,7 @@ final class VRSessionModel: ObservableObject {
         r.optics = prefsV.optics
         r.fullscreenFill = prefsV.fsFill
         r.sbs = prefsV.sbs
-        r.passthrough = sess.passthrough && kind == .room
+        r.passthrough = sess.passthrough
         r.pinchSmooth = prefsV.pinchSmooth
         r.lite = sess.lite
         room.screen = prefsV.screen
@@ -801,18 +783,6 @@ final class VRSessionModel: ObservableObject {
 
     func syncFromRoom() { prefsV.screen = room.screen }
 
-    func toggleMode() {
-        guard let r = renderer else { return }
-        room.releaseTouches(); screenInput.releaseAll()
-        r.mode = r.mode == .room ? .fullscreen : .room
-        fullscreen = r.mode == .fullscreen
-    }
-
-    func setPtrMode(_ m: Int) {
-        store.ptrSame = true; store.setPtrMode(0, m)
-        screenInput.ptrSame = true; screenInput.ptrMode = [m, m]
-    }
-
     // MARK: dedos na tela (Sala)
 
     /// `fingerTouch`: fase 0 encostou, 1 moveu, 2 soltou, 3 cancelado.
@@ -835,18 +805,10 @@ final class VRSessionModel: ObservableObject {
         let va = CGFloat(store.width) / CGFloat(max(store.height, 1))
         if !prefsV.fsFill { let sa = size.width / size.height; if sa > va { sx = va / sa } else { sy = sa / va } }
         let u = Float((x / size.width - 0.5) / sx + 0.5), v = Float((y / size.height - 0.5) / sy + 0.5)
-        if kind == .room {                                           // o que estiver na telona: Home, navegador, painel ou PC
-            switch phase {
-            case 0: bridge.pointerDown(k, u: u, v: v)
-            case 1: bridge.pointerMove(k, u: u, v: v)
-            default: bridge.pointerUp(k, u: u, v: v)
-            }
-            return
-        }
-        switch phase {
-        case 0: screenInput.pointerDown(k, u: u, v: v)
-        case 1: screenInput.pointerMove(k, u: u, v: v)
-        default: screenInput.pointerUp(k, u: u, v: v)
+        switch phase {                                               // o que estiver na telona: Home, navegador, painel ou PC
+        case 0: bridge.pointerDown(k, u: u, v: v)
+        case 1: bridge.pointerMove(k, u: u, v: v)
+        default: bridge.pointerUp(k, u: u, v: v)
         }
     }
 
@@ -859,7 +821,7 @@ final class VRSessionModel: ObservableObject {
         screenInput.releaseAll()
         tracking?.cameraHub?.remove(feed)
         browser?.close(); browser = nil; bridge.browser = nil
-        if kind == .room { ControllerHub.shared.stop() }
+        ControllerHub.shared.stop()
         tracking?.stop(reason: "saiu da sessão VR")
         inVR = false
         tvMoon.close()
@@ -933,18 +895,13 @@ struct VRRoomScreen: View {
 
     /// Sala VR: abre sem PC, na Home da telona (como o tile "Sala VR" do original).
     init(store: MoonlightStore) {
-        _model = StateObject(wrappedValue: VRSessionModel(kind: .room, store: store))
+        _model = StateObject(wrappedValue: VRSessionModel(store: store))
     }
 
     /// "Abrir rastreamento 6DoF" (MainActivity.toggle → VrRoomActivity com EXTRA_TRACK_ONLY): `trackSession`, Modo PC
     /// ligado e o Moonlight em tela cheia pelo painel Moonlight (primeiro PC pareado + app da TV).
     init(trackOnly store: MoonlightStore) {
-        _model = StateObject(wrappedValue: VRSessionModel(kind: .room, store: store, trackSession: true))
-    }
-
-    /// Modo PC: PC e app escolhidos na tela Moonlight.
-    init(pcClient: NvHTTPClient, app: NvApp, store: MoonlightStore) {
-        _model = StateObject(wrappedValue: VRSessionModel(kind: .pc, store: store, pc: (pcClient, app)))
+        _model = StateObject(wrappedValue: VRSessionModel(store: store, trackSession: true))
     }
 
     var body: some View {
@@ -960,15 +917,11 @@ struct VRRoomScreen: View {
                 Text(t).font(.footnote).foregroundColor(.white).padding(8).background(Color.black.opacity(0.7)).cornerRadius(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 20)
             }
-            if model.kind == .room && model.inVR {                       // sem botão Voltar no iPhone: Voltar = sair do VR
+            if model.inVR {                                              // sem botão Voltar no iPhone: Voltar = sair do VR
                 Button { model.exitVr() } label: { Image(systemName: "chevron.backward.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
                     .padding(12)
-            } else if model.kind == .pc && (model.fullscreen || model.fingersActive) && !model.menu {
-                Button { model.syncFromRoom(); model.menu = true } label: { Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundColor(.white.opacity(0.6)) }
-                    .padding(12)
             }
-            if model.menu { menu.frame(maxWidth: .infinity, maxHeight: .infinity) }
-            if model.kind == .room && !model.inVR && !model.trackSession {
+            if !model.inVR && !model.trackSession {
                 VRRoomStartPanel(model: model) { presentation.wrappedValue.dismiss() }
             }
         }
@@ -976,9 +929,8 @@ struct VRRoomScreen: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             // Sala: o painel inicial fica em pé; a VR vira de lado ao entrar
-            OrientationLock.set(model.kind == .pc || model.trackSession ? OrientationLock.mask(for: model.landscape) : .portrait)
+            OrientationLock.set(model.trackSession ? OrientationLock.mask(for: model.landscape) : .portrait)
             let v = model.mtkView
-            v.onTap = { guard model.kind == .pc else { return }; if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
             v.onTouch = { [weak v] k, ph, p in model.fullscreenTouch(k, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
             v.onFinger = { [weak v] id, ph, p in model.fingerTouch(id: id, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
             v.direct = model.fullscreen
@@ -999,61 +951,5 @@ struct VRRoomScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             presentation.wrappedValue.dismiss()
         }
-    }
-
-    private var menu: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Modo PC (SteamVR)").font(.headline)
-                    Spacer()
-                    Button("Fechar") { model.menu = false }
-                }
-                Text(model.info).font(.system(size: 11, design: .monospaced))
-                HStack {
-                    Button("Recentralizar") { model.recenter(); model.menu = false }
-                    Spacer()
-                    Button(model.fullscreen ? "Ver a sala" : "Tela cheia") { model.toggleMode(); model.menu = false }
-                    Spacer()
-                    Button("Sair") { presentation.wrappedValue.dismiss() }
-                    Spacer()
-                    if model.kind == .pc {                               // na Sala, o "■ Encerrar sessão" fica na telona
-                        Button("Encerrar sessão") { model.stop(endOnPC: true); presentation.wrappedValue.dismiss() }.foregroundColor(.red)
-                    }
-                }
-                Picker("Telona", selection: Binding(get: { model.screenInput.modeOf(0) }, set: { model.setPtrMode($0) })) {
-                    Text("Mouse").tag(0); Text("Toque").tag(1)
-                }.pickerStyle(.segmented)
-                slider("IPD", $model.prefsV.optics.ipdMm, 50...80, "%.0f mm")
-                slider("Campo de visão", $model.prefsV.optics.fovDeg, 60...120, "%.0f°")
-                Picker("Previsão de rotação", selection: $model.prefsV.predMs) {
-                    ForEach(VRPrefs.Values.predOptions, id: \.self) { Text($0 == 0 ? "desligada" : "\($0) ms").tag($0) }
-                }.onChange(of: model.prefsV.predMs) { _ in model.applySettings() }
-                slider("Lente k1", $model.prefsV.optics.k1, 0...0.8, "%.2f")
-                slider("Lente k2", $model.prefsV.optics.k2, 0...1, "%.2f")
-                slider("Distância entre as imagens", $model.prefsV.optics.sepMm, -20...20, "%.1f mm")
-                toggle("Esticar em tela cheia", $model.prefsV.fsFill)
-                if model.kind == .pc {
-                    Text("No Modo PC a imagem já vem do SteamVR com os dois olhos e a lente do driver: os ajustes ópticos valem só para a Sala VR. A lente do SteamVR se ajusta no painel do driver (hmd_k1, hmd_k2, hmd_sep).")
-                        .font(.footnote)
-                }
-                Text("Na sala: aponte com a pinça (cursor = bolinha entre os dedos), pince para clicar e segure para arrastar. Cantos = redimensionar; barra embaixo = mover a tela; barra de ferramentas: Teclado, Menu (mais opções), Centrar, Sair. Gamepad: gatilhos clicam, analógicos apontam, L1/R1 rolam, Start duas vezes = gamepad no PC.")
-                    .font(.footnote).foregroundColor(.secondary)
-            }
-            .padding(16)
-        }
-        .frame(maxWidth: 600, maxHeight: 360)
-        .background(Color(.systemBackground).opacity(0.94)).cornerRadius(12)
-    }
-
-    private func slider(_ title: String, _ v: Binding<Float>, _ r: ClosedRange<Float>, _ fmt: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(title): \(String(format: fmt, v.wrappedValue))").font(.subheadline)
-            Slider(value: v, in: r, onEditingChanged: { editing in if !editing { model.applySettings() } })
-        }
-    }
-
-    private func toggle(_ title: String, _ v: Binding<Bool>) -> some View {
-        Toggle(title, isOn: v).onChange(of: v.wrappedValue) { _ in model.applySettings() }
     }
 }
