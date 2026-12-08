@@ -35,8 +35,11 @@ public final class HeadTrackingSession {
             /// Envia a posição / a pinça das mãos ao driver (`pcpos`/`pcpinch`, padrão ligados).
             public var sendPos: Bool
             public var sendPinch: Bool
-            public init(tracker: HandTracker.Config = .init(), sendPos: Bool = true, sendPinch: Bool = true) {
-                self.tracker = tracker; self.sendPos = sendPos; self.sendPinch = sendPinch
+            /// Só iOS (divergência aprovada em 2026-12-08): "Estabilizar o clique" da Sala (`clickfreeze`, s) também na
+            /// direção enviada ao SteamVR.
+            public var clickFreeze: Double
+            public init(tracker: HandTracker.Config = .init(), sendPos: Bool = true, sendPinch: Bool = true, clickFreeze: Double = 0.12) {
+                self.tracker = tracker; self.sendPos = sendPos; self.sendPinch = sendPinch; self.clickFreeze = clickFreeze
             }
         }
 
@@ -285,7 +288,8 @@ public final class HeadTrackingSession {
         // modo câmera da Sala (cameraAlways): sem o atraso da câmera, como `camLat = 0` no VrRenderer.updateHands
         let out = predictor.update(t.latest, now: now, cameraLatency: config.cameraAlways ? 0 : t.measuredCameraLatency)
         let head = engine.headInScene
-        let pkt = packetBuilder.build(out, gaze: head.gaze, head: head.position, sendPos: hc.sendPos, sendPinch: hc.sendPinch)
+        let pkt = packetBuilder.build(out, gaze: head.gaze, head: head.position, sendPos: hc.sendPos, sendPinch: hc.sendPinch,
+                                       now: now, clickFreeze: hc.clickFreeze)
         lock.lock(); lastHandsOutput = out; lock.unlock()
         guard link.status(of: .hand).state.isReady else { return }
         link.sendHands(flags: pkt.flags, left: pkt.left, right: pkt.right, synthetic: false)

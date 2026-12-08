@@ -280,6 +280,40 @@ final class HandOutputTests: XCTestCase {
         XCTAssertEqual(r3.right.pos.x, 0.3, accuracy: 1e-5)
         XCTAssertEqual(KbtHandPacket(deviceId: 1, session: 2, seq: 3, timeUs: 4, flags: r.flags, left: r.left, right: r.right).encode().count, 92)
     }
+
+    /// Clique firme (só iOS): a mira para enquanto os dedos fecham e logo depois da pinça; falha curta não solta.
+    func testFirmClickFreezesTheAimAndBridgesShortPinchDropouts() {
+        func hand(pinchX: Float, pinch: Bool, closing: Bool) -> HandsOutput {
+            var o = output([(4, SIMD3(pinchX, 0.4, 1.6)), (8, SIMD3(pinchX, 0.4, 1.6))], fill: SIMD3(0, 0.3, 1.4))
+            o.pinch[1] = pinch; o.closing[1] = closing
+            return o
+        }
+        var b = HandPacketBuilder()
+        let g = Vec3(0, 1, 0), h = Vec3(0, 0, 1.6)
+        let a0 = b.build(hand(pinchX: 0, pinch: false, closing: false), gaze: g, head: h, now: 1.0, clickFreeze: 0.12).right
+        XCTAssertEqual(a0.aim.x, 0, accuracy: 1e-5)
+        // dedos fechando e a mão escorrega 40 cm para a direita: a mira fica onde estava
+        let a1 = b.build(hand(pinchX: 0.4, pinch: false, closing: true), gaze: g, head: h, now: 1.02, clickFreeze: 0.12).right
+        XCTAssertEqual(a1.aim.x, 0, accuracy: 1e-5)
+        // pinça fechou: continua parada por 120 ms, com o gatilho apertado
+        let a2 = b.build(hand(pinchX: 0.4, pinch: true, closing: false), gaze: g, head: h, now: 1.04, clickFreeze: 0.12).right
+        XCTAssertEqual(a2.aim.x, 0, accuracy: 1e-5); XCTAssertEqual(a2.flags & Kbt.HandSideFlag.pinch, Kbt.HandSideFlag.pinch)
+        // uma falha de 30 ms na pinça não solta o gatilho
+        let a3 = b.build(hand(pinchX: 0.4, pinch: false, closing: false), gaze: g, head: h, now: 1.10, clickFreeze: 0.12).right
+        XCTAssertEqual(a3.flags & Kbt.HandSideFlag.pinch, Kbt.HandSideFlag.pinch)
+        // pinça segurada depois do congelamento: a mira volta a seguir a mão (arrastar)
+        let a4 = b.build(hand(pinchX: 0.4, pinch: true, closing: false), gaze: g, head: h, now: 1.20, clickFreeze: 0.12).right
+        XCTAssertEqual(a4.aim.x, Float(0.5).squareRoot(), accuracy: 1e-5)
+        // solta de verdade (mais de 50 ms sem pinça): gatilho solto
+        _ = b.build(hand(pinchX: 0.4, pinch: false, closing: false), gaze: g, head: h, now: 1.30, clickFreeze: 0.12)
+        let a5 = b.build(hand(pinchX: 0.4, pinch: false, closing: false), gaze: g, head: h, now: 1.36, clickFreeze: 0.12).right
+        XCTAssertEqual(a5.flags & Kbt.HandSideFlag.pinch, 0)
+        // clickFreeze 0 = sem congelar (como antes)
+        var b0 = HandPacketBuilder()
+        _ = b0.build(hand(pinchX: 0, pinch: false, closing: false), gaze: g, head: h, now: 1.0)
+        XCTAssertEqual(b0.build(hand(pinchX: 0.4, pinch: false, closing: true), gaze: g, head: h, now: 1.02).right.aim.x,
+                       Float(0.5).squareRoot(), accuracy: 1e-5)
+    }
 }
 
 final class HandPoseIntegrationTests: XCTestCase {

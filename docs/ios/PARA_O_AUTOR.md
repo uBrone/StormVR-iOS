@@ -94,6 +94,8 @@ notaria usando o app:
   nada muda. Se preferir o comportamento original, é só tirar.
 - Mãos no SteamVR: a direção do controle passou a ser a linha da cabeça até a pinça (como o laser da Sala), em vez de
   pulso → dedo médio. Assim o clique por pinça não tira a mira do botão. O pacote e o seu driver não mudam.
+- O "Estabilizar o clique" da Sala também vale para o SteamVR: a mira para enquanto os dedos fecham e logo depois da
+  pinça, e uma falha curta da pinça não solta o gatilho.
 - "Abrir rastreamento 6DoF" ganhou na tela inicial a chave "Rastrear as duas mãos". Sem painel, ele ficava sempre com
   1 mão, e o SteamVR não recebia a segunda.
 

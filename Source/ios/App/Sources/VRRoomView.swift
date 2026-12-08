@@ -309,7 +309,7 @@ final class VRSessionModel: ObservableObject {
         let trackHost = settings.host.trimmingCharacters(in: .whitespaces)       // `prefs.host`: o IP da tela inicial
         let hands: HeadTrackingSession.Config.Hands? = sess.handsOn
             ? .init(tracker: .init(maxHands: sess.twoHands ? 2 : 1, maxFps: settings.handMaxFps, handScale: settings.handScale),
-                    sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch)
+                    sendPos: settings.sendHandPos, sendPinch: settings.sendHandPinch, clickFreeze: prefsV.clickFreezeMs / 1000)
             : nil
         var c = HeadTrackingSession.Config(host: trackHost, headPort: UInt16(clamping: settings.port), deviceId: settings.deviceId,
                                            mode: settings.sixDof ? .sixDoF : .threeDoF, landscape: landscape,

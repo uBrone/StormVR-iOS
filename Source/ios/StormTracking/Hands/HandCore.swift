@@ -535,11 +535,23 @@ public struct HandRenderPredictor {
 public struct HandPacketBuilder {
     private var fx: Float = 0
     private var fy: Float = 1
+    // Só iOS (divergência aprovada em 2026-12-08): clique firme no SteamVR. Por mão: última direção, direção congelada,
+    // até quando vale o congelamento, pinça enviada e desde quando a pinça crua está solta.
+    private var lastAim: [KbtVec3?] = [nil, nil]
+    private var frozenAim: [KbtVec3?] = [nil, nil]
+    private var freezeUntil = [0.0, 0.0]
+    private var pinchOut = [false, false]
+    private var releaseSince: [Double?] = [nil, nil]
+    /// Pinça que some por menos que isto (uma falha de detecção) não solta o gatilho: evita clique duplo.
+    public static let releaseDebounce = 0.05
 
     public init() {}
 
     /// `gaze` = para onde a cabeça aponta na cena; `head` = posição da cabeça na cena.
-    public mutating func build(_ o: HandsOutput, gaze: Vec3, head: Vec3, sendPos: Bool = true, sendPinch: Bool = true)
+    /// `now` (s) e `clickFreeze` (s) ligam o clique firme: a direção fica parada enquanto os dedos fecham e por
+    /// `clickFreeze` depois de a pinça apertar ou soltar (como "Estabilizar o clique" da Sala). `clickFreeze` 0 = original.
+    public mutating func build(_ o: HandsOutput, gaze: Vec3, head: Vec3, sendPos: Bool = true, sendPinch: Bool = true,
+                               now: Double = 0, clickFreeze: Double = 0)
         -> (flags: UInt16, left: KbtHandSide, right: KbtHandSide) {
         let gx = Float(gaze.x), gy = Float(gaze.y)
         let gn = (gx * gx + gy * gy).squareRoot()
@@ -551,9 +563,24 @@ public struct HandPacketBuilder {
         if sendPinch { fl |= Kbt.HandFlag.pinch }
         var sides: [KbtHandSide] = []
         for i in 0..<2 {
-            guard o.valid[i] else { sides.append(KbtHandSide(ratio: o.ratio[i])); continue }
+            guard o.valid[i] else {
+                frozenAim[i] = nil; lastAim[i] = nil; pinchOut[i] = false; releaseSince[i] = nil
+                sides.append(KbtHandSide(ratio: o.ratio[i])); continue
+            }
+            let firm = clickFreeze > 0
+            var pinchNow = o.pinch[i]
+            if firm {                                        // solta só depois de `releaseDebounce` sem pinça
+                if pinchNow { releaseSince[i] = nil }
+                else if pinchOut[i] {
+                    let since = releaseSince[i] ?? now
+                    releaseSince[i] = since
+                    if now - since < Self.releaseDebounce { pinchNow = true }
+                }
+            }
+            let edge = pinchNow != pinchOut[i]
+            pinchOut[i] = pinchNow
             var sf = Kbt.HandSideFlag.tracked
-            if o.pinch[i] { sf |= Kbt.HandSideFlag.pinch }
+            if pinchNow { sf |= Kbt.HandSideFlag.pinch }
             let p = o.pts[i]
             // centro da palma: pulso (0) e bases do indicador, médio, anelar e mindinho (5, 9, 13, 17)
             let cx = (p[0] + p[15] + p[27] + p[39] + p[51]) / 5
@@ -567,7 +594,15 @@ public struct HandPacketBuilder {
             var vx = (p[12] + p[24]) / 2 - hx, vy = (p[13] + p[25]) / 2 - hy, vz = (p[14] + p[26]) / 2 - hz
             let vn = max((vx * vx + vy * vy + vz * vz).squareRoot(), 1e-5)
             vx /= vn; vy /= vn; vz /= vn
-            let aim = KbtVec3(vx * rx + vy * ry, vz, -(vx * fx + vy * fy))
+            var aim = KbtVec3(vx * rx + vy * ry, vz, -(vx * fx + vy * fy))
+            if firm {
+                if o.closing[i] && !pinchNow && frozenAim[i] == nil { frozenAim[i] = lastAim[i] ?? aim }   // dedos fechando
+                if edge { frozenAim[i] = frozenAim[i] ?? lastAim[i] ?? aim; freezeUntil[i] = now + clickFreeze }
+                if let f = frozenAim[i] {
+                    if (o.closing[i] && !pinchNow) || now < freezeUntil[i] { aim = f } else { frozenAim[i] = nil }
+                }
+                if frozenAim[i] == nil { lastAim[i] = aim }
+            }
             sides.append(KbtHandSide(flags: sf, pos: pos, aim: aim, ratio: o.ratio[i]))
         }
         return (fl, sides[0], sides[1])
