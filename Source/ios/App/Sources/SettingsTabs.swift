@@ -74,7 +74,7 @@ struct RoomSettingsView: View {
 struct ControlsSettingsView: View {
     @State private var status = ControllerHub.shared.summary()
     @State private var ble = ControllerHub.shared.bleStatus
-    @State private var swap = ControllerHub.shared.swapHands
+    @State private var swap = (UserDefaults(suiteName: "vrroom") ?? .standard).bool(forKey: "swap")
     @State private var listening = false
     @State private var btfwd = BtForward.preference
     private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
@@ -88,7 +88,10 @@ struct ControlsSettingsView: View {
                     footer: Text("Wi-Fi: o controle envia para o IP deste iPhone, porta 5555 (direita) ou 5558 (esquerda). Bluetooth: o iPhone procura o serviço do StormVR e conecta até dois controles.")) {
                 Toggle("Escutar controles agora", isOn: $listening)
                     .onChange(of: listening) { on in if on { ControllerHub.shared.start() } else { ControllerHub.shared.stop() } }
-                Toggle("Trocar direita ↔ esquerda", isOn: $swap).onChange(of: swap) { ControllerHub.shared.swapHands = $0 }
+                Toggle("Trocar direita ↔ esquerda", isOn: $swap).onChange(of: swap) { on in
+                    ControllerHub.shared.swapHands = on
+                    (UserDefaults(suiteName: "vrroom") ?? .standard).set(on, forKey: "swap")   // o mesmo `swap` da Sala
+                }
                 Toggle("Reenviar controles Bluetooth ao PC (SteamVR)", isOn: $btfwd).onChange(of: btfwd) { on in
                     BtForward.preference = on; BtForward.shared.enabled = on; BtForward.shared.host = StormSettings().host
                 }
