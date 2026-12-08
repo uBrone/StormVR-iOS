@@ -493,6 +493,7 @@ struct TvRoomSection: View {
     let store: MoonlightStore
     @State private var app = "Desktop"
     @State private var ask = true
+    @State private var audio = true
     @State private var names: [String] = []
     @State private var choosing = false
     @State private var msg = ""
@@ -500,10 +501,11 @@ struct TvRoomSection: View {
     var body: some View {
         Section(header: Text("TV da Sala 3D (modo TV)")) {
             Button("App aberto na TV: \(app)  (tocar para trocar)") { chooseApp() }
-            Toggle("Perguntar o app ao abrir na Sala 3D", isOn: $ask).onChange(of: ask) { store.askApp = $0 }
+            Button("Áudio também no PC: " + (audio ? "LIGADO" : "desligado")) { audio.toggle(); store.localAudio = audio }
+            Button("Perguntar o app ao abrir na Sala 3D: " + (ask ? "SIM" : "não (abre o app acima)")) { ask.toggle(); store.askApp = ask }
             if !msg.isEmpty { Text(msg).font(.footnote).foregroundColor(.secondary) }
         }
-        .onAppear { app = store.tvApp; ask = store.askApp }
+        .onAppear { app = store.tvApp; ask = store.askApp; audio = store.localAudio }
         .confirmationDialog("App para a TV da Sala 3D", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(names, id: \.self) { n in Button(n) { store.tvApp = n; app = n } }
         }
@@ -524,45 +526,48 @@ struct TvRoomSection: View {
     }
 }
 
+/// "Qualidade da transmissão" do MoonlightActivity (`refreshQuality`): os mesmos botões, opções e textos.
 struct StreamQualitySection: View {
     let store: MoonlightStore
-    @State private var res = "1920x1080"
-    @State private var fps = 60
-    @State private var kbps = 20000.0
-    @State private var fill = false
-    @State private var localAudio = true
-    @State private var mouse = 0
+    @State private var tick = 0                                       // redesenha os textos depois de cada toque
 
-    static let resolutions = ["1280x720", "1600x900", "1920x1080", "2560x1440"]
+    /// Resolução nativa deste celular (deitado, números pares), a última opção do original.
+    static var phoneRes: (Int, Int) {
+        let b = UIScreen.main.nativeBounds
+        let w = Int(max(b.width, b.height)), h = Int(min(b.width, b.height))
+        return (w - w % 2, h - h % 2)
+    }
+    static var resOptions: [(Int, Int)] {
+        var o: [(Int, Int)] = [(1280, 720), (1920, 1080), (2560, 1440)]
+        if !o.contains(where: { $0 == phoneRes }) { o.append(phoneRes) }
+        return o
+    }
+    private static let mouseNames = ["ABSOLUTO (o dedo é o cursor)", "TOUCHPAD (arrastar move o cursor)", "TOQUE nativo (multitoque no PC)"]
+    private static let ptrNames = ["MOUSE (gatilho = clique, GRIP = botão direito)", "TOQUE (multitoque no PC)"]
 
     var body: some View {
-        Section(header: Text("Transmissão"),
-                footer: Text("Vídeo H.264/HEVC decodificado pelo hardware do iPhone. \"Áudio também no PC\" desligado = o som sai só no celular. O modo do mouse também pode ser trocado durante a transmissão, no menu ■.")) {
-            Picker("Resolução", selection: $res) {
-                ForEach(Self.resolutions, id: \.self) { Text($0.replacingOccurrences(of: "x", with: "×")).tag($0) }
+        Section(header: Text("Qualidade da transmissão")) {
+            let _ = tick
+            Button("Resolução: \(store.width)×\(store.height)" + (store.width == Self.phoneRes.0 && store.height == Self.phoneRes.1 ? "  (nativa do celular)" : "")) {
+                let o = Self.resOptions, i = o.firstIndex { $0 == (store.width, store.height) } ?? -1
+                let n = o[(i + 1) % o.count]; store.setResolution(n.0, n.1); tick += 1
             }
-            .onChange(of: res) { v in
-                let p = v.split(separator: "x").compactMap { Int($0) }
-                if p.count == 2 { store.setResolution(p[0], p[1]) }
+            Button("Tela: " + (store.fill ? "preencher tudo (pode esticar)" : "manter proporção 16:9 (barras pretas)")) { store.fill.toggle(); tick += 1 }
+            Button("Mouse na tela cheia: " + Self.mouseNames[min(max(store.mouseMode, 0), 2)]) { store.mouseMode = (store.mouseMode + 1) % 3; tick += 1 }
+            Button("Gamepad do celular → PC (tela cheia): " + (store.padToPc ? "LIGADO" : "desligado") + "  (Start 2x alterna)") { store.padToPc.toggle(); tick += 1 }
+            Button("Telona (Sala 3D): " + (store.ptrSame ? "mesmo modo nos DOIS controles" : "modo diferente em CADA controle")) { store.ptrSame.toggle(); tick += 1 }
+            Button((store.ptrSame ? "Os dois controles: " : "Controle ESQUERDO: ") + Self.ptrNames[store.ptrMode(0)]) { store.setPtrMode(0, 1 - store.ptrMode(0)); tick += 1 }
+            if !store.ptrSame {
+                Button("Controle DIREITO: " + Self.ptrNames[store.ptrMode(1)]) { store.setPtrMode(1, 1 - store.ptrMode(1)); tick += 1 }
             }
-            Picker("Quadros por segundo", selection: $fps) {
-                ForEach([30, 60], id: \.self) { Text("\($0)").tag($0) }
+            Button("Quadros por segundo: \(store.fps)") {
+                let o = [30, 60, 90, 120], i = o.firstIndex(of: store.fps) ?? -1
+                store.setFps(o[(i + 1) % o.count]); tick += 1
             }
-            .onChange(of: fps) { store.setFps($0) }
-            VStack(alignment: .leading) {
-                Text("Bitrate: \(Int(kbps / 1000)) Mbps")
-                Slider(value: $kbps, in: 5000...80000, step: 1000) { _ in store.setBitrateKbps(Int(kbps)) }
+            Button("Taxa de bits: \(store.bitrateKbps / 1000) Mbps") {
+                let o = [10000, 20000, 40000, 80000], i = o.firstIndex(of: store.bitrateKbps) ?? -1
+                store.setBitrateKbps(o[(i + 1) % o.count]); tick += 1
             }
-            Toggle("Preencher a tela (pode esticar)", isOn: $fill).onChange(of: fill) { store.fill = $0 }
-            Toggle("Áudio também no PC", isOn: $localAudio).onChange(of: localAudio) { store.localAudio = $0 }
-            Picker("Mouse", selection: $mouse) {
-                Text("Absoluto").tag(0); Text("Touchpad").tag(1); Text("Toque nativo").tag(2)
-            }
-            .onChange(of: mouse) { store.mouseMode = $0 }
-        }
-        .onAppear {
-            res = "\(store.width)x\(store.height)"
-            fps = store.fps; kbps = Double(store.bitrateKbps); fill = store.fill; localAudio = store.localAudio; mouse = store.mouseMode
         }
     }
 }

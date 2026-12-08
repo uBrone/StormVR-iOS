@@ -17,12 +17,6 @@ struct VRRoomStartPanel: View {
     @State private var pcPos = StormSettings().sendHandPos
     @State private var pcPinch = StormSettings().sendHandPinch
     @State private var btFwd = BtForward.preference
-    @State private var leanOn = StormSettings().leanOn
-    @State private var leanCm = Double(StormSettings().leanCm)
-    @State private var baroOn = StormSettings().baroOn
-    @State private var baroGain = StormSettings().baroGain
-    @State private var extrasSteam = StormSettings().extrasToSteam
-    @State private var saberFixed = StormSettings().saberLookFixed
     @State private var support = false
     @State private var dotsMsg: String?
 
@@ -171,24 +165,8 @@ struct VRRoomStartPanel: View {
         }
     }
 
-    /// `ExtrasUi.build`: card "3DoF avançado".
-    private var extras: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("🧍 3DoF avançado").font(.headline)
-            Text("Só valem no 3DoF (no 6DoF a posição é medida de verdade). Cada opção liga e desliga sozinha.").font(.footnote).foregroundColor(.gray)
-            Toggle("Inclinar a cabeça anda para o lado", isOn: $leanOn).onChange(of: leanOn) { settings.leanOn = $0 }
-            Text("Quanto anda ao inclinar (até 30°): \(Int(leanCm)) cm").font(.footnote).foregroundColor(.gray)
-            Slider(value: $leanCm, in: 2...60, step: 1) { e in if !e { settings.leanCm = Int(leanCm) } }
-            Toggle("Barômetro: detectar agachar e levantar", isOn: $baroOn).onChange(of: baroOn) { settings.baroOn = $0 }
-            Text(String(format: "Sensibilidade do barômetro: %.1f ×", baroGain)).font(.footnote).foregroundColor(.gray)
-            Slider(value: $baroGain, in: 0.3...3) { e in if !e { settings.baroGain = baroGain } }
-            Text("Dica: fique de pé, recentre (botão Centrar) e então agache. Se descer pouco, aumente a sensibilidade.").font(.footnote).foregroundColor(.gray)
-            Toggle("Enviar a inclinação e o barômetro ao SteamVR", isOn: $extrasSteam).onChange(of: extrasSteam) { settings.extrasToSteam = $0 }
-            Toggle("StormSaber: cabeça fixa (ignorar o 3DoF)", isOn: $saberFixed).onChange(of: saberFixed) { settings.saberLookFixed = $0 }
-            Text("Cabeça fixa deixa a tela do StormSaber parada à sua frente enquanto você joga. Padrão: desligado.").font(.footnote).foregroundColor(.gray)
-        }
-        .padding(10).background(Color.white.opacity(0.06)).cornerRadius(10)
-    }
+    /// `ExtrasUi.build`: o mesmo cartão "3DoF avançado" dos Ajustes.
+    private var extras: some View { ExtrasCard() }
 
     private var pageLens: some View {
         VStack(alignment: .leading, spacing: 8) {
