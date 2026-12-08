@@ -664,7 +664,8 @@ final class VRSessionModel: ObservableObject {
 
     /// Sala: `MoonlightPane.open` (primeiro PC pareado + app da TV ou seletor). Modo PC: o PC e o app já escolhidos.
     private func openMoonlight() {
-        if kind == .room { tvMoon.open() } else if let pc = fixedPC { beginStream(pc.client, pc.app) }
+        // PC fixo (Moonlight › Modo PC); sem ele, o painel Moonlight: primeiro PC pareado + app da TV (Sala e `trackSession`)
+        if let pc = fixedPC { beginStream(pc.client, pc.app) } else { tvMoon.open() }
     }
 
     /// A densidade da telona acompanha a largura da página do navegador (`dpiFor`).
@@ -925,6 +926,12 @@ struct VRRoomScreen: View {
     /// Sala VR: abre sem PC, na Home da telona (como o tile "Sala VR" do original).
     init(store: MoonlightStore) {
         _model = StateObject(wrappedValue: VRSessionModel(kind: .room, store: store))
+    }
+
+    /// "Abrir rastreamento 6DoF" (MainActivity.toggle → VrRoomActivity com EXTRA_TRACK_ONLY): `trackSession`, Modo PC
+    /// ligado e o Moonlight em tela cheia pelo painel Moonlight (primeiro PC pareado + app da TV).
+    init(trackOnly store: MoonlightStore) {
+        _model = StateObject(wrappedValue: VRSessionModel(kind: .pc, store: store))
     }
 
     /// Modo PC: PC e app escolhidos na tela Moonlight.
