@@ -71,5 +71,8 @@ final class VRTvHomeTests: XCTestCase {
         XCTAssertTrue(s.addHost("192.168.0.20"))
         try s.saveCert("192.168.0.20", der: [1, 2, 3])
         XCTAssertEqual(s.firstPairedHost(), "192.168.0.20")
+        XCTAssertEqual(s.pairedHosts(), ["192.168.0.20"])
+        try s.saveCert("192.168.0.10", der: [4, 5, 6])
+        XCTAssertEqual(s.pairedHosts(), ["192.168.0.10", "192.168.0.20"])   // ordem da lista
     }
 }

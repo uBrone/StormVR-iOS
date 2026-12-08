@@ -496,6 +496,8 @@ struct TvRoomSection: View {
     @State private var audio = true
     @State private var names: [String] = []
     @State private var choosing = false
+    @State private var hostIPs: [String] = []
+    @State private var choosingHost = false
     @State private var msg = ""
 
     var body: some View {
@@ -509,11 +511,23 @@ struct TvRoomSection: View {
         .confirmationDialog("App para a TV da Sala 3D", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(names, id: \.self) { n in Button(n) { store.tvApp = n; app = n } }
         }
+        .confirmationDialog("Em qual PC conectar?", isPresented: $choosingHost, titleVisibility: .visible) {
+            ForEach(hostIPs, id: \.self) { ip in
+                Button(store.lastKnownName(ip).map { "\($0) (\(ip))" } ?? ip) { loadApps(ip) }
+            }
+        }
     }
 
-    /// `chooseTvApp`: lista os apps do primeiro PC pareado.
+    /// `chooseTvApp`: lista os apps do PC pareado. Divergência aprovada (2026-12-08): o Android usa sempre o primeiro PC
+    /// pareado; aqui, com mais de um, pergunta antes qual PC.
     private func chooseApp() {
-        guard let ip = store.firstPairedHost() else { msg = "Pareie um PC primeiro."; return }
+        let ips = store.pairedHosts()
+        guard let first = ips.first else { msg = "Pareie um PC primeiro."; return }
+        if ips.count > 1 { hostIPs = ips; choosingHost = true; return }
+        loadApps(first)
+    }
+
+    private func loadApps(_ ip: String) {
         msg = "Buscando apps de \(ip)..."
         Task { @MainActor in
             do {

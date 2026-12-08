@@ -3,8 +3,8 @@ import StormRender
 import StormStreaming
 import UIKit
 
-/// Moonlight dentro da telona (`MoonlightPane` do TvApps.kt): escolhe o PC e o app, mostra as mensagens e o seletor
-/// "Qual app abrir no PC?" na própria telona, e o botão "■ Encerrar sessão" sobre o vídeo. A transmissão em si (vídeo,
+/// Moonlight dentro da telona (`MoonlightPane` do TvApps.kt): escolhe o PC e o app, mostra as mensagens e os seletores
+/// "Em qual PC conectar?" (só no iOS, com mais de um PC pareado) e "Qual app abrir no PC?" na própria telona, e o botão "■ Encerrar sessão" sobre o vídeo. A transmissão em si (vídeo,
 /// áudio, entrada) é do `VRSessionModel`, que recebe `begin`/`stop`/`end`.
 @MainActor
 final class VRTvMoonlight {
@@ -51,12 +51,25 @@ final class VRTvMoonlight {
 
     // MARK: abrir / fechar
 
-    /// `open()`: primeiro PC pareado e o app escolhido para a TV (padrão "Desktop"), ou o seletor se `askapp`.
+    /// `open()`: o PC pareado e o app escolhido para a TV (padrão "Desktop"), ou o seletor se `askapp`.
+    /// Divergência aprovada (2026-12-08): o Android abre sempre o primeiro PC pareado da lista, sem avisar; aqui, com
+    /// mais de um PC pareado, a telona pergunta em qual conectar.
     func open() {
         if session || opening || picker != nil { return }
-        guard let ip = store.firstPairedHost() else {
+        let ips = store.pairedHosts()
+        guard let first = ips.first else {
             say("Nenhum PC pareado.\nAbra “Moonlight” na tela inicial do app StormVR e pareie o PC."); return
         }
+        if ips.count > 1 {
+            gen += 1
+            picker = Picker(kind: .hosts(ips.map { (ip: $0, name: store.lastKnownName($0) ?? "PC") }))
+            drawPicker()
+            return
+        }
+        connect(first)
+    }
+
+    private func connect(_ ip: String) {
         say("Conectando a \(ip)...")
         opening = true
         gen += 1
@@ -171,7 +184,7 @@ final class VRTvMoonlight {
         if on == 1, var pk = picker, let x0 = downX[k], let s0 = downScroll[k] {
             let x = CGFloat(u) * CGFloat(Self.w)
             if abs(x - x0) > touchSlop { dragging[k] = true }
-            if dragging[k] == true { pk.scroll = Picker.clampScroll(s0 - (x - x0), count: pk.apps.count); picker = pk; drawPicker() }
+            if dragging[k] == true { pk.scroll = Picker.clampScroll(s0 - (x - x0), count: pk.count); picker = pk; drawPicker() }
         }
         return true
     }
@@ -181,10 +194,15 @@ final class VRTvMoonlight {
         let p = CGPoint(x: CGFloat(u) * CGFloat(Self.w), y: CGFloat(v) * CGFloat(Self.h))
         if on == 0 { if endRect.contains(p) { end() } }
         else if dragging[k] != true, let pk = picker, let i = pk.card(at: p) {
-            let app = pk.apps[i]
-            store.tvApp = app.appName                          // o escolhido vira o app da TV
             picker = nil
-            start(pk.http, app)
+            switch pk.kind {
+            case .hosts(let hosts):
+                connect(hosts[i].ip)
+            case .apps(let http, let apps):
+                let app = apps[i]
+                store.tvApp = app.appName                      // o escolhido vira o app da TV
+                start(http, app)
+            }
         }
         downX[k] = nil; downScroll[k] = nil; dragging[k] = nil
         return true
@@ -193,11 +211,14 @@ final class VRTvMoonlight {
     /// Movimento mínimo para virar rolagem: `scaledTouchSlop` = 8 dp (`(int)(8 · densidade + 0,5)`).
     var touchSlop: CGFloat { CGFloat(Int(8 * density + 0.5)) }
 
-    // MARK: seletor "Qual app abrir no PC?"
+    // MARK: seletores "Em qual PC conectar?" e "Qual app abrir no PC?"
 
     struct Picker {
-        let http: NvHTTPClient
-        let apps: [NvApp]
+        enum Kind {
+            case hosts([(ip: String, name: String)])
+            case apps(NvHTTPClient, [NvApp])
+        }
+        let kind: Kind
         var images: [Int: CGImage] = [:]
         var scroll: CGFloat = 0
 
@@ -218,11 +239,17 @@ final class VRTvMoonlight {
             CGRect(x: Self.pad + Self.margin + CGFloat(i) * (Self.cardW + 2 * Self.margin) - scroll,
                    y: Self.rowTop + Self.pad, width: Self.cardW, height: Self.cardH)
         }
-        func card(at p: CGPoint) -> Int? { apps.indices.first { cardRect($0).contains(p) } }
+        var count: Int {
+            switch kind { case .hosts(let h): return h.count; case .apps(_, let a): return a.count }
+        }
+        var title: String {
+            switch kind { case .hosts: return "Em qual PC conectar?"; case .apps: return "Qual app abrir no PC?" }
+        }
+        func card(at p: CGPoint) -> Int? { (0..<count).first { cardRect($0).contains(p) } }
     }
 
     private func showPicker(_ http: NvHTTPClient, _ apps: [NvApp]) {
-        picker = Picker(http: http, apps: apps)
+        picker = Picker(kind: .apps(http, apps))
         drawPicker()
         let g = gen
         Task { @MainActor in                                   // imagens (box art do Sunshine), uma por vez
@@ -247,9 +274,9 @@ final class VRTvMoonlight {
         c.setFillColor(bg.cgColor); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
         UIGraphicsPushContext(c)
         let p = NSMutableParagraphStyle(); p.alignment = .center; p.lineBreakMode = .byTruncatingTail
-        ("Qual app abrir no PC?" as NSString).draw(in: CGRect(x: 0, y: Picker.titleTop, width: CGFloat(w), height: ceil(Picker.titleFont.lineHeight)),
-                                                   withAttributes: [.font: Picker.titleFont, .foregroundColor: UIColor.white, .paragraphStyle: p])
-        for (i, app) in pk.apps.enumerated() {
+        (pk.title as NSString).draw(in: CGRect(x: 0, y: Picker.titleTop, width: CGFloat(w), height: ceil(Picker.titleFont.lineHeight)),
+                                    withAttributes: [.font: Picker.titleFont, .foregroundColor: UIColor.white, .paragraphStyle: p])
+        for i in 0..<pk.count {
             let r = pk.cardRect(i)
             guard r.maxX > 0, r.minX < CGFloat(w) else { continue }
             UIColor(red: 22 / 255, green: 13 / 255, blue: 38 / 255, alpha: 1).setFill()
@@ -257,14 +284,26 @@ final class VRTvMoonlight {
             let ir = CGRect(x: r.minX + Picker.cardPad, y: r.minY + Picker.cardPad, width: Picker.cw, height: Picker.ch)
             UIColor(red: 40 / 255, green: 24 / 255, blue: 70 / 255, alpha: 1).setFill()
             UIRectFill(ir)
-            if let img = pk.images[app.appId] {                // CENTER_CROP
-                let s = max(ir.width / CGFloat(img.width), ir.height / CGFloat(img.height))
-                let dw = CGFloat(img.width) * s, dh = CGFloat(img.height) * s
-                c.saveGState(); c.clip(to: ir)
-                UIImage(cgImage: img).draw(in: CGRect(x: ir.midX - dw / 2, y: ir.midY - dh / 2, width: dw, height: dh))
-                c.restoreGState()
+            let label: String
+            switch pk.kind {
+            case .hosts(let hosts):                            // nome do PC no lugar da imagem, IP embaixo
+                label = hosts[i].ip
+                let f = UIFont.systemFont(ofSize: unit * 0.06, weight: .semibold)
+                let lh = ceil(f.lineHeight) * 3
+                (hosts[i].name as NSString).draw(with: CGRect(x: ir.minX + 8, y: ir.midY - lh / 2, width: ir.width - 16, height: lh),
+                                                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                                                 attributes: [.font: f, .foregroundColor: UIColor.white, .paragraphStyle: p], context: nil)
+            case .apps(_, let apps):
+                label = apps[i].appName
+                if let img = pk.images[apps[i].appId] {        // CENTER_CROP
+                    let s = max(ir.width / CGFloat(img.width), ir.height / CGFloat(img.height))
+                    let dw = CGFloat(img.width) * s, dh = CGFloat(img.height) * s
+                    c.saveGState(); c.clip(to: ir)
+                    UIImage(cgImage: img).draw(in: CGRect(x: ir.midX - dw / 2, y: ir.midY - dh / 2, width: dw, height: dh))
+                    c.restoreGState()
+                }
             }
-            (app.appName as NSString).draw(in: CGRect(x: ir.minX, y: ir.maxY, width: Picker.cw, height: ceil(Picker.nameFont.lineHeight)),
+            (label as NSString).draw(in: CGRect(x: ir.minX, y: ir.maxY, width: Picker.cw, height: ceil(Picker.nameFont.lineHeight)),
                                            withAttributes: [.font: Picker.nameFont, .foregroundColor: UIColor.white, .paragraphStyle: p])
         }
         UIGraphicsPopContext()

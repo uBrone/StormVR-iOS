@@ -128,6 +128,9 @@ public final class MoonlightStore {
     public var askApp: Bool { get { bool("askapp", true) } set { defaults.set(newValue, forKey: "askapp") } }
     /// Primeiro PC pareado (`hosts().firstOrNull { paired(it) }`), o que a TV da Sala VR usa.
     public func firstPairedHost() -> String? { hosts().first { paired($0) } }
+    /// Todos os PCs pareados, na ordem da lista. A Sala usa para perguntar em qual conectar quando há mais de um
+    /// (divergência aprovada: o Android abre sempre o primeiro, sem avisar).
+    public func pairedHosts() -> [String] { hosts().filter { paired($0) } }
 
     private func int(_ k: String, _ def: Int) -> Int { defaults.object(forKey: k) == nil ? def : defaults.integer(forKey: k) }
     private func bool(_ k: String, _ def: Bool) -> Bool { defaults.object(forKey: k) == nil ? def : defaults.bool(forKey: k) }
