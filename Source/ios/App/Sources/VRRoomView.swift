@@ -213,6 +213,9 @@ final class VRSessionModel: ObservableObject {
     @Published var toast: String?
 
     let kind: Kind
+    /// `trackSession` (EXTRA_TRACK_ONLY, "Abrir rastreamento 6DoF"): a Sala em tela cheia com o Moonlight na telona e
+    /// o Modo PC ligado; Voltar fecha.
+    let trackSession: Bool
     let mtkView = VRTouchMTKView(frame: .zero, device: nil)
     let room = VRRoomController()
     private(set) var renderer: VRRenderer?
@@ -253,8 +256,9 @@ final class VRSessionModel: ObservableObject {
     private var hubHave = [false, false], hubYaw0: [Float] = [0, 0], hubSY: [Float] = [0, 0], hubSP: [Float] = [0, 0]
     let landscape: HeadsetLandscape
 
-    init(kind: Kind, store: MoonlightStore, pc: (client: NvHTTPClient, app: NvApp)? = nil) {
+    init(kind: Kind, store: MoonlightStore, pc: (client: NvHTTPClient, app: NvApp)? = nil, trackSession: Bool = false) {
         self.kind = kind
+        self.trackSession = trackSession
         self.store = store
         fixedPC = pc
         tvMoon = VRTvMoonlight(store: store)
@@ -322,8 +326,8 @@ final class VRSessionModel: ObservableObject {
         return HeadTrackingSession(config: c)
     }
 
-    /// Modo PC (Moonlight › Modo PC) = `trackSession` do original, que liga `state.pcMode`; na Sala, a opção salva.
-    private var pcModeOn: Bool { kind == .pc || prefsV.pcMode }
+    /// `state.pcMode`: ligado no `trackSession` (e no antigo Modo PC do Moonlight); na Sala, a opção salva.
+    private var pcModeOn: Bool { kind == .pc || trackSession || prefsV.pcMode }
 
     private func startTracking() {
         guard let t = tracking else { return }
@@ -380,6 +384,7 @@ final class VRSessionModel: ObservableObject {
     func start() {
         mtkView.isPaused = true
         if kind == .pc { tvApp = .moonlight; bridge.app = .moonlight; enterVr(fullscreen: true); openMoonlight() }
+        else if trackSession { status = ""; enterVr(fullscreen: true) }    // `glView.post { enterVr(true) }`
         else { status = "" }
     }
 
@@ -399,7 +404,7 @@ final class VRSessionModel: ObservableObject {
         }
         applyPrefs()
         saberLookFixed = settings.saberLookFixed
-        if kind == .room && !tvStarted { tvStarted = true; showTv(.home, force: true) }
+        if kind == .room && !tvStarted { tvStarted = true; showTv(trackSession ? .moonlight : .home, force: true) }   // `tvApp = TvApp.MOONLIGHT`
         // tela cheia comum = só a página com toque direto; tela cheia + Modo PC = cabeça e mãos (sem controles na tela)
         if kind == .pc || !fs || pcModeOn {
             tracking = makeTracking()
@@ -416,7 +421,7 @@ final class VRSessionModel: ObservableObject {
     /// `exitVr`: desliga sensores, câmera, envio e controles e volta ao painel; o navegador e a transmissão continuam.
     func exitVr() {
         guard inVR else { return }
-        if kind == .pc { exitRequested = true; return }              // Modo PC: Voltar fecha (`trackSession`)
+        if kind == .pc || trackSession { exitRequested = true; return }   // Voltar fecha (`trackSession`: exitVr(); finish())
         syncFromRoom(); applySettings()
         timer?.invalidate(); timer = nil
         tracking?.cameraHub?.remove(feed)
@@ -931,7 +936,7 @@ struct VRRoomScreen: View {
     /// "Abrir rastreamento 6DoF" (MainActivity.toggle → VrRoomActivity com EXTRA_TRACK_ONLY): `trackSession`, Modo PC
     /// ligado e o Moonlight em tela cheia pelo painel Moonlight (primeiro PC pareado + app da TV).
     init(trackOnly store: MoonlightStore) {
-        _model = StateObject(wrappedValue: VRSessionModel(kind: .pc, store: store))
+        _model = StateObject(wrappedValue: VRSessionModel(kind: .room, store: store, trackSession: true))
     }
 
     /// Modo PC: PC e app escolhidos na tela Moonlight.
@@ -960,7 +965,7 @@ struct VRRoomScreen: View {
                     .padding(12)
             }
             if model.menu { menu.frame(maxWidth: .infinity, maxHeight: .infinity) }
-            if model.kind == .room && !model.inVR {
+            if model.kind == .room && !model.inVR && !model.trackSession {
                 VRRoomStartPanel(model: model) { presentation.wrappedValue.dismiss() }
             }
         }
@@ -968,7 +973,7 @@ struct VRRoomScreen: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             // Sala: o painel inicial fica em pé; a VR vira de lado ao entrar
-            OrientationLock.set(model.kind == .pc ? OrientationLock.mask(for: model.landscape) : .portrait)
+            OrientationLock.set(model.kind == .pc || model.trackSession ? OrientationLock.mask(for: model.landscape) : .portrait)
             let v = model.mtkView
             v.onTap = { guard model.kind == .pc else { return }; if !model.menu { model.syncFromRoom() }; model.menu.toggle() }
             v.onTouch = { [weak v] k, ph, p in model.fullscreenTouch(k, phase: ph, x: p.x, y: p.y, size: v?.bounds.size ?? .zero) }
