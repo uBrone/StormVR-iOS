@@ -20,10 +20,10 @@ Nomes genéricos: `<nome-do-PC>` e `<IP-do-PC-no-Wi-Fi>`.
 3. **Configurar o Apollo para capturar esse monitor:**
    - Painel web do Apollo › Configuration › Audio/Video › *Display/Output name*: escolha a saída do headset (anotada no passo 2).
    - Salvar e reiniciar o Apollo, se ele pedir.
-4. **No iPhone:** StormVR › Moonlight › `<nome-do-PC>` › escolha o app (ex.: *Desktop*) › **Modo PC (SteamVR)**.
+4. **No iPhone** (como no Android): PC pareado no Moonlight e o app escolhido em "App para a TV da Sala 3D" (ex.: *Desktop*). Na tela inicial: IP do PC, **6DoF** e **Abrir rastreamento 6DoF**. A Sala abre em tela cheia com o Moonlight na telona e o Modo PC ligado.
 5. **Confirmar os dois olhos:** a imagem deve ter **duas vistas lado a lado** (olho esquerdo e direito, com a deformação da lente do driver). Uma imagem só = o Apollo está capturando o monitor errado (volte ao passo 3).
 6. **Confirmar a cabeça:** gire o iPhone. A cena do SteamVR (o "home" ou a grade) deve girar junto. O ícone do headset no SteamVR deve continuar verde.
-7. Toque na tela para abrir o menu e anote a linha de informações (qps da tela, codec, tamanho do vídeo, Hz da cabeça).
+7. Anote o que der: se a imagem fica fluida e se a cabeça acompanha sem atraso. O botão no canto (Voltar) fecha.
 
 ## Caso: PC com um monitor só
 - O driver ainda cria a saída do headset; o Windows passa a ter dois monitores (o real + o do headset).
