@@ -127,7 +127,7 @@ struct ControlsSettingsView: View {
                 if !msg.isEmpty { muted(msg) }
             }
             SectionCard(emoji: "🕹", title: "Este celular como controle",
-                        subtitle: "Botões na tela editáveis, eixos, 6DoF (ARCore ou bolinhas), gamepad e S Pen — tudo em abas dentro do modo controle.") {
+                        subtitle: "Botões na tela editáveis, eixos, 6DoF (ARKit ou bolinhas), gamepad e S Pen — tudo em abas dentro do modo controle.") {
                 NavigationLink(destination: ControllerModeView()) { Text("Abrir o modo controle") }.buttonStyle(StormButtonStyle(primary: true))
             }
             SectionCard(emoji: "🎮", title: "Gamepad (USB / Bluetooth)", subtitle: "Mapeie cada botão do gamepad. Vale no Moonlight, na Sala VR e no modo controle.") {

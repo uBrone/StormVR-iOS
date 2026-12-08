@@ -118,7 +118,7 @@ funciona**. O aparelho usado é um iPhone SE 2020 (iOS 18), **ainda sem o óculo
 - tela inicial da Sala com as abas;
 - Modo PC/SteamVR com cabeça e mãos de verdade (roteiro em [`P7-2_ROTEIRO_STEAMVR.md`](testes/P7-2_ROTEIRO_STEAMVR.md));
 - controles ESP32 (BLE e Wi-Fi), BtForward, modo controle de outro celular e gamepad → Xbox 360;
-- controle 6DoF com bolinhas (detecção na câmera do headset e calibração);
+- controle 6DoF com bolinhas (detecção na câmera do headset e calibração) e pela câmera do próprio controle (ARKit);
 - editor dos botões do controle na tela;
 - StormSaber jogando de verdade (áudio, ritmo), avulso e dentro da telona;
 - extras do 3DoF (inclinar, barômetro);
@@ -147,8 +147,9 @@ seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. E
 
 ## 6. O que ainda não foi portado
 
-- A posição 6DoF do celular-controle pela câmera dele mesmo ("ARCore" no modo controle). As bolinhas já foram portadas.
-- AV1 na transmissão: o iOS pede só H.264 e HEVC.
+Tudo o que o iPhone permite está portado. A posição 6DoF do celular-controle pela câmera dele usa o ARKit no lugar do
+ARCore (2026-12-08). Ficam de fora só o que o iOS não tem: AV1 no SE 2020, apps do Android na Sala, root/Shizuku, S Pen,
+botões de volume e o funcionamento com a tela apagada ([`LIMITATIONS.md`](LIMITATIONS.md)).
 
 A situação de cada item do app Android está em [`FEATURE_PARITY.md`](FEATURE_PARITY.md).
 

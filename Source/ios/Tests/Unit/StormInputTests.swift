@@ -139,4 +139,53 @@ final class PhoneControllerTests: XCTestCase {
         s.setPad(bits: 1, x: 0.2, y: 0); s.setGamepad(bits: 4, x: -0.5, y: 0.1)
         XCTAssertEqual(s.bits, 5); XCTAssertEqual(s.x, -0.5); XCTAssertEqual(s.y, 0.1)
     }
+    // MARK: 6DoF do celular-controle (ArPose6.process e ControllerSender com posição)
+
+    func testPose6WaitsForTheTipPointingForward() {
+        var p = PhonePose6()
+        XCTAssertNil(p.process(t: (0, 0, 0), tip: (0, 1, 0)))                    // topo para cima: hl < 0,35
+        XCTAssertNotNil(p.process(t: (0, 0, 0), tip: (0, 0, -1)))
+    }
+
+    func testPose6MeasuresForwardLeftUpFromTheRecenter() {
+        var p = PhonePose6()
+        _ = p.process(t: (1, 0, 1), tip: (0, 0, -1))                             // referência: ponta para −z do ARKit
+        let f = p.process(t: (1, 0, 0.5), tip: (0, 0, -1))!                      // 0,5 m para a frente (movimento grande: sem atraso)
+        XCTAssertEqual(f.x, 0.5, accuracy: 1e-5); XCTAssertEqual(f.y, 0, accuracy: 1e-5); XCTAssertEqual(f.z, 0, accuracy: 1e-5)
+        var q = PhonePose6()
+        _ = q.process(t: (0, 0, 0), tip: (0, 0, -1))
+        let l = q.process(t: (-0.3, 0.2, 0), tip: (0, 0, -1))!                    // −x = esquerda, +y = cima
+        XCTAssertEqual(l.x, 0, accuracy: 1e-5); XCTAssertEqual(l.y, 0.3, accuracy: 1e-5); XCTAssertEqual(l.z, 0.2, accuracy: 1e-5)
+    }
+
+    func testPose6SmoothingAndRecenter() {
+        var p = PhonePose6()
+        _ = p.process(t: (0, 0, 0), tip: (1, 0, 0))
+        let s = p.process(t: (0, 0.01, 0), tip: (1, 0, 0))!                       // parado: a = 0,25 + 0,01 × 18
+        XCTAssertEqual(s.z, 0.01 * 0.43, accuracy: 1e-5)
+        p.recenter()
+        let r = p.process(t: (0, 0.01, 0), tip: (1, 0, 0))!                       // o recentrar zera no ponto atual
+        XCTAssertEqual(r, KbtVec3(0, 0, 0))
+    }
+
+    func testPose6AxisMapping() {
+        var p = PhonePose6()
+        p.pSrc = [2, 0, 1]; p.pInv = [true, false, false]; p.pScale = 2
+        _ = p.process(t: (0, 0, 0), tip: (0, 0, -1))
+        let o = p.process(t: (-0.3, 0.2, -0.5), tip: (0, 0, -1))!                  // frente 0,5, esquerda 0,3, cima 0,2
+        XCTAssertEqual(o.x, -0.4, accuracy: 1e-5); XCTAssertEqual(o.y, 1.0, accuracy: 1e-5); XCTAssertEqual(o.z, 0.6, accuracy: 1e-5)
+    }
+
+    func testPositionGoesOnlyToThePcAsThe54BytePacket() {
+        let c = PhoneControllerSender.Config(destinations: ["10.0.0.1", "10.0.0.2"], leftHand: false)
+        let p = PhoneControllerSender.packet(bits: 0, x: 0, y: 0, angles: PhoneAngles(), config: c, uptimeMs: 1, hasPos: true)
+        XCTAssertEqual(p.flags, Kbt.Flag.calibrated | Kbt.Flag.pos)
+        let d = PhoneControllerSender.datagrams(p, pos: KbtVec3(0.1, 0.2, 0.3), targets: 2)
+        XCTAssertEqual(d[0].count, Kbt.Size.packetP); XCTAssertEqual(d[1].count, Kbt.Size.packet)
+        XCTAssertEqual(Array(d[0].prefix(Kbt.Size.packet)), d[1])               // o headset recebe os 42 B iniciais, com a bandeira
+        XCTAssertEqual(try KbtPacketP.decode(d[0]).pos, KbtVec3(0.1, 0.2, 0.3))
+        let n = PhoneControllerSender.datagrams(p, pos: nil, targets: 2)
+        XCTAssertEqual(n.map(\.count), [Kbt.Size.packet, Kbt.Size.packet])
+        let s = PhoneControllerState(); XCTAssertFalse(s.hasPos); s.position = KbtVec3(1, 0, 0); XCTAssertTrue(s.hasPos)
+    }
 }

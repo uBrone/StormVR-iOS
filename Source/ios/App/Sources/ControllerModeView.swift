@@ -1,3 +1,4 @@
+import AVFoundation
 import StormCore
 import StormInput
 import StormStreaming
@@ -11,7 +12,7 @@ struct ControllerPrefs {
     var layout: Int { get { d.integer(forKey: "layout") } nonmutating set { d.set(newValue, forKey: "layout") } }
     var destinations: String { get { d.string(forKey: "pc") ?? "" } nonmutating set { d.set(newValue, forKey: "pc") } }
     var stickSource: Int { get { min(max(d.integer(forKey: "gpstick"), 0), 3) } nonmutating set { d.set(newValue, forKey: "gpstick") } }
-    /// Posição (`posMode`): 0 = desligada (3DoF), 1 = ARCore (não portado no iOS), 2 = bolinhas. Compatível com o "sixdof".
+    /// Posição (`posMode`): 0 = desligada (3DoF), 1 = câmera deste celular (ARKit no lugar do ARCore), 2 = bolinhas. Compatível com o "sixdof".
     var posMode: Int {
         get { d.object(forKey: "pos_mode") != nil ? min(max(d.integer(forKey: "pos_mode"), 0), 2) : (d.bool(forKey: "sixdof") ? 1 : 0) }
         nonmutating set { d.set(newValue, forKey: "pos_mode") }
@@ -49,7 +50,7 @@ final class ControllerModeModel: ObservableObject {
     @Published var editFloating = false
     @Published var axSrc: [Int]
     @Published var axInv: [Bool]
-    @Published var posMode: Int { didSet { prefs.posMode = posMode; applyBrightness() } }
+    @Published var posMode: Int { didSet { prefs.posMode = posMode; applyPosMode() } }
     @Published var p6Src: [Int]
     @Published var p6Inv: [Bool]
     @Published var p6Scale: Float
@@ -65,6 +66,7 @@ final class ControllerModeModel: ObservableObject {
     let pad: PadTouchView
     let state = PhoneControllerState()
     private var sender: PhoneControllerSender?
+    private var ar: PhoneArPose6?
     private let gamepad = GamepadReader()
     private var timer: Timer?
 
@@ -82,7 +84,7 @@ final class ControllerModeModel: ObservableObject {
         pad = PadTouchView(prefs: p.d)
         axSrc = (0..<3).map(p.axSrc); axInv = (0..<3).map(p.axInv)
         p6Src = (0..<3).map(p.p6Src); p6Inv = (0..<3).map(p.p6Inv); p6Scale = p.p6Scale
-        posMode = p.posMode == 2 ? 2 : 0                                 // ARCore (1) ainda não portado: fica desligada
+        posMode = p.posMode
         let st = state
         pad.onChange = { b, x, y in st.setPad(bits: b, x: x, y: y) }
         pad.onSelect = { [weak self] _ in self?.updateEditBar() }
@@ -126,19 +128,21 @@ final class ControllerModeModel: ObservableObject {
     /// `onResume`: atualiza o status a cada 300 ms (`poll`) e aplica o brilho das bolinhas.
     func appear() {
         applyBrightness()
+        ar?.resume()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.refresh() }
         refresh()
     }
 
     /// `onPause`: só para de atualizar o status (abrir a tela do Gamepad não para a transmissão).
-    func disappear() { timer?.invalidate(); timer = nil }
+    func disappear() { timer?.invalidate(); timer = nil; ar?.pause() }
 
     /// `onDestroy`: ao fechar o modo controle, para a transmissão e devolve o brilho.
     deinit {
         timer?.invalidate()
         gamepad.stop()
         sender?.stop()
+        ar?.stop()
         if let b = savedBrightness { UIScreen.main.brightness = b }
     }
 
@@ -159,6 +163,7 @@ final class ControllerModeModel: ObservableObject {
         sending = true
         gamepad.start { [weak self] g in self?.gamepadChanged(g) }
         status = "Transmissão iniciada. Toque em \"Abrir controle\"."
+        start6dof()
     }
 
     /// `stopSending`.
@@ -168,6 +173,33 @@ final class ControllerModeModel: ObservableObject {
         state.setGamepad(bits: 0, x: 0, y: 0)
         sender?.stop(); sender = nil
         sending = false
+        ar?.stop(); ar = nil
+    }
+
+    /// `applyPosMode`: bolinhas = brilho no máximo; fora do modo câmera o 6DoF para, nele começa se já estiver transmitindo.
+    private func applyPosMode() {
+        applyBrightness()
+        if posMode != 1 { ar?.stop(); ar = nil } else if sender != nil { start6dof() }
+        state.position = nil
+    }
+
+    /// `start6dof`: só no modo câmera, com a permissão de câmera.
+    private func start6dof() {
+        guard posMode == 1, ar == nil else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: break
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { ok in
+                DispatchQueue.main.async { [weak self] in
+                    if ok { self?.start6dof() } else { self?.status = "Sem permissão de câmera o 6DoF não funciona." }
+                }
+            }
+            return
+        default: status = "Sem permissão de câmera o 6DoF não funciona."; return
+        }
+        let a = PhoneArPose6(state: state)
+        a.setMapping(src: p6Src, inv: p6Inv, scale: p6Scale)
+        if a.start() { ar = a } else { status = a.status }
     }
 
     /// `applyPosMode`: bolinhas = brilho no máximo enquanto esta tela está aberta.
@@ -181,7 +213,7 @@ final class ControllerModeModel: ObservableObject {
 
     func cycleStickSource() { stickSource = (stickSource + 1) % Self.stickNames.count }
     func restoreAxes() { axSrc = [0, 1, 2]; axInv = [false, false, false]; saveAxes() }
-    func savePos6() { prefs.savePos6(src: p6Src, inv: p6Inv, scale: p6Scale) }
+    func savePos6() { prefs.savePos6(src: p6Src, inv: p6Inv, scale: p6Scale); ar?.setMapping(src: p6Src, inv: p6Inv, scale: p6Scale) }
     func cycleP6Scale() { let k = p6Scale; p6Scale = k >= 2.9 ? 0.5 : k + 0.25; savePos6() }
 
     /// Gamepad → bits do controle (`GamepadMap.vrBits`), só para os botões ativos; analógico pela fonte escolhida.
@@ -212,17 +244,18 @@ final class ControllerModeModel: ObservableObject {
         let s = sender
         statusLine = (s == nil ? "○ Parado" : String(format: "● Enviando %.0f pacotes/s (total %llu)", s!.rateHz, s!.sent)) +
             (s != nil && !s!.lastError.isEmpty ? "\n⚠ " + s!.lastError : "") +
-            (posMode == 2 ? "\n6DoF por bolinhas: bolinhas visíveis na tela do controle" : "")
+            (posMode == 1 ? "\n" + (ar?.status ?? "6DoF: ligado (inicia com a transmissão)")
+                : posMode == 2 ? "\n6DoF por bolinhas: bolinhas visíveis na tela do controle" : "")
         pads = GamepadReader.name.map { "🎮 " + $0 } ?? "Nenhum gamepad conectado"
-        pad.info = s != nil ? String(format: "Controle ativo · %.0f pct/s", s!.rateHz) + " · Voltar = configuração"
+        pad.info = s != nil ? String(format: "Controle ativo · %.0f pct/s", s!.rateHz) + (state.hasPos ? " · 6DoF" : "") + " · Voltar = configuração"
                             : "Transmissão PARADA · Voltar = configuração"
     }
 
-    func recenter() { sender?.recenter() }
+    func recenter() { sender?.recenter(); ar?.recenter() }
 
 }
 
-/// Modo controle: este celular vira um controle 3DoF (ControllerActivity.kt).
+/// Modo controle: este celular vira um controle 3DoF, ou 6DoF pela câmera ou pelas bolinhas (ControllerActivity.kt).
 struct ControllerModeView: View {
     @StateObject private var m = ControllerModeModel()
     @State private var tab = 0
@@ -380,15 +413,15 @@ struct ControllerModeView: View {
     }
 
     private static let p6Names = ["frente", "esquerda", "cima"]
+    private static let posNames = ["desligada (3DoF)", "ARKit (câmera deste celular)", "Bolinhas (lidas pelo celular do headset) — prévia"]
 
     private var page6: some View {
-        SectionCard(emoji: "📍", title: "Posição (6DoF)", subtitle: "ARCore (câmera deste celular) ou bolinhas lidas pelo celular do headset.") {
+        SectionCard(emoji: "📍", title: "Posição (6DoF)", subtitle: "ARKit (câmera deste celular) ou bolinhas lidas pelo celular do headset.") {
             muted("Posição (6DoF) do celular-controle")
-            Button("Posição: " + (m.posMode == 2 ? "Bolinhas (lidas pelo celular do headset) — prévia" : "desligada (3DoF)") + "  (toque para trocar)") {
-                m.posMode = m.posMode == 2 ? 0 : 2
+            Button("Posição: " + Self.posNames[min(max(m.posMode, 0), 2)] + "  (toque para trocar)") {
+                m.posMode = (m.posMode + 1) % 3
             }.buttonStyle(StormButtonStyle())
-            muted("ARCore: a câmera deste celular mede a posição (app na tela, câmera e luz). Bolinhas (prévia): este celular mostra bolinhas e o celular do HEADSET as lê. Em qualquer modo 6DoF o Arm Model é desligado só para este controle. Segure o celular na vertical, com o TOPO para a frente, e toque em Recentrar.")
-            muted("No iOS a opção ARCore ainda não foi portada.")
+            muted("ARKit: a câmera deste celular mede a posição (app na tela, câmera e luz). Bolinhas (prévia): este celular mostra bolinhas e o celular do HEADSET as lê. Em qualquer modo 6DoF o Arm Model é desligado só para este controle. Segure o celular na vertical, com o TOPO para a frente, e toque em Recentrar.")
             ForEach(0..<3) { o in
                 HStack {
                     small("Posição " + Self.p6Names[o] + " ← " + Self.p6Names[m.p6Src[o]]) { m.p6Src[o] = (m.p6Src[o] + 1) % 3; m.savePos6() }

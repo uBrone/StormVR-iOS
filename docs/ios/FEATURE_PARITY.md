@@ -19,7 +19,9 @@
 | Config / diag. (F-SET, F-DIAG) | 3 | 3 | 0 | 0 | 0 |
 | Android-only (F-AND) | 3 | 0 | 0 | 1 | 2 |
 
-## Estado consolidado na Fase 8 (2026-12-04)
+## Estado consolidado na Fase 8 (2026-12-04), atualizado na Fase 10 (2026-12-08)
+
+> **Fase 10 (2026-12-08):** revisão de código concluída; o que é igual ao original, o que foi inventado e corrigido e o que o iOS obriga a adaptar está em `RELATORIO_ORIGINAL_X_INVENTADO.md`. Nesta tabela, as linhas F-HT-09, F-CTL-05, F-UI-02, F-SAB-04 e F-ML-08 foram atualizadas. Todas as funções do original que o iPhone permite estão portadas; ficam de fora só as BLOCKED (L-02, L-03, L-04, L-07) e o AV1 (L-10). Nada novo foi testado no aparelho.
 
 > Esta tabela **substitui** as linhas "Impl./Valid." das seções 1–9 abaixo para os itens listados. Essas linhas ficaram congeladas no estado da Fase 5. Termos: `IMPLEMENTED` = está no código; `BUILD_VERIFIED` = compila no CI e tem testes automáticos (CI 47456920800, 80b1416: 249 testes); `DEVICE_VERIFIED` = validado no aparelho (só o que o usuário confirmou nos roteiros das Fases 6 e 7); `PENDING` = falta a validação física. Detalhes: `PHASE_8_REPORT.md`.
 
@@ -42,12 +44,12 @@
 | F-HT-05 Pinça, cursor, arrastar | BUILD_VERIFIED (Fase 8: One Euro, congelamento, zona morta) | clique DEVICE_VERIFIED (Fase 7, item 4); mira nova PENDING (P7-1) |
 | F-HT-06 Digitar com o indicador | BUILD_VERIFIED (Fase 8) | PENDING |
 | F-HT-07 Mãos em 3D | BUILD_VERIFIED (Fase 7) | DEVICE_VERIFIED (Fase 7, item 3) |
-| F-HT-09 Controle de pontos 6DoF | NOT_STARTED | — |
+| F-HT-09 Controle de pontos 6DoF | BUILD_VERIFIED (Fase 8: 14 bolinhas `DotPattern` no controle, `DotDetector` na Sala, calibração) | PENDING |
 | F-PC-02 Modo PC na sala | BUILD_VERIFIED (Fase 7) | PENDING (P7-2, `P7-2_ROTEIRO_STEAMVR.md`) |
 | F-ML-05 Iniciar/retomar/encerrar | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
 | F-ML-06 Vídeo por hardware | BUILD_VERIFIED (Fase 6) | HEVC 1080p DEVICE_VERIFIED (Fase 6); 15 min PENDING (P6-2) |
 | F-ML-07 Áudio Opus | BUILD_VERIFIED (Fase 6) | DEVICE_VERIFIED (Fase 6) |
-| F-ML-08 Resolução, FPS, bitrate | BUILD_VERIFIED (Fase 6; aba Moonlight na Fase 8) | PENDING |
+| F-ML-08 Resolução, FPS, bitrate | BUILD_VERIFIED (Fase 10: mesmas opções do `MoonlightActivity`: 720p/1080p/1440p/nativa, 30–120 fps, 10–80 Mbps) | PENDING |
 | F-ML-09 Mouse e toque nativo | BUILD_VERIFIED (Fases 6 e 8) | mouse DEVICE_VERIFIED (Fase 6); toque nativo PENDING (P6-5) |
 | F-ML-10 Teclado para o PC | BUILD_VERIFIED (Fase 8: texto e VK pela sala) | PENDING (P8-1) |
 | F-ML-11 Gamepad → Xbox 360 (Start 2×) | BUILD_VERIFIED (Fase 8, `StreamPad`) | PENDING (P6-4) |
@@ -58,20 +60,20 @@
 | F-CTL-02 BtForward | BUILD_VERIFIED (Fase 8; pacotes testados byte a byte) | PENDING (P8-3) |
 | F-CTL-03 Controles por UDP | BUILD_VERIFIED (Fase 8, unicast 5555/5558) | PENDING (P8-3) |
 | F-CTL-04 Modo controle 3DoF | BUILD_VERIFIED (Fase 8) | PENDING (P8-3) |
-| F-CTL-05 Modo controle 6DoF | NOT_STARTED | — |
+| F-CTL-05 Modo controle 6DoF | BUILD_VERIFIED (Fase 10: pela câmera do controle com ARKit no lugar do ARCore, `ArPose6`; pelas bolinhas na Fase 8; pacote de 54 B para o PC) | PENDING |
 | F-CTL-06 Botões de volume | BLOCKED (L-07) | — |
 | F-CTL-07 Gamepad | BUILD_VERIFIED (Fase 8; remapeamento pelos Ajustes do iOS) | PENDING |
 | F-CTL-08 Joy-Cons | IMPLEMENTED pelo GameController (como qualquer gamepad; sem código específico) | PENDING |
 | F-CTL-09 Dedos como controles (FingerAim) | BUILD_VERIFIED (Fase 8, StormSaber) | PENDING |
 | F-CTL-10 ControllerHub | BUILD_VERIFIED (Fase 8; também como lasers na sala) | PENDING (P8-3) |
 | F-UI-01 Navegador na tela VR | BUILD_VERIFIED (Fase 8: `WKWebView` capturado + JavaScript, L-08); barra e URL com testes | PENDING (P8-1) |
-| F-UI-02 TV (TvHome) | IN_PROGRESS (telona alterna PC ↔ navegador; falta a grade de apps e abrir a sala sem PC) | PENDING |
+| F-UI-02 TV (TvHome) | BUILD_VERIFIED (Home da telona com Navegador, Moonlight e StormSaber; a peça Apps mostra "não disponível no iOS", L-02) | PENDING |
 | F-UI-04 Abas de configuração | BUILD_VERIFIED (Fase 8) | PENDING |
 | F-UI-06 Tela imersiva | BUILD_VERIFIED (barras ocultas nas telas VR) | DEVICE_VERIFIED (Fase 7) |
 | F-SAB-01 Músicas e ZIP | BUILD_VERIFIED (Fase 8) | PENDING (P8-2) |
 | F-SAB-02 Jogabilidade | BUILD_VERIFIED (Fase 8) | PENDING (P8-2) |
 | F-SAB-03 Áudio sincronizado | BUILD_VERIFIED (Fase 8, stb_vorbis + AVAudioEngine) | PENDING (P8-2) |
-| F-SAB-04 StormSaber + atribuição | IN_PROGRESS (independente pronto; dentro da telona e ponteiro do sabre nos menus faltam) | PENDING (P8-2) |
+| F-SAB-04 StormSaber + atribuição | BUILD_VERIFIED (avulso e dentro da telona, ponteiro do sabre nos menus, revisado na Fase 10) | PENDING (P8-2) |
 | F-DIAG-02 Licenças | BUILD_VERIFIED (stb_vorbis e OpenSaberVR na Fase 8) | PENDING |
 
 ## Pendências explícitas do encerramento da Fase 3
