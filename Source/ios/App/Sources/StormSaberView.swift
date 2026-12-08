@@ -359,7 +359,9 @@ final class SaberScene {
                 bg = ctx.makeImage()
             }
         }
-        if let b = bg { c.draw(b, in: r) }
+        if let b = bg {                                           // contexto com origem em cima: vira a imagem, como o painel faz
+            c.saveGState(); c.translateBy(x: 0, y: r.minY + r.maxY); c.scaleBy(x: 1, y: -1); c.draw(b, in: r); c.restoreGState()
+        }
     }
 
     private func halo(_ c: CGContext, _ col: UIColor, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ alpha: CGFloat) {
@@ -467,6 +469,7 @@ final class SaberScene {
             return CGPoint(x: px(wx, df), y: py(wz, df))
         }
         poly(c, arrow, fill: lighten(col, 0.88))
+        c.saveGState(); c.setBlendMode(.plusLighter); poly(c, arrow, fill: col.withAlphaComponent(110 / 255)); c.restoreGState()   // brilho da barra (glowP)
     }
 
     private func drawSaber(_ c: CGContext, _ g: SaberGame, _ i: Int) {
@@ -495,7 +498,7 @@ final class SaberScene {
         let x0 = SaberGame.lanes[w.lane] - 0.22, x1 = SaberGame.lanes[min(w.lane + w.width - 1, 3)] + 0.22
         let z0: Float = w.type == 0 ? -1.6 : -0.12, z1: Float = 1.0
         let cx = [x0, x1, x1, x0], cz = [z0, z0, z1, z1]
-        func pt(_ x: Float, _ z: Float, _ d: Float) -> CGPoint { let p = toCam(x, d, z); let dd = max(p.y, 0.12); return CGPoint(x: px(p.x, dd), y: py(p.z, dd)) }
+        func pt(_ x: Float, _ z: Float, _ d: Float) -> CGPoint { CGPoint(x: px(x, d), y: py(z, d)) }     // como o `drawWall`: sem girar com a cabeça
         let fill = UIColor(red: 1, green: 40 / 255, blue: 70 / 255, alpha: 70 / 255)
         for k in 0..<4 {
             let j = (k + 1) % 4
@@ -505,17 +508,23 @@ final class SaberScene {
              stroke: UIColor(red: 1, green: 110 / 255, blue: 130 / 255, alpha: 230 / 255), width: max(2, gF * 0.012 / CGFloat(df)))
     }
 
-    private func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, color: UIColor) {
-        let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: .bold), .foregroundColor: color]
-        let sz = (s as NSString).size(withAttributes: a)
-        (s as NSString).draw(at: CGPoint(x: x - sz.width / 2, y: y - sz.height), withAttributes: a)
+    /// Texto centrado com a base em y, na fonte Gugi do original (`face`); `shadow` = sombra preta deslocada 3 px (popups).
+    private func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, color: UIColor, shadow: CGFloat = 0) {
+        let font = unsafeBitCast(SaberUI.font(size), to: UIFont.self)
+        func put(_ col: UIColor, _ dx: CGFloat) {
+            let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: col]
+            let w = (s as NSString).size(withAttributes: a).width
+            (s as NSString).draw(at: CGPoint(x: x - w / 2 + dx, y: y + dx - font.ascender), withAttributes: a)
+        }
+        if shadow > 0 { put(UIColor(white: 0, alpha: shadow), 3) }
+        put(color, 0)
     }
 
     private func scene(_ c: CGContext, _ s: SaberSession, ox: CGFloat, w: CGFloat, h: CGFloat, eye: Float) {
         gF = h * 1.05; gCx = ox + w / 2; gCy = h * 0.46; gEye = eye
         background(c, CGRect(x: ox, y: 0, width: w, height: h))
         drawRails(c)
-        guard s.screen == .playing || s.screen == .result else { return }
+        guard s.screen == .playing else { return }                     // fora do jogo: só fundo e trilhos (`drawScene`)
         let g = s.game
         for wl in g.walls { drawWall(c, wl, T: g.T) }
         for b in g.cubes.sorted(by: { $0.d > $1.d }) { drawCube(c, b) }
@@ -537,13 +546,11 @@ final class SaberScene {
             c.addPath(UIBezierPath(roundedRect: CGRect(x: -sz / 2, y: -sz / 2, width: sz, height: sz), cornerRadius: sz * 0.1).cgPath); c.fillPath()
             c.restoreGState()
         }
-        if s.screen == .playing {
-            for i in 0..<2 where g.active[i] && !(i == 0 && !g.twoSabers) { drawSaber(c, g, i) }
-        }
+        for i in 0..<2 where g.active[i] && !(i == 0 && !g.twoSabers) { drawSaber(c, g, i) }
         for q in g.popups {
             let a = CGFloat(min(max(q.life / 0.9, 0), 1)), rise = Float(1 - a) * 0.25, d = max(q.d, 0.4)
             let col = q.warn ? UIColor(red: 1, green: 150 / 255, blue: 40 / 255, alpha: 1) : UIColor(red: 1, green: 70 / 255, blue: 80 / 255, alpha: 1)
-            text(q.text, px(q.x, d), py(q.z + rise, d), size: gF * 0.085 / CGFloat(d), color: col.withAlphaComponent(a))
+            text(q.text, px(q.x, d), py(q.z + rise, d), size: gF * 0.085 / CGFloat(d), color: col.withAlphaComponent(a), shadow: a * 120 / 255)
         }
         // HUD a 2,2 m, igual nos dois olhos: vidas, pontos, precisão, multiplicador e combo
         let d = uiD, pip: Float = 0.058, gap: Float = 0.016, total = Float(SaberGame.maxLives) * pip + Float(SaberGame.maxLives - 1) * gap
