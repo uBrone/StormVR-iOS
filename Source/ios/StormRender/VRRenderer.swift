@@ -64,6 +64,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
     private let fsPS: MTLRenderPipelineState
     private let fsTexPS: MTLRenderPipelineState
     private let bgPS: MTLRenderPipelineState
+    private let bgRealPS: MTLRenderPipelineState        // passthrough em tamanho real (só no repo privado)
     private let lensPS: MTLRenderPipelineState
     private let depthOn: MTLDepthStencilState
     private let depthOff: MTLDepthStencilState
@@ -146,6 +147,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
               let fs = pipe("vr_fs_v", "vr_video_f", blend: .none),
               let fst = pipe("vr_rect_v", "vr_tex_f", blend: .premul),
               let bg = pipe("vr_fs_v", "vr_video_f", blend: .none),
+              let bgr = pipe("vr_cam_v", "vr_video_f", blend: .none),
               let lens = pipe("vr_fs_v", "vr_lens_f", blend: .none) else { return nil }
         let dOn = MTLDepthStencilDescriptor(); dOn.depthCompareFunction = .lessEqual; dOn.isDepthWriteEnabled = true
         let dOff = MTLDepthStencilDescriptor(); dOff.depthCompareFunction = .always; dOff.isDepthWriteEnabled = false
@@ -155,7 +157,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
               let cb = dev.makeBuffer(bytes: cyl, length: cyl.count * 4, options: .storageModeShared) else { return nil }
         device = dev; queue = q
         colorPS = c; handPS = s; surfColorPS = sc; surfVideoPS = sv; surfTexPS = st; quadColorPS = qc; quadTexPS = qt
-        fsPS = fs; fsTexPS = fst; bgPS = bg; lensPS = lens
+        fsPS = fs; fsTexPS = fst; bgPS = bg; bgRealPS = bgr; lensPS = lens
         depthOn = don; depthOff = doff
         roomPS = rm
         handSphere = sb; handSphereCount = sph.count / 6
@@ -210,8 +212,27 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
         return 2 * atan(visibleH / 2 / fy) * 180 / .pi
     }
 
-    private func sceneFov(_ fallback: Float, aspect: Float) -> Float {
+    /// **Só no repo privado (divergência pedida pelo usuário, não vai ao fork):** no óculos, a câmera aparece no tamanho
+    /// que o olho vê o mundo. O original estica a imagem até preencher o olho e troca o FOV da cena pelo da câmera, o que
+    /// amplia tudo ~2× através da lente. Aqui a cena fica com o FOV da lente (aba Lente) e a câmera vira um retângulo
+    /// com o tamanho angular real dela (`fy` em pixels, pixels quadrados), posicionado pelo centro óptico.
+    /// Devolve (centro x, centro y, meia largura, meia altura) em NDC do olho.
+    static func cameraRealRectNdc(imageW: Float, imageH: Float, fy: Float, cx: Float, cy: Float,
+                                  fovYDeg: Float, eyeAspect: Float, flip: Bool) -> SIMD4<Float>? {
+        guard fy > 0, imageW > 0, imageH > 0, fovYDeg > 1, eyeAspect > 0 else { return nil }
+        let ty = tan(fovYDeg * .pi / 360), tx = ty * eyeAspect      // tangente da borda do olho
+        let ccx = cx >= 0 ? cx : imageW / 2, ccy = cy >= 0 ? cy : imageH / 2
+        let f: Float = flip ? -1 : 1
+        let midX = (imageW / 2 - ccx) / fy * f, midY = -(imageH / 2 - ccy) / fy * f   // centro da imagem, em tangente
+        return SIMD4(midX / tx, midY / ty, imageW / 2 / fy / tx, imageH / 2 / fy / ty)
+    }
+
+    /// Passthrough em tamanho real: vale na visão dos dois olhos (óculos), não na imagem única.
+    public var passthroughRealScale = true
+
+    private func sceneFov(_ fallback: Float, aspect: Float, stereoEye: Bool = false) -> Float {
         guard passthrough, camY != nil else { return fallback }
+        if stereoEye && passthroughRealScale { return fallback }
         return Self.cameraFovDeg(imageW: camAspect * camH, imageH: camH, fy: camFy, eyeAspect: aspect) ?? fallback
     }
 
@@ -298,7 +319,7 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
                     enc.setViewport(MTLViewport(originX: Double(x), originY: 0, width: Double(w), height: Double(H), znear: 0, zfar: 1))
                     enc.setScissorRect(MTLScissorRect(x: eye == 0 ? 0 : Int(w), y: 0, width: Int(w), height: Int(H)))
                     curEye = eye
-                    drawScene(enc, input, eye: eye, aspect: w / H, fov: sceneFov(optics.fovDeg, aspect: w / H), yTex, cTex)
+                    drawScene(enc, input, eye: eye, aspect: w / H, fov: sceneFov(optics.fovDeg, aspect: w / H, stereoEye: true), yTex, cTex)
                 }
             } else {
                 enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(W), height: Double(H), znear: 0, zfar: 1))
@@ -391,7 +412,8 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
                            _ yTex: MTLTexture?, _ cTex: MTLTexture?) {
         let shift = eye < 0 ? 0 : VRMath.eyeShift(ipdMm: optics.ipdMm, eye: eye)
         var proj = VRMath.perspective(fovYDeg: fov, aspect: aspect)
-        if passthrough, camY != nil, camFy > 0 {                     // modo câmera: projeção com o centro óptico real
+        let realScale = passthroughRealScale && eye >= 0
+        if passthrough, camY != nil, camFy > 0, !realScale {         // modo câmera: projeção com o centro óptico real
             let o = Self.cameraCenterNdc(imageW: camAspect * camH, imageH: camH, cx: camC0.x, cy: camC0.y, eyeAspect: aspect, flip: camFlip)
             proj.columns.2.x -= o.x; proj.columns.2.y -= o.y             // x_ndc = (f/a · x)/(−z) + o.x
         }
@@ -402,10 +424,18 @@ public final class VRRenderer: NSObject, MTKViewDelegate {
 
         // fundo: câmera (passthrough) ou sala
         if passthrough, let cy = camY.flatMap({ CVMetalTextureGetTexture($0) }), let cc = camC.flatMap({ CVMetalTextureGetTexture($0) }) {
-            var s = SIMD4<Float>(1, 1, camFlip ? -1 : 1, 0)
-            if camAspect > aspect { s.x = camAspect / aspect } else { s.y = aspect / camAspect }      // preencher o olho
-            enc.setRenderPipelineState(bgPS); enc.setDepthStencilState(depthOff)
-            enc.setVertexBytes(&s, length: 16, index: 0)
+            if realScale, var r = Self.cameraRealRectNdc(imageW: camAspect * camH, imageH: camH, fy: camFy, cx: camC0.x, cy: camC0.y,
+                                                          fovYDeg: fov, eyeAspect: aspect, flip: camFlip) {
+                var flip: Float = camFlip ? -1 : 1                            // tamanho real (repo privado)
+                enc.setRenderPipelineState(bgRealPS); enc.setDepthStencilState(depthOff)
+                enc.setVertexBytes(&r, length: 16, index: 0)
+                enc.setVertexBytes(&flip, length: 4, index: 1)
+            } else {
+                var s = SIMD4<Float>(1, 1, camFlip ? -1 : 1, 0)
+                if camAspect > aspect { s.x = camAspect / aspect } else { s.y = aspect / camAspect }      // preencher o olho
+                enc.setRenderPipelineState(bgPS); enc.setDepthStencilState(depthOff)
+                enc.setVertexBytes(&s, length: 16, index: 0)
+            }
             bindVideo(enc, cy, cc, fullRange: true)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         } else {
@@ -935,6 +965,13 @@ public enum VRShaders {
         float2 p = float2((id & 1) ? 1.0 : -1.0, (id & 2) ? -1.0 : 1.0);
         float2 q = p * scale.z;
         VOut o; o.pos = float4(p * scale.xy, 0.999, 1.0); o.uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5); o.c = float4(1); return o;
+    }
+
+    // Câmera em tamanho real (repo privado): retângulo r (centro, meia largura/altura em NDC); flip = −1 gira 180°.
+    vertex VOut vr_cam_v(uint id [[vertex_id]], constant float4& r [[buffer(0)]], constant float& flip [[buffer(1)]]) {
+        float2 p = float2((id & 1) ? 1.0 : -1.0, (id & 2) ? -1.0 : 1.0);
+        float2 q = p * flip;
+        VOut o; o.pos = float4(r.xy + p * r.zw, 0.999, 1.0); o.uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5); o.c = float4(1); return o;
     }
 
     // Retângulo na tela (r.xy = centro, r.zw = meia largura/altura, em NDC); uv com origem em cima à esquerda.

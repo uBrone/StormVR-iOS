@@ -691,4 +691,17 @@ final class PassthroughSyncTests: XCTestCase {
         XCTAssertEqual(f.x, -o.x, accuracy: 1e-6); XCTAssertEqual(f.y, -o.y, accuracy: 1e-6)
         XCTAssertEqual(VRRenderer.cameraCenterNdc(imageW: 1920, imageH: 1440, cx: -1, cy: -1, eyeAspect: 1, flip: false), .zero)
     }
+    /// Passthrough em tamanho real (repo privado): a câmera ocupa no olho só o ângulo que ela vê de verdade.
+    func testCameraRealRectKeepsTheTrueAngularSize() {
+        // fov da lente 90° (tangente 1) num olho quadrado; câmera 1920×1440 com fy = 1440 → meia largura 960/1440, meia altura 0,5
+        let r = VRRenderer.cameraRealRectNdc(imageW: 1920, imageH: 1440, fy: 1440, cx: 960, cy: 720, fovYDeg: 90, eyeAspect: 1, flip: false)!
+        XCTAssertEqual(r.x, 0, accuracy: 1e-6); XCTAssertEqual(r.y, 0, accuracy: 1e-6)
+        XCTAssertEqual(r.z, 960.0 / 1440.0, accuracy: 1e-5); XCTAssertEqual(r.w, 0.5, accuracy: 1e-5)
+        // centro óptico 1 % à direita e acima: a imagem anda para a esquerda e para baixo; girada, o contrário
+        let o = VRRenderer.cameraRealRectNdc(imageW: 1920, imageH: 1440, fy: 1440, cx: 979.2, cy: 705.6, fovYDeg: 90, eyeAspect: 1, flip: false)!
+        XCTAssertEqual(o.x, -19.2 / 1440, accuracy: 1e-5); XCTAssertEqual(o.y, -14.4 / 1440, accuracy: 1e-5)
+        let f = VRRenderer.cameraRealRectNdc(imageW: 1920, imageH: 1440, fy: 1440, cx: 979.2, cy: 705.6, fovYDeg: 90, eyeAspect: 1, flip: true)!
+        XCTAssertEqual(f.x, -o.x, accuracy: 1e-6); XCTAssertEqual(f.y, -o.y, accuracy: 1e-6)
+        XCTAssertNil(VRRenderer.cameraRealRectNdc(imageW: 1920, imageH: 1440, fy: 0, cx: 0, cy: 0, fovYDeg: 90, eyeAspect: 1, flip: false))
+    }
 }
