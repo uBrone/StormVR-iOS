@@ -88,10 +88,14 @@ notaria usando o app:
 - A suavização da posição 6DoF usa constante de tempo, porque o iOS lê a 100 Hz e não por quadro de tela.
 - A previsão das mãos roda a ~60 Hz junto do envio ao PC.
 
-**Uma mudança de comportamento que pedimos para você avaliar**
+**Mudanças de comportamento que pedimos para você avaliar**
 - Na Sala, com mais de um PC pareado, a peça Moonlight pergunta "Em qual PC conectar?". No original ela abre sempre o
   primeiro PC da lista. O botão que escolhe o app da TV, nos Ajustes do Moonlight, também pergunta o PC. Num teste, isso fez a Sala tentar um PC de outra rede e dar erro sem explicar. Com um PC só,
   nada muda. Se preferir o comportamento original, é só tirar.
+- Mãos no SteamVR: a direção do controle passou a ser a linha da cabeça até a pinça (como o laser da Sala), em vez de
+  pulso → dedo médio. Assim o clique por pinça não tira a mira do botão. O pacote e o seu driver não mudam.
+- "Abrir rastreamento 6DoF" ganhou na tela inicial a chave "Rastrear as duas mãos". Sem painel, ele ficava sempre com
+  1 mão, e o SteamVR não recebia a segunda.
 
 **Coisas que inventamos e depois desfizemos** (para você saber que foram vistas): segurar 0,6 s nos botões, telona a 2,5 m,
 bolas menores nas mãos, telona salva entre aberturas e IP do PC tirado do Moonlight. Tudo voltou ao original.

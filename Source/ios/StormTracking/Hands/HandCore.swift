@@ -561,7 +561,10 @@ public struct HandPacketBuilder {
             let cz = (p[2] + p[17] + p[29] + p[41] + p[53]) / 5
             let dx = cx - hx, dy = cy - hy, dz = cz - hz
             let pos = KbtVec3(dx * rx + dy * ry, dz, -(dx * fx + dy * fy))
-            var vx = p[27] - p[0], vy = p[28] - p[1], vz = p[29] - p[2]      // pulso → base do dedo médio
+            // Divergência aprovada pelo usuário (2026-12-08): a direção é a linha cabeça → ponto da pinça (meio entre as
+            // pontas do polegar e do indicador, 4 e 8), como o laser das mãos na Sala (`handAimPoint`, handAim = 0). No
+            // original é pulso → base do dedo médio (0 → 9), que ignora o indicador e gira ao pinçar.
+            var vx = (p[12] + p[24]) / 2 - hx, vy = (p[13] + p[25]) / 2 - hy, vz = (p[14] + p[26]) / 2 - hz
             let vn = max((vx * vx + vy * vy + vz * vz).squareRoot(), 1e-5)
             vx /= vn; vy /= vn; vz /= vn
             let aim = KbtVec3(vx * rx + vy * ry, vz, -(vx * fx + vy * fy))

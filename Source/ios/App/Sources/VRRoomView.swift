@@ -293,6 +293,9 @@ final class VRSessionModel: ObservableObject {
         room.onPadAction = { [weak self] b in self?.padAction(b) }
         ControllerHub.shared.swapHands = prefsV.swap
         renderer?.inputProvider = { [weak self] in self?.frame() ?? VRFrameInput() }
+        // Divergência aprovada (2026-12-08): no "Abrir rastreamento 6DoF" não há painel, então no original fica sempre
+        // 1 mão. Aqui vale a chave "duas mãos" da tela inicial (salva), para o SteamVR receber as duas.
+        if trackSession { sess.twoHands = StormSettings().twoHands }
     }
 
     private func wire(_ s: StreamSession) {

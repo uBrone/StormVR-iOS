@@ -9,6 +9,7 @@ import SwiftUI
 struct HomeView: View {
     @State private var host: String
     @State private var sixDof: Bool
+    @State private var twoHands: Bool
     /// Sala VR aberta pelo atalho (sem PC, na Home da telona), como o tile "Sala VR" do MainActivity.
     @State private var roomOpen = false
     /// 6DoF: "Abrir rastreamento 6DoF" abre a Sala em `trackSession` (MainActivity.toggle).
@@ -19,6 +20,7 @@ struct HomeView: View {
         self.settings = settings
         _host = State(initialValue: settings.host)
         _sixDof = State(initialValue: settings.sixDof)
+        _twoHands = State(initialValue: settings.twoHands)
     }
 
     private var trackingFeature: Feature {
@@ -131,6 +133,10 @@ struct HomeView: View {
                 } label: { Text("Abrir rastreamento 6DoF") }
                 .buttonStyle(StormButtonStyle(primary: true))
                 .fullScreenCover(isPresented: $trackOpen) { VRRoomScreen(trackOnly: MoonlightStore()) }
+                // Só no iOS (divergência aprovada em 2026-12-08): o rastreamento 6DoF não tem painel; texto igual ao do painel da Sala.
+                Toggle("Rastrear as duas mãos (mais pesado; desmarcado = 1 mão, mais fluido)", isOn: $twoHands)
+                    .font(.system(size: 13)).foregroundColor(.white).tint(Theme.accent)
+                    .onChange(of: twoHands) { settings.twoHands = $0 }
             } else {
                 NavigationLink(destination: HeadTrackingView()) {
                     Text("Abrir rastreamento 3DoF")

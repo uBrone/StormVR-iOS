@@ -253,8 +253,9 @@ final class HandOutputTests: XCTestCase {
 
     func testPacketIsRelativeToTheHeadAndAlignedToItsYaw() {
         var b = HandPacketBuilder()
-        // olhando para +y da cena; palma 10 cm à direita, 40 cm à frente, 20 cm abaixo da cabeça; pulso → médio para a frente
-        let o = output([(9, SIMD3(0.1, 0.5, 1.4))], fill: SIMD3(0.1, 0.4, 1.4))
+        // olhando para +y da cena; palma 10 cm à direita, 40 cm à frente, 20 cm abaixo da cabeça; pinça (4 e 8) bem na
+        // frente do olho → direção para a frente, mesmo com a palma ao lado e abaixo
+        let o = output([(9, SIMD3(0.1, 0.5, 1.4)), (4, SIMD3(-0.01, 0.4, 1.6)), (8, SIMD3(0.01, 0.4, 1.6))], fill: SIMD3(0.1, 0.4, 1.4))
         let r = b.build(o, gaze: Vec3(0, 1, 0), head: Vec3(0, 0, 1.6))
         XCTAssertEqual(r.flags, Kbt.HandFlag.pos | Kbt.HandFlag.pinch)
         XCTAssertEqual(r.left, KbtHandSide(ratio: 1))
@@ -262,6 +263,11 @@ final class HandOutputTests: XCTestCase {
         XCTAssertEqual(r.right.pos.x, 0.1, accuracy: 1e-5); XCTAssertEqual(r.right.pos.y, -0.2, accuracy: 1e-5)
         XCTAssertEqual(r.right.pos.z, -0.42, accuracy: 1e-5)               // palma = média de 0,5,9,13,17
         XCTAssertEqual(r.right.aim.z, -1, accuracy: 1e-5)                  // para a frente = −z
+        XCTAssertEqual(r.right.aim.x, 0, accuracy: 1e-5); XCTAssertEqual(r.right.aim.y, 0, accuracy: 1e-5)
+        // pinça 40 cm à frente e 40 cm à direita do olho: aponta 45° para a direita, seja qual for o giro do pulso
+        let oR = output([(4, SIMD3(0.4, 0.4, 1.6)), (8, SIMD3(0.4, 0.4, 1.6))], fill: SIMD3(0, 0.3, 1.2))
+        let rR = b.build(oR, gaze: Vec3(0, 1, 0), head: Vec3(0, 0, 1.6))
+        XCTAssertEqual(rR.right.aim.x, Float(0.5).squareRoot(), accuracy: 1e-5); XCTAssertEqual(rR.right.aim.z, -(Float(0.5).squareRoot()), accuracy: 1e-5)
         XCTAssertEqual(r.right.ratio, 0.3)
         // olhando para +x da cena: um ponto em −y da cena fica à DIREITA
         var b2 = HandPacketBuilder()
