@@ -171,6 +171,8 @@ AVFoundation (3DoF), envio KBH1, diagnóstico 2D. Ficou para depois: cursor/arra
 **Estimativa:** 4–8 dias.
 
 ## Fase 10 — Testes, otimização e validação física
+**Estado (2026-12-08): REVISÃO DE CÓDIGO CONCLUÍDA; parte física pendente.** Todos os setores comparados com o Android (tabela de auditoria do `REGISTRO_DO_PORT.md`), invenções corrigidas e o relatório em `RELATORIO_ORIGINAL_X_INVENTADO.md`. Faltam os testes no aparelho com o óculos, Instruments e a política térmica.
+
 **Entregas:** campanha de medição (`TEST_PLAN.md` §4); otimizações guiadas por Instruments; política térmica; atualização da matriz para `DEVICE_VERIFIED` onde houver evidência; relatório final de incompatibilidades.
 **Estimativa:** 5–10 dias, fortemente dependentes de rodadas de teste no aparelho.
 

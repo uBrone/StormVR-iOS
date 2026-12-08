@@ -7,9 +7,10 @@ iPhone**. Os outros documentos de `docs/ios/` aprofundam cada parte e estão lis
 > **Em uma frase:** é um porte, não uma versão nova. O objetivo é que o app do iPhone faça o mesmo que o app Android, com os
 > mesmos textos, nomes e padrões. O que o iOS não permite está documentado, e cada diferença tem motivo e registro.
 
-> **Estado (2026-12-08): fase 9 de 10.** O código das Fases 2 a 9 está pronto e compila no CI. O Modo PC abre como no
-> Android: "Abrir rastreamento 6DoF" leva à Sala em tela cheia com o Moonlight (`EXTRA_TRACK_ONLY`). Falta a Fase 10
-> (revisão completa contra o seu código, testes no aparelho, otimização e validação física). Boa parte do que foi portado ainda não foi testada num iPhone: veja a seção 5.
+> **Estado (2026-12-08): fase 10 de 10, revisão de código feita.** O código está pronto e compila no CI. A revisão
+> completa contra o seu código terminou: o que é seu, o que inventamos e já desfizemos e o que o iOS obriga a adaptar
+> está em [`RELATORIO_ORIGINAL_X_INVENTADO.md`](RELATORIO_ORIGINAL_X_INVENTADO.md). Falta a parte física da Fase 10
+> (testes no aparelho com o óculos, otimização e validação). Boa parte do que foi portado ainda não foi testada num iPhone: veja a seção 5.
 
 ---
 
@@ -89,7 +90,11 @@ notaria usando o app:
 
 **Coisas que inventamos e depois desfizemos** (para você saber que foram vistas): segurar 0,6 s nos botões, telona a 2,5 m,
 bolas menores nas mãos, telona salva entre aberturas e IP do PC tirado do Moonlight. Tudo voltou ao original.
-Também inventamos o desenho: mãos em linhas finas (já corrigido), cenário em grade e lasers com outras cores (todos já corrigidos).
+Também inventamos o desenho: mãos em linhas finas, cenário em grade e lasers com outras cores (todos já corrigidos).
+Na revisão final (Fase 10, 2026-12-08) achamos e corrigimos mais: o "≡" do controle parava a transmissão, o reenvio
+dos controles Bluetooth só ligava ao mexer na chave, um menu "Modo PC" próprio do iOS, opções nos Ajustes e na
+qualidade do Moonlight que não são suas, e detalhes do desenho do StormSaber. A lista por setor está em
+[`RELATORIO_ORIGINAL_X_INVENTADO.md`](RELATORIO_ORIGINAL_X_INVENTADO.md).
 
 ## 5. O que foi testado e o que não foi
 
@@ -131,6 +136,10 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](testes/PHASE_8_CHECKLIST.
 4. As mãos funcionam pior dentro da sala do que no teste de rastreamento?
 5. Com o teclado aberto, o ponto do laser aparece sobre as teclas? No seu `drawLasers` ele fica 1 cm atrás da
    superfície do teclado (`+kr[1]`); no iOS deixamos 1 cm à frente, para não ficar escondido.
+6. Segurar X (apagar, com o teclado aberto) ou L1/R1 (rolar) no gamepad repete a ação no Android? Seu `padButton` usa
+   `if (down)`, então a repetição de tecla do sistema repetiria; o iOS não repete.
+7. No StormSaber, as paredes e os textos "ERROU"/"PAREDE" não giram com a cabeça (não passam por `toCam`), mas os cubos
+   giram. É de propósito? O iOS copiou como está.
 
 O desenho da mão no iOS (linhas finas e bolas de 8 mm) não era igual ao seu. Em 2026-12-07 ele passou a ser igual ao
 seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. Em 2026-12-08 o cenário da sala
@@ -139,7 +148,7 @@ seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. E
 ## 6. O que ainda não foi portado
 
 - A posição 6DoF do celular-controle pela câmera dele mesmo ("ARCore" no modo controle). As bolinhas já foram portadas.
-- O Modo PC abrir pelo "Abrir rastreamento 6DoF" como no Android: hoje ele abre pela tela Moonlight.
+- AV1 na transmissão: o iOS pede só H.264 e HEVC.
 
 A situação de cada item do app Android está em [`FEATURE_PARITY.md`](FEATURE_PARITY.md).
 

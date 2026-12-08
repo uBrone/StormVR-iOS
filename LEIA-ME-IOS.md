@@ -2,7 +2,7 @@
 
 Este repositório contém o **StormVR original** (Android, driver de PC, firmware ESP32), sem nenhuma alteração, e o **porte para iOS**, em `Source/ios/`.
 
-**Estado: fase 9 de 10.** O código está pronto até a Fase 9 e compila no CI. Falta a Fase 10 (revisão completa, testes no aparelho e otimização). Ainda é uma prévia: muita coisa não foi testada num iPhone.
+**Estado: fase 10 de 10.** O código está pronto e compila no CI, e a revisão completa contra o app Android terminou ([relatório](docs/ios/RELATORIO_ORIGINAL_X_INVENTADO.md)). Falta a parte física da Fase 10 (testes no aparelho e otimização). Ainda é uma prévia: muita coisa não foi testada num iPhone.
 
 ## Sou o autor do StormVR (ou quero revisar o porte)
 👉 **[docs/ios/PARA_O_AUTOR.md](docs/ios/PARA_O_AUTOR.md)**: o que é o porte, onde está cada coisa (Android → iOS), o que mudou e por quê, e o que ainda não foi testado num iPhone.
