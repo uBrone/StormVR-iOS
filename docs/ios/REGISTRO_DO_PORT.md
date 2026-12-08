@@ -16,7 +16,8 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 | StormSaber | ⏳ Fase 10 | — |
 | Celular-controle (`ControllerActivity`, `ControllerSender`, `PhoneOrientation`) | ✅ feita: pacote de 42 bytes a 100 Hz, flags, eixos escolhidos/invertidos, analógico como o ADC do ESP32, roll/pitch/yaw e recentrar com a mesma conta; só os dois primeiros IPs (PC e celular do headset), como no original. Configuração e ≡ corrigidos (§4.3) | 2026-12-08 |
 | Reenvio Bluetooth → PC (`BtForward`) | ✅ feita: pacotes de 42 B e 46 B (quatérnio), flags, portas e carimbo iguais. Diferença corrigida: o iOS só ligava o reenvio quando a chave era mexida; agora liga pela preferência (padrão ligado) ao abrir a tela inicial e ao iniciar o rastreamento, como `MainActivity.onResume` e `PoseService` | 2026-12-08 |
-| Controles (ESP32, gamepad) | ⏳ Fase 10 | — |
+| Controles ESP32 / outro celular (`ControllerHub`, `ControllerUdp`, `BleController`) | ✅ feita: dono de cada mão, troca, 600 ms de atividade, portas 5555/5558, pacotes 42 B e 46 B, "ESP32 Wi-Fi" × "celular Wi-Fi", Bluetooth (UUIDs, quatérnio int16, ângulos × 100, carimbo de 16 bits desenrolado) iguais. O iOS também esquece o último estado ao parar o hub; no original ele vira inativo em 600 ms (mesmo efeito) | 2026-12-08 |
+| Gamepad | ⏳ Fase 10 (mapeamento global `GamepadMap` já registrado como adaptação: fica com o iOS) | — |
 | Streaming e PC (Moonlight/Apollo, pareamento, SteamVR) | ⏳ Fase 10 | — |
 
 Daqui em diante, **cada commit que muda comportamento atualiza este registro.**
