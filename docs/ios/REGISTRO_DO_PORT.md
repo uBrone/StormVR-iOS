@@ -14,7 +14,8 @@ A auditoria é feita **setor por setor**, comparando o código do iOS com o do A
 | Desenho da Sala (`VrRenderer`: cenário, mãos, lasers, telona; `VrUi`: barra, teclado, diagnóstico) | ✅ feita em 2026-12-07/08 (não estava na auditoria de 2026-12-05); diferenças corrigidas, ver §4.3 | 2026-12-08 |
 | Mãos → PC (pacote KBH1, `PcLink.handLoop`) | ✅ feita: mesma conta (centro da palma, pulso → base do médio, referencial da cabeça), flags e intervalo de 16 ms (`HandPacketBuilder`, `sendHandsIfDue`). Única diferença: com as mãos desligadas o Android manda pacotes sem lado rastreado e o iOS não manda; no driver (`driver.cpp:1927-1938`) os dois casos dão mãos não rastreadas | 2026-12-08 |
 | StormSaber | ⏳ Fase 10 | — |
-| Controles (ESP32, celular-controle, gamepad, BtForward) | ⏳ Fase 10 | — |
+| Celular-controle (`ControllerActivity`, `ControllerSender`, `PhoneOrientation`) | ✅ feita: pacote de 42 bytes a 100 Hz, flags, eixos escolhidos/invertidos, analógico como o ADC do ESP32, roll/pitch/yaw e recentrar com a mesma conta; só os dois primeiros IPs (PC e celular do headset), como no original. Configuração e ≡ corrigidos (§4.3) | 2026-12-08 |
+| Controles (ESP32, gamepad, BtForward) | ⏳ Fase 10 | — |
 | Streaming e PC (Moonlight/Apollo, pareamento, SteamVR) | ⏳ Fase 10 | — |
 
 Daqui em diante, **cada commit que muda comportamento atualiza este registro.**

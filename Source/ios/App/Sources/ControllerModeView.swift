@@ -151,7 +151,7 @@ final class ControllerModeModel: ObservableObject {
         if dest.isEmpty { status = "Informe o IP de destino (PC ou celular do headset)."; return }
         prefs.destinations = dest.joined(separator: ", ")
         StormSettings().host = dest[0]                                  // a tela inicial usa o mesmo IP
-        var c = PhoneControllerSender.Config(destinations: dest, leftHand: left)
+        var c = PhoneControllerSender.Config(destinations: Array(dest.prefix(2)), leftHand: left)   // PC e celular do headset
         c.axSrc = axSrc; c.axInv = axInv
         let s = PhoneControllerSender(config: c, state: state)
         if let e = s.start() { status = e; return }
