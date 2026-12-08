@@ -129,6 +129,8 @@ Os testes pendentes estão em [`PHASE_8_CHECKLIST.md`](testes/PHASE_8_CHECKLIST.
    recentra a cabeça, nos dois apps.
 3. A telona balança quando você a arrasta segurando a pinça?
 4. As mãos funcionam pior dentro da sala do que no teste de rastreamento?
+5. Com o teclado aberto, o ponto do laser aparece sobre as teclas? No seu `drawLasers` ele fica 1 cm atrás da
+   superfície do teclado (`+kr[1]`); no iOS deixamos 1 cm à frente, para não ficar escondido.
 
 O desenho da mão no iOS (linhas finas e bolas de 8 mm) não era igual ao seu. Em 2026-12-07 ele passou a ser igual ao
 seu `drawHands`: ossos afinando (`jointR`), palma com espessura e a mesma luz. Em 2026-12-08 o cenário da sala
