@@ -112,6 +112,7 @@ struct HomeView: View {
                  : "3DoF: só rotação pelo giroscópio. No iOS o envio só acontece com o app aberto (não há serviço em segundo plano).")
                 .font(.system(size: 12)).foregroundColor(Theme.muted)
 
+            Group {
             if sixDof {
                 Button {
                     // toggle(): sem IP não abre ("Informe o IP do PC." no status)
@@ -126,6 +127,7 @@ struct HomeView: View {
                     Text("Abrir rastreamento 3DoF")
                 }
                 .buttonStyle(StormButtonStyle(primary: true))
+            }
             }
             .accessibilityHint(trackingFeature.availability.label)
 

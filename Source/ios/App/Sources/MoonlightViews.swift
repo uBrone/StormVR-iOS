@@ -434,9 +434,6 @@ final class MoonlightAppsModel: ObservableObject {
 struct MoonlightAppsView: View {
     @StateObject private var model: MoonlightAppsModel
     @State private var selected: NvApp?
-    /// 0 = tela cheia, 2 = Modo PC (SteamVR: vídeo do driver + rastreamento). A Sala VR abre pela tela inicial (sem PC),
-    /// como no original; o antigo 1 (Sala VR) vale como tela cheia.
-    @AppStorage("ios.openmode") private var openMode = 0
     let title: String
 
     init(ip: String, title: String, store: MoonlightStore) {
@@ -449,9 +446,6 @@ struct MoonlightAppsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Toque num app para transmitir em tela cheia. No menu ■: encerrar a sessão, só sair, modo do mouse e estatísticas.")
                     .font(.footnote).foregroundColor(.secondary)
-                Picker("Abrir em", selection: $openMode) {
-                    Text("Tela cheia").tag(0); Text("Modo PC (SteamVR)").tag(2)
-                }.pickerStyle(.segmented)
                 if let e = model.error { Text(e).foregroundColor(.red).textSelection(.enabled) }
                 if model.loading { ProgressView("Carregando apps…") }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 14) {
@@ -469,11 +463,7 @@ struct MoonlightAppsView: View {
         .onAppear { if model.apps.isEmpty { model.load() } }
         .fullScreenCover(item: $selected) { app in
             if let client = try? model.store.client(for: model.ip) {
-                if openMode == 2 {
-                    VRRoomScreen(pcClient: client, app: app, store: model.store)
-                } else {
-                    StreamScreen(client: client, app: app, store: model.store)
-                }
+                StreamScreen(client: client, app: app, store: model.store)     // como no original: o Modo PC abre pelo "Abrir rastreamento 6DoF"
             } else {
                 Text("Não foi possível abrir a identidade deste aparelho (Keychain).").padding()
             }
